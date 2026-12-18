@@ -87,6 +87,40 @@ class TestLogsPersistants(unittest.TestCase):
         self._publier(salon)
         ancien.delete.assert_awaited_once()
 
+    def test_historique_sans_doublon_ni_signature(self):
+        # Le détail du dernier événement est déjà en première page :
+        # l'historique ne le répète pas, les anciens le gardent.
+        # Footer de pagination seule, titre sans double emoji.
+        salon, message = _salon()
+        asyncio.run(lp.publier_log(
+            self.bot, salon,
+            [creer_embed("succes", titre="En ligne",
+                         description="19 commandes")],
+            "Démarrage", "19 commandes • 3 serveur(s)",
+            journaliser=lambda *_: None))
+        vue = salon.send.call_args.kwargs["view"]
+        resume, historique = vue.pages
+        self.assertEqual(resume.footer.text, "Page 1/2")
+        self.assertEqual(historique.footer.text, "Page 2/2")
+        self.assertEqual(historique.title, "🗂️ Historique des logs")
+        self.assertIn("**Démarrage**", historique.description)
+        self.assertNotIn("19 commandes", historique.description)
+        self.assertRegex(historique.description, r"^<t:\d+:R> ")
+        # Événement suivant : le détail du démarrage réapparaît,
+        # celui de l'annonce (première page) reste masqué.
+        asyncio.run(lp.publier_log(
+            self.bot, salon,
+            [creer_embed("info", titre="📣 Annonce",
+                         description="Début de la maintenance.")],
+            "Annonce", "Début de la maintenance.",
+            journaliser=lambda *_: None))
+        vue = message.edit.call_args.kwargs["view"]
+        historique = vue.pages[-1]
+        self.assertIn("**Démarrage** — 19 commandes",
+                      historique.description)
+        self.assertNotIn("Début de la maintenance.",
+                         historique.description)
+
     def test_bouton_rafraichir_regenere(self):
         salon, message = _salon()
         compteur = {"n": 0}

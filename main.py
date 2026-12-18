@@ -281,6 +281,12 @@ async def _purges_rgpd_demarrage():
                 "RGPD : pseudonymisation des données stockées "
                 f"({sum(migres.values())} identifiant(s) dans "
                 f"{len(migres)} fichier(s)).")
+        dettes = await asyncio.to_thread(rgpd.remettre_dettes_a_zero)
+        if dettes:
+            logger.info(
+                "Équilibrage : dettes héritées remises à zéro "
+                f"({sum(dettes.values())} compte(s) dans "
+                f"{len(dettes)} fichier(s)).")
         nb_sauv = await asyncio.to_thread(
             rgpd.purger_sauvegardes_migration)
         if nb_sauv:
@@ -988,9 +994,9 @@ async def _executer_commande_impl(command, param, message):
                         newAmount.append(char)
                 bet = "".join(newAmount)
                 bet = int(bet)
-                if bet < 100:
+                if not 5 <= bet <= 100:
                     color = discord_error_rgb_code
-                    embed = discord.Embed(description=f"{emoji_error}  Argument non valide `<montant ou all>`. Le pari doit être d’au moins 100.\n", color=color)
+                    embed = discord.Embed(description=f"{emoji_error}  Argument non valide `<montant ou all>`. Le pari doit être entre 5 et 100.\n", color=color)
                     embed.set_author(name=username, icon_url=user_pfp)
                     embed.set_footer(text=f"{nom_bot} | {format_datetime(datetime.now(), format='d MMMM y à HH:mm', locale='fr_FR')}", icon_url=BOT_ICON)
                     await channel.send(embed=harmoniser(embed))
@@ -1040,9 +1046,9 @@ async def _executer_commande_impl(command, param, message):
                 newAmount = [char for char in bet if char != ","]
                 bet = "".join(newAmount)
                 bet = int(bet)
-                if bet < 100:
+                if not 5 <= bet <= 100:
                     color = discord_error_rgb_code
-                    embed = discord.Embed(description=f"{emoji_error}  Argument non valide `<montant ou all>`. Le pari doit être d’au moins 100 {pluriel_monnaie(cfg)}.\n", color=color)
+                    embed = discord.Embed(description=f"{emoji_error}  Argument non valide `<montant ou all>`. Le pari doit être entre 5 et 100 {pluriel_monnaie(cfg)}.\n", color=color)
                     embed.set_author(name=username, icon_url=user_pfp)
                     embed.set_footer(text=f"{nom_bot} | {format_datetime(datetime.now(), format='d MMMM y à HH:mm', locale='fr_FR')}", icon_url=BOT_ICON)
                     await channel.send(embed=harmoniser(embed))

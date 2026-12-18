@@ -29,21 +29,39 @@ gateway_logger.setLevel(logging.INFO)
 if not any(isinstance(h, logging.FileHandler) for h in gateway_logger.handlers):
     gateway_logger.addHandler(file_handler)
 
+def resultat_gagnant(space, result, slots):
+    """La mise ``space`` gagne-t-elle sur le numéro ``result`` ?
+
+    Vraies couleurs de la roulette européenne ; le 0 (vert) fait
+    perdre couleur et parité. Avant, « noir » valait « pair » et
+    gagnait sur 19 cases sur 37 avec un paiement x2 : espérance
+    positive, donc inflationniste.
+    """
+    if space in ("noir", "rouge"):
+        return slots.get(str(result)) == space
+    if space in ("odd", "even"):
+        numero = int(result)
+        return numero != 0 and (numero % 2 == 1) == (space == "odd")
+    return str(space) == str(result)
+
+
 class roulette_discord_implementation:
     def __init__(self, bot, channel, currency_emoji):
         self.bot = bot
         self.channel = channel
         self.currency_symbol = currency_emoji
-        self.slots = {'0': 'green', '1': 'rouge', '2': 'noir',
-                      '3': 'rouge', '4': 'noir', '5': 'rouge', '6': 'noir', '7': 'rouge',
-                      '8': 'noir', '9': 'rouge', '10': 'noir', '11': 'rouge',
-                      '12': 'noir', '13': 'rouge', '14': 'noir', '15': 'rouge',
-                      '16': 'noir', '17': 'rouge', '18': 'noir', '19': 'rouge',
+        self.slots = {
+                      '0': 'green', '1': 'rouge', '2': 'noir', '3': 'rouge',
+                      '4': 'noir', '5': 'rouge', '6': 'noir', '7': 'rouge',
+                      '8': 'noir', '9': 'rouge', '10': 'noir', '11': 'noir',
+                      '12': 'rouge', '13': 'noir', '14': 'rouge', '15': 'noir',
+                      '16': 'rouge', '17': 'noir', '18': 'rouge', '19': 'rouge',
                       '20': 'noir', '21': 'rouge', '22': 'noir', '23': 'rouge',
                       '24': 'noir', '25': 'rouge', '26': 'noir', '27': 'rouge',
-                      '28': 'noir', '29': 'rouge', '30': 'noir', '31': 'rouge',
-                      '32': 'noir', '33': 'rouge', '34': 'noir', '35': 'rouge',
-                      '36': 'noir'}
+                      '28': 'noir', '29': 'noir', '30': 'rouge', '31': 'noir',
+                      '32': 'rouge', '33': 'noir', '34': 'rouge', '35': 'noir',
+                      '36': 'rouge',
+                     }
 
     """
     Pas utilisé pour l'instant, mais peut-être utile si on veut permettre à plusieurs joueurs de jouer à la roulette en même temps.
@@ -84,24 +102,13 @@ class roulette_discord_implementation:
         if space in ["odd", "even", "noir", "rouge"]:
             multiplicator = 2
         else:
-            multiplicator = 35
+            # Plein : 35 contre 1 + mise rendue = 36 au total,
+            # comme au casino (espérance -2,7 %, puits d'argent).
+            multiplicator = 36
 
         result = random.choice(list(self.slots.keys()))
         result_prompt = f"La balle à attéri sur **{result} {self.slots[result]}** !\n\n"
-
-        if space == "noir" or space == "even": 
-            result = int(result)
-            win = 1 if (result % 2) == 0 else 0
-
-        elif space == "rouge" or space == "odd":
-            result = int(result)
-            win = 1 if (result % 2) != 0 else 0
-
-        elif spaceType == "int":
-            win = 1 if space == result else 0
-
-        else:
-            print("erreur")
+        win = 1 if resultat_gagnant(space, result, self.slots) else 0
 
         if win:
             result_prompt += f"🎉  **CHAMPIOOONS**  🎉\n{mention} a gagné {str(self.currency_symbol)} {bet*multiplicator}\n-# {timestamp_discord(style='f')}"

@@ -279,6 +279,17 @@ _TEXTES_WEB = {
     "web.public.ouvrir_gerants": ("Se connecter", "Log in"),
     "web.public.ajouter_nom": ("Ajouter {nom} à mon serveur",
                                "Add {nom} to my server"),
+    "web.public.opensource_titre": (
+        "Open source, modifiable librement",
+        "Open source, free to modify"),
+    "web.public.opensource_texte": (
+        "PolyForm Noncommercial : vente interdite.",
+        "PolyForm Noncommercial: no selling."),
+    "web.public.opensource_star": ("★ Star sur GitHub",
+                                   "★ Star on GitHub"),
+    "web.public.opensource_compteur": (
+        "{stars} stars et {forks} forks sur GitHub",
+        "{stars} stars and {forks} forks on GitHub"),
     "web.statut.meta_description": (
         "État de {nom} : shards, latence, serveurs et temps de "
         "fonctionnement.",
@@ -904,7 +915,8 @@ def _lire_env(env=None):
     return {nom: (source.get(nom) or "").strip() for nom in
             VARIABLES_REQUISES + ("DASHBOARD_PORT", "PUBLIC_BASE_URL",
                                   "DASHBOARD_SESSIONS_PATH",
-                                  "BOUKIBOT_DATA_DIR")}
+                                  "BOUKIBOT_DATA_DIR",
+                                  "BOUKIBOT_GITHUB_STATS")}
 
 
 def dashboard_active(env=None):
@@ -2964,6 +2976,104 @@ def _reponse_statique(request, contenu, type_contenu):
                         charset="utf-8", headers=entetes)
 
 
+# --- Widget GitHub de la vitrine (open source) ---------------------------
+# Stars/forks du dépôt public, récupérés côté serveur et mis en cache
+# une heure dans l'app : la page n'attend jamais GitHub. Le
+# rafraîchissement part en arrière-plan quand le cache expire ; en cas
+# d'échec (GitHub injoignable, rate limit 403/429…), on garde les
+# dernières valeurs connues et on réessaie plus tard — sans valeur
+# connue, la vitrine affiche le lien du dépôt sans compteur, jamais
+# d'erreur. Aucun JS externe, aucune ressource lourde côté visiteur.
+# Actif uniquement au vrai démarrage (demarrer_dashboard) pour que les
+# tests et le dev local ne fassent aucun appel réseau ; coupable par
+# BOUKIBOT_GITHUB_STATS=0.
+_DEPOT_GITHUB_URL = "https://github.com/BryanDrouet/BoukiBot"
+_API_GITHUB_DEPOT = "https://api.github.com/repos/BryanDrouet/BoukiBot"
+_CACHE_GITHUB_DUREE = 3600        # 1 h entre deux appels à l'API GitHub
+_CACHE_GITHUB_REESSAI = 900       # 15 min après un échec, avant réessai
+
+
+def _github_stats_active(env):
+    """False si BOUKIBOT_GITHUB_STATS vaut 0/false/non/off."""
+    valeur = (env.get("BOUKIBOT_GITHUB_STATS") or "").strip().lower()
+    return valeur not in ("0", "false", "non", "off")
+
+
+def _stats_github_valides(donnees):
+    """(stars, forks) si la réponse API est saine, sinon None."""
+    if not isinstance(donnees, dict):
+        return None
+    stars = donnees.get("stargazers_count")
+    forks = donnees.get("forks_count")
+    for valeur in (stars, forks):
+        if isinstance(valeur, bool) or not isinstance(valeur, int) \
+                or valeur < 0:
+            return None
+    return stars, forks
+
+
+async def _rafraichir_stats_github(app):
+    """Met à jour le cache stars/forks ; échec = anciennes valeurs."""
+    cache = app["github_stats"]
+    if cache["en_cours"]:
+        return
+    cache["en_cours"] = True
+    try:
+        entetes = {"Accept": "application/vnd.github+json",
+                   "User-Agent": "BoukiBot (boukibot.example.com)"}
+        async with ClientSession(
+                timeout=ClientTimeout(total=3),
+                headers=entetes) as http:
+            async with http.get(_API_GITHUB_DEPOT) as reponse:
+                if reponse.status != 200:
+                    # Rate limit : attendre le reset annoncé si présent.
+                    reset = reponse.headers.get("X-RateLimit-Reset", "")
+                    if reponse.status in (403, 429) and reset.isdigit():
+                        cache["expire"] = min(
+                            max(int(reset),
+                                time.time() + _CACHE_GITHUB_REESSAI),
+                            time.time() + _CACHE_GITHUB_DUREE)
+                    else:
+                        cache["expire"] = (time.time()
+                                           + _CACHE_GITHUB_REESSAI)
+                    return
+                stats = _stats_github_valides(await reponse.json())
+        if stats is None:
+            cache["expire"] = time.time() + _CACHE_GITHUB_REESSAI
+            return
+        cache["stars"], cache["forks"] = stats
+        cache["expire"] = time.time() + _CACHE_GITHUB_DUREE
+    except asyncio.CancelledError:
+        raise
+    except Exception:
+        # GitHub injoignable : repli silencieux, réessai différé.
+        cache["expire"] = time.time() + _CACHE_GITHUB_REESSAI
+    finally:
+        cache["en_cours"] = False
+
+
+def _stats_github(app):
+    """(stars, forks) en cache ou None, sans jamais attendre le réseau.
+
+    Déclenche le rafraîchissement en arrière-plan si le cache est
+    expiré et que le widget est actif (vrai démarrage uniquement).
+    """
+    cache = app.get("github_stats") if app is not None else None
+    if not cache:
+        return None
+    if app.get("github_stats_actif") and not cache["en_cours"] \
+            and time.time() >= cache["expire"]:
+        try:
+            asyncio.get_running_loop()
+        except RuntimeError:
+            pass
+        else:
+            asyncio.create_task(_rafraichir_stats_github(app))
+    if cache["stars"] is None:
+        return None
+    return cache["stars"], cache["forks"]
+
+
 async def page_accueil(request):
     """Racine selon l'hôte : dashboard sur admin, vitrine sinon."""
     if type_hote(request.host, request.app["env"]) == "admin":
@@ -2984,7 +3094,8 @@ async def page_publique(request):
         nom_bot, icone, lien_invitation(env), _url_admin(request),
         _langue_requete(request, automatique=True), request.path,
         langue_explicite=bool(_code_langue_valide(
-            request.query.get("lang")))),
+            request.query.get("lang"))),
+        stats_github=_stats_github(request.app)),
         memoriser=False)
 
 
@@ -4621,7 +4732,8 @@ _CSS_LEGAL = _CSS_BASE + _CSS_LEGAL_SPECIFIQUE
 
 
 def _page_publique_html(nom_bot, icone, url_invitation, url_admin,
-                        langue="fr", chemin="/", langue_explicite=False):
+                        langue="fr", chemin="/", langue_explicite=False,
+                        stats_github=None):
     nom = html.escape(nom_bot)
     img = (f'<img class="logo" src="{html.escape(icone, quote=True)}" '
            f'alt="" width="42" height="42" decoding="async">') if icone else ""
@@ -4730,11 +4842,24 @@ def _page_publique_html(nom_bot, icone, url_invitation, url_admin,
     copier = _t_html("web.public.copier", langue)
     liste_commandes = "".join(
         f'<li data-categorie="{_categorie(commande)}">'
-        f'<code>{commande}</code><span class="texte-secondaire">'
+        f'<code>{commande}</code><span>'
         f'{_t_html("web.public.commande." + slug, langue, (fr, en))}'
         f'</span><button type="button" class="bouton-copier" '
         f'data-copier="{commande}" title="{copier}">⧉</button></li>'
         for commande, slug, fr, en in commandes)
+    # Widget GitHub : compteur seulement si le cache serveur a des
+    # valeurs ; sinon lien et nom du dépôt seuls (repli propre).
+    compteur_github = ""
+    aria_github = ""
+    if stats_github is not None:
+        stars, forks = stats_github
+        formater = lambda n: f"{n:,}".replace(",", " ")  # noqa: E731
+        compteur_github = (
+            f' · <span class="etoile" aria-hidden="true">★</span> '
+            f'{formater(stars)} · ⑂ {formater(forks)}')
+        aria_github = ' aria-label="{}"'.format(_t_html(
+            "web.public.opensource_compteur", langue,
+            stars=formater(stars), forks=formater(forks)))
     pied = _pied_de_page_html(nom, langue=langue, chemin=chemin,
                               langue_explicite=langue_explicite)
     return f"""<!doctype html>
@@ -4804,6 +4929,12 @@ def _page_publique_html(nom_bot, icone, url_invitation, url_admin,
       <figure class="apercu-screen apercu-placeholder" style="aspect-ratio:1400/707" role="img" aria-label="{t('web.public.apercu_classement')}"><span>{t('web.public.apercu_a_venir')}</span></figure>
     </section>
   </div>
+
+  <section id="open-source" class="section github" aria-labelledby="titre-open-source">
+    <h2 class="texte-principal" id="titre-open-source">{t('web.public.opensource_titre')}</h2>
+    <p class="texte-secondaire">{t('web.public.opensource_texte')}</p>
+    <p class="actions"><a class="bouton principal" href="{_DEPOT_GITHUB_URL}" rel="noopener">{t('web.public.opensource_star')}</a><span class="github-compteur"{aria_github}>BryanDrouet/BoukiBot{compteur_github}</span></p>
+  </section>
 
   <section id="commandes" class="section" aria-labelledby="titre-commandes">
     <h2 class="texte-principal" id="titre-commandes">{t('web.commun.commandes')}</h2>
@@ -5035,6 +5166,16 @@ main { padding:var(--espace-4) var(--espace-3) var(--espace-7);
 .statut-carte .valeur { color:var(--texte); font-size:1.5rem;
   font-weight:700; }
 .panel .accroche { max-width:42rem; }
+/* Open source / GitHub : bordure et bouton verts, étoile rouge en
+   accent, compteur en pastille ; empilé pleine largeur sur mobile. */
+.section.github { border-color:var(--bord-vert); }
+.github-compteur { display:inline-flex; align-items:center;
+  justify-content:center; gap:var(--espace-2); min-height:var(--cible);
+  padding:var(--espace-2) var(--espace-4); background:var(--panneau2);
+  border:1px solid var(--bord); border-radius:var(--rayon-rond);
+  color:var(--muet); font-weight:700; white-space:nowrap;
+  overflow:hidden; text-overflow:ellipsis; }
+.github-compteur .etoile { color:var(--rouge); }
 .section { padding:var(--espace-5) var(--espace-4);
   scroll-margin-top:var(--espace-10);
   display:flex; flex-direction:column; gap:var(--espace-4);
@@ -5054,7 +5195,9 @@ main { padding:var(--espace-4) var(--espace-3) var(--espace-7);
   padding:var(--espace-2) var(--espace-3); background:var(--panneau);
   border:1px solid var(--bord); border-radius:var(--rayon-l); }
 .liste-repli code { white-space:nowrap; }
-.liste-repli span { color:var(--muet); font-size:var(--texte-s); }
+.liste-repli span { color:var(--muet); font-size:var(--texte-s);
+  min-width:0; overflow:hidden; text-overflow:ellipsis;
+  white-space:nowrap; }
 .bouton-copier { margin-left:auto; flex:none; min-width:var(--cible);
   min-height:var(--cible); display:inline-flex; align-items:center;
   justify-content:center; background:var(--panneau2);
@@ -5423,7 +5566,7 @@ def _page_html(nom_bot, icone, langue="fr", chemin="/"):
       <form id="form-salaire" class="carte grille-champs">
         <h3 class="texte-principal">{t('web.admin.ajouter_role_salaire')}</h3>
 <div class="champ-selecteur"><span class="etiquette-selecteur" id="salaire-role-id-etiquette">{t('web.admin.role_id')}</span><div class="selecteur" data-selecteur="role" data-cible="salaire-role-id" data-valeur="id"><input type="hidden" id="salaire-role-id"></div></div>
-        <label for="salaire-montant">{t('web.admin.salaire')} <input id="salaire-montant" type="number" min="1" step="1" required></label>
+        <label for="salaire-montant">{t('web.admin.salaire')} <input id="salaire-montant" type="number" min="1" step="1" placeholder="35" required></label>
         <button class="bouton principal" type="submit">{t('web.admin.ajouter')}</button>
       </form>
       <div class="carte"><h3 class="texte-principal">{t('web.admin.roles_salaire')}</h3>
@@ -7383,7 +7526,7 @@ function brancherFormulaires() {
   $("modele-item").addEventListener("click", () => {
     $("item-name").value = "badge";
     $("item-display").value = T("Badge du serveur", "Server badge");
-    $("item-price").value = "100";
+    $("item-price").value = "15";
     $("item-description").value = T(
       "Un badge à collectionner.", "A collectible badge.");
     $("item-name").focus();
@@ -8016,7 +8159,8 @@ async def page_erreur(request):
     return _reponse_erreur(request, int(brut))
 
 
-def creer_app(bot, db_handler, env=None, sessions_path=None):
+def creer_app(bot, db_handler, env=None, sessions_path=None,
+              github_stats=False):
     """Application aiohttp du dashboard (testable sans réseau).
 
     Les sessions sont relues depuis le volume de données : un
@@ -8040,6 +8184,12 @@ def creer_app(bot, db_handler, env=None, sessions_path=None):
             app["sessions"].setdefault(cle, sess)
     app["sessions_revoquees"] = set()
     app["oauth_states"] = {}
+    # Cache stars/forks GitHub (voir _stats_github) : aucun appel
+    # réseau tant que github_stats n'est pas activé au démarrage réel.
+    app["github_stats"] = {"stars": None, "forks": None,
+                           "expire": 0.0, "en_cours": False}
+    app["github_stats_actif"] = bool(github_stats) and \
+        _github_stats_active(app["env"])
     routes = [
         web.get("/", page_accueil),
         web.get("/admin", page_admin),
@@ -8128,7 +8278,8 @@ async def demarrer_dashboard(bot, db_handler):
     except ValueError:
         logger.error("Dashboard : DASHBOARD_PORT invalide, non démarré.")
         return None
-    runner = web.AppRunner(creer_app(bot, db_handler, env),
+    runner = web.AppRunner(creer_app(bot, db_handler, env,
+                                     github_stats=True),
                            access_log=None)
     await runner.setup()
     site = web.TCPSite(runner, host="0.0.0.0", port=port)

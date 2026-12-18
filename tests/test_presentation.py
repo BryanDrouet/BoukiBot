@@ -179,7 +179,11 @@ class TestFabrique(unittest.TestCase):
         sans_commit = p.embed_log_demarrage(18, 1)
         self.assertTrue(sans_commit.description.endswith("1 serveur"))
 
-    def test_log_demarrage_debug_complet(self):
+    def test_log_demarrage_debug_sans_doublon(self):
+        # Retour Bryan : chaque info une seule fois. Pas d'uptime en
+        # plus du « En ligne depuis » relatif, pas de champ Serveurs
+        # (déjà en description), pas de Version (commit déjà en
+        # description), état une seule fois, une page debug fusionnée.
         from datetime import datetime, timezone
         debug = {
             "serveurs": 3, "membres": 1234, "salons": 56,
@@ -199,35 +203,69 @@ class TestFabrique(unittest.TestCase):
         }
         pages = p.pages_log_demarrage(19, 3, "abcdef123456",
                                       debug=debug)
-        self.assertEqual(len(pages), 4)
-        resume, shards_page, technique, dashboard_page = pages
+        self.assertEqual(len(pages), 2)
+        resume, debug_page = pages
+        self.assertEqual(
+            resume.description,
+            "19 commandes • 3 serveurs • `abcdef1`")
         champs = {f.name: f.value for f in resume.fields}
-        self.assertEqual(champs["Membres"], "1\u202f234")
-        self.assertIn("<t:", champs["Démarré le"])
-        self.assertIn(":R>", champs["Démarré le"])
-        champs_shards = {f.name: f.value for f in shards_page.fields}
-        self.assertIn("Shard 0 : 31 ms (connecté)",
-                      champs_shards["Shards (1/2)"])
-        self.assertIn("Shard 1 : — (fermé)", champs_shards["Shards (1/2)"])
-        champs_tech = {f.name: f.value for f in technique.fields}
-        self.assertEqual(champs_tech["Python"], "3.11.9")
-        self.assertEqual(champs_tech["discord.py"], "2.5.2")
-        self.assertEqual(champs_tech["Mémoire"], "128 Mo")
-        champs_dash = {f.name: f.value for f in dashboard_page.fields}
-        self.assertEqual(champs_dash["Dashboard"], "actif")
-        self.assertEqual(champs_tech["Mode"], "rp")
+        self.assertEqual(list(champs), ["État", "En ligne depuis"])
+        self.assertEqual(champs["État"], "partiellement en ligne")
+        # Un seul rendu du démarrage : relatif natif, rien d'autre.
+        self.assertRegex(champs["En ligne depuis"],
+                         r"^<t:\d+:R>$")
+        self.assertEqual(debug_page.title, "🛠️ Debug")
+        champs_debug = {f.name: f.value for f in debug_page.fields}
+        self.assertEqual(
+            list(champs_debug),
+            ["Latence", "Dashboard", "Mémoire", "Mode", "Python",
+             "discord.py"])
+        self.assertEqual(champs_debug["Latence"],
+                         "Shard 0 : 31 ms\n"
+                         "Shard 1 : — (déconnecté)")
+        self.assertEqual(champs_debug["Dashboard"], "actif")
+        self.assertEqual(champs_debug["Mémoire"], "128 Mo")
+        self.assertEqual(champs_debug["Mode"], "rp")
+        self.assertEqual(champs_debug["Python"], "3.11.9")
+        self.assertEqual(champs_debug["discord.py"], "2.5.2")
+        # Rien de peu utile ni en double dans tout le message.
+        tout = "\n".join(
+            [page.title or "" for page in pages]
+            + [page.description or "" for page in pages]
+            + [f"{f.name} {f.value}" for page in pages
+               for f in page.fields])
+        for absent in ("Uptime", "Membres", "Salons", "Version",
+                       "Sites", "PID", "Plateforme", "Intents",
+                       "Cache", "boukibot.example.com", "(connecté)"):
+            self.assertNotIn(absent, tout)
+        self.assertEqual(tout.count("abcdef1"), 1)
+        self.assertEqual(tout.count("partiellement en ligne"), 1)
         for index, page in enumerate(pages, start=1):
-            self.assertTrue(page.footer.text.endswith(
-                f"Page {index}/4"))
+            # Footer unique de pagination, sans signature ni date.
+            self.assertEqual(page.footer.text, f"Page {index}/2")
             self.assertNotIn("<t:", page.footer.text)
             self.assertIsNotNone(page.timestamp)
-            # Aucune page violente : champs limités par page.
-            self.assertLessEqual(len(page.fields), 6)
         # Boutons de navigation et timeout.
         vue = p.VuePagesLog(pages)
         self.assertEqual(vue.timeout, 300)
         self.assertTrue(vue.precedent.disabled)
         self.assertFalse(vue.suivant.disabled)
+
+    def test_log_demarrage_en_ligne_sans_etat(self):
+        # État « en ligne » : déjà dit par le titre, pas de champ.
+        # Un seul shard connecté : latence seule, sans id ni mention.
+        from datetime import datetime, timezone
+        debug = {"etat": "en ligne",
+                 "demarre_utc": datetime(2026, 12, 18, 10, 26,
+                                         tzinfo=timezone.utc),
+                 "shards": [{"id": 0, "latence_ms": 31,
+                             "connecte": True}],
+                 "dashboard": "actif"}
+        resume, debug_page = p.pages_log_demarrage(19, 1, debug=debug)
+        self.assertEqual([f.name for f in resume.fields],
+                         ["En ligne depuis"])
+        champs = {f.name: f.value for f in debug_page.fields}
+        self.assertEqual(champs["Latence"], "31 ms")
 
     def test_timestamp_discord_helper(self):
         from datetime import datetime, timezone

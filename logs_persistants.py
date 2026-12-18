@@ -21,7 +21,8 @@ import discord
 
 from chemins_donnees import chemin_donnees, dossier_donnees
 from json_secours import charger_json, ecrire_json
-from presentation import VuePagesLog, creer_embed, tronquer_embed
+from presentation import (VuePagesLog, creer_embed, texte_localise,
+                          tronquer_embed)
 
 SALON_LOGS_BOUKISTAN = int(os.environ.get("CHANNEL_LOGS_ID", "0"))
 MAX_EVENEMENTS = 30
@@ -43,16 +44,24 @@ def enregistrer_etat(etat):
 
 
 def _page_historique(evenements):
+    """Derniers événements, du plus récent au plus ancien.
+
+    Le détail du plus récent est masqué : c'est l'événement affiché
+    en première page du message, le répéter ici serait un doublon.
+    Il réapparaîtra quand un événement suivant le remplacera.
+    """
     lignes = []
-    for evenement in reversed(evenements[-15:]):
+    for index, evenement in enumerate(reversed(evenements[-15:])):
         quand = evenement.get("ts")
         prefixe = f"<t:{int(quand)}:R> " if quand else ""
-        detail = evenement.get("detail") or ""
-        lignes.append(f"{prefixe}**{evenement.get('titre', 'Log')}**"
+        detail = (evenement.get("detail") or "") if index else ""
+        titre = texte_localise(evenement.get("titre") or "Log")
+        lignes.append(f"{prefixe}**{titre}**"
                       + (f" — {detail}" if detail else ""))
     return creer_embed(
         "info", titre="🗂️ Historique des logs",
-        description="\n".join(lignes) or "Aucun événement.")
+        description="\n".join(lignes)
+        or texte_localise("Aucun événement."))
 
 
 async def _purger_anciens(bot, salon, journaliser):
@@ -101,16 +110,19 @@ async def publier_log(bot, salon, pages, titre, detail="",
             entree.pop("message_id", None)
 
         def _assembler(pages_courantes):
-            toutes = list(pages_courantes) + [_page_historique(
-                (charger_etat().get(cle) or {}).get("evenements")
-                or evenements)]
+            # evenements inclut l'événement courant ; relire l'état
+            # disque ici donnerait un historique en retard d'un
+            # événement (il n'est enregistré qu'après l'envoi).
+            toutes = list(pages_courantes) + [
+                _page_historique(evenements)]
             total = len(toutes)
             for index, embed in enumerate(toutes, start=1):
-                texte = embed.footer.text or ""
-                base = texte.split(" • Page ")[0].split(" | Page ")[0]
+                # Footer unique de pagination : ni signature (l'auteur
+                # du message et les titres la disent déjà), ni date
+                # manuelle (horodatage natif de l'embed).
                 embed.set_footer(
-                    text=f"{base} • Page {index}/{total}" if base
-                    else f"Page {index}/{total}",
+                    text=texte_localise("Page {x}/{y}", x=index,
+                                        y=total),
                     icon_url=embed.footer.icon_url)
                 tronquer_embed(embed)
             return toutes

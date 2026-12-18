@@ -490,6 +490,112 @@ def pseudonymiser_donnees_stockees(base_dir=None):
     return resultat
 
 
+# ---------------------------------------------------------------------------
+# Remise à zéro des dettes héritées (migration unique, validée par Bryan)
+# ---------------------------------------------------------------------------
+
+MARQUEUR_DETTES = "dettes-remises-a-zero.json"
+
+
+def _remettre_base_a_zero(base):
+    """Cash/banque négatifs -> 0. Retourne le nb de comptes corrigés."""
+    comptes = 0
+    if not isinstance(base, dict):
+        return 0
+    for entree in base.get("userdata") or []:
+        if not isinstance(entree, dict):
+            continue
+        corrige = False
+        for champ in ("cash", "bank"):
+            valeur = entree.get(champ)
+            if isinstance(valeur, (int, float)) \
+                    and not isinstance(valeur, bool) and valeur < 0:
+                entree[champ] = 0
+                corrige = True
+        if corrige:
+            comptes += 1
+    return comptes
+
+
+def _remettre_users_a_zero(users):
+    comptes = 0
+    if isinstance(users, dict):
+        for cle, valeur in users.items():
+            if isinstance(valeur, (int, float)) \
+                    and not isinstance(valeur, bool) and valeur < 0:
+                users[cle] = 0
+                comptes += 1
+    return comptes
+
+
+def _migrer_dettes_fichier(chemin, transform):
+    """Sauvegarde (jamais écrasée, 600) puis remise à zéro si besoin."""
+    if not os.path.exists(chemin):
+        return 0
+    donnees = _lire_json(chemin, {})
+    comptes = transform(donnees)
+    if not comptes:
+        return 0
+    sauvegarde = chemin + ".avant-remise-dettes.bak"
+    if not os.path.exists(sauvegarde):
+        shutil.copy2(chemin, sauvegarde)
+        try:
+            os.chmod(sauvegarde, 0o600)
+        except OSError:
+            pass
+    _ecrire_json_atomique(chemin, donnees)
+    return comptes
+
+
+def remettre_dettes_a_zero(base_dir=None):
+    """Migration unique : soldes négatifs hérités remis à zéro.
+
+    Les pertes en pourcentage et une double soustraction de l'ancien
+    équilibrage ont créé des dettes impossibles à remonter ; Bryan a
+    validé leur remise à zéro le 18 décembre 2026. Soldes positifs
+    strictement inchangés. Un marqueur dans le dossier de données
+    garantit qu'elle n'est jamais rejouée, même si un solde négatif
+    réapparaissait plus tard. Retourne {fichier: comptes corrigés},
+    sans aucune donnée personnelle.
+    """
+    racine = _racine(base_dir)
+    dossier = _dossier_donnees(base_dir)
+    marqueur = os.path.join(dossier, MARQUEUR_DETTES)
+    resultat = {}
+    with _LOCK:
+        if os.path.exists(marqueur):
+            return resultat
+        fichiers = [os.path.join(dossier, "database.json")]
+        fichiers += sorted(glob.glob(
+            os.path.join(dossier, "guilds", "*.json")))
+        for chemin in fichiers:
+            n = _migrer_dettes_fichier(chemin, _remettre_base_a_zero)
+            if n:
+                resultat[os.path.relpath(chemin, racine)] = n
+        for chemin in _chemins_users(base_dir):
+            n = _migrer_dettes_fichier(chemin, _remettre_users_a_zero)
+            if n:
+                resultat[os.path.relpath(chemin, racine)] = n
+        os.makedirs(dossier, exist_ok=True)
+        _ecrire_json_atomique(marqueur, {
+            "date": _maintenant().isoformat(),
+            "action": "remise_dettes_a_zero",
+            "fichiers": resultat,
+            "comptes_corriges": sum(resultat.values()),
+        })
+        try:
+            os.chmod(marqueur, 0o600)
+        except OSError:
+            pass
+        _journaliser(base_dir, {
+            "date": _maintenant().isoformat(),
+            "action": "remise_dettes_a_zero",
+            "fichiers": resultat,
+            "comptes_corriges": sum(resultat.values()),
+        })
+    return resultat
+
+
 def purger_sauvegardes_migration(base_dir=None, retention_jours=30,
                                  maintenant=None):
     """Supprime les sauvegardes pré-migration (IDs en clair) trop vieilles."""
@@ -501,7 +607,11 @@ def purger_sauvegardes_migration(base_dir=None, retention_jours=30,
     motifs = [os.path.join(donnees, "*.avant-pseudonymisation.bak"),
               os.path.join(donnees, "guilds",
                            "*.avant-pseudonymisation.bak"),
-              os.path.join(racine, "*.avant-pseudonymisation.bak")]
+              os.path.join(racine, "*.avant-pseudonymisation.bak"),
+              os.path.join(donnees, "*.avant-remise-dettes.bak"),
+              os.path.join(donnees, "guilds",
+                           "*.avant-remise-dettes.bak"),
+              os.path.join(racine, "*.avant-remise-dettes.bak")]
     for motif in motifs:
         for chemin in glob.glob(motif):
             try:

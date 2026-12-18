@@ -4,6 +4,14 @@ Bot d'économie Discord multi-serveurs : banque, salaires, boutique,
 blackjack, roulette, crime, classement — en slash commands, avec un
 dashboard web pour les gérants.
 
+> 🌐 **Site officiel : [boukibot.bryan.ovh](https://boukibot.bryan.ovh)** —
+> présentation, commandes et statut du bot.
+> ⭐ **Code open source : [github.com/BryanDrouet/BoukiBot](https://github.com/BryanDrouet/BoukiBot)**
+> — une star fait toujours plaisir !
+
+[![Site web](https://img.shields.io/badge/site-boukibot.bryan.ovh-35c759)](https://boukibot.bryan.ovh)
+[![Stars GitHub](https://img.shields.io/github/stars/BryanDrouet/BoukiBot?style=flat&color=e5483c)](https://github.com/BryanDrouet/BoukiBot)
+
 - **Personnalisable par serveur** : nom et emoji de la monnaie, modules
   activables, mode RP ou générique, nom et photo du bot.
 - **13 langues** : langue par serveur (`/config langue`), descriptions de

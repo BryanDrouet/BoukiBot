@@ -490,7 +490,7 @@ def creer_embed(categorie="info", titre=None, description=None, auteur=None,
     couleur, emoji = CATEGORIES.get(categorie, CATEGORIES["info"])
     if titre and not titre.startswith(("✅", "⛔", "ℹ️", "💰", "🏦", "🎲",
                                         "🕶️", "🛠️", "🛍️", "🛡️", "📣",
-                                        "📖", "🎉", "🏓", "🔒", "⏱", "🟢", "🔴", "🛠️")):
+                                        "📖", "🎉", "🏓", "🔒", "⏱", "🟢", "🔴", "🗂️")):
         titre = f"{emoji} {titre}"
     desc = retoucher_texte(description) if description else ""
     horodatage = datetime.now(timezone.utc)
@@ -526,111 +526,82 @@ def embed_succes(message, auteur=None, avatar=None, categorie="succes"):
                        auteur=auteur, avatar=avatar)
 
 
-def _duree_debug(secondes):
-    secondes = max(0, int(secondes or 0))
-    jours, reste = divmod(secondes, 86400)
-    heures, reste = divmod(reste, 3600)
-    minutes, sec = divmod(reste, 60)
-    if jours:
-        return f"{jours} j {heures} h"
-    if heures:
-        return f"{heures} h {minutes:02d}"
-    if minutes:
-        return f"{minutes} min {sec:02d} s"
-    return f"{sec} s"
-
-
 def pages_log_demarrage(nb_commandes, nb_serveurs,
                         commit=None, debug=None):
-    """Log de démarrage en pages douces, pensé pour le débogage.
+    """Log de démarrage : résumé, puis une page debug, sans doublon.
 
-    Page 1 résumé, page 2 shards/latence, page 3 versions, mémoire
-    et dashboard. Footer « Page x/y », horodatage natif, aucune
-    donnée de joueur ni secret : compteurs agrégés only.
+    Chaque information n'apparaît qu'une fois. Page 1 : titre, ligne
+    secondaire (commandes, serveurs, commit) et « En ligne depuis »
+    en timestamp natif relatif — pas d'uptime ni de date absolue en
+    plus, le survol Discord donne l'heure exacte et l'horodatage de
+    l'embed celle du dernier rafraîchissement. L'état n'est affiché
+    que s'il n'est pas « en ligne » (déjà dit par le titre). Page 2
+    debug : latence des shards, dashboard, mémoire, mode, versions.
+    Ni compteurs vanité (membres, salons, cache), ni constantes
+    (plateforme, intents, sites, PID) : aucune action n'en dépend.
+    Footer de pagination seule, sans signature ni date manuelle.
+    Aucune donnée de joueur ni secret : compteurs agrégés only.
     """
     debug = debug or {}
     commit = (commit or debug.get("commit") or "").strip()
-    infos = [f"{nb_commandes} commandes",
-             f"{nb_serveurs} serveur" + ("s" if nb_serveurs > 1 else "")]
+    infos = [
+        texte_localise("{count} commandes", cle="aide.commandes_count",
+                       count=nb_commandes),
+        texte_localise("{count} serveurs", cle="core.serveurs",
+                       count=nb_serveurs),
+    ]
     if commit:
         infos.append(f"`{commit[:7]}`")
 
-    def page(titre, description=None):
-        return creer_embed("succes", titre=titre,
-                           description=description)
-
     def champ(embed, nom, valeur, inline=True):
         if valeur not in (None, "", []):
-            embed.add_field(name=nom, value=str(valeur)[:1024],
-                            inline=inline)
+            embed.add_field(name=texte_localise(nom),
+                            value=str(valeur)[:1024], inline=inline)
 
-    resume = page(f"🟢 {nom_bot} en ligne", " • ".join(infos))
+    resume = creer_embed("succes", titre=f"🟢 {nom_bot} en ligne",
+                         description=" • ".join(infos))
     if not debug:
         return [resume]
-    champ(resume, "Serveurs", nombre(debug.get("serveurs", nb_serveurs)))
-    champ(resume, "Membres", nombre(debug["membres"])
-          if debug.get("membres") is not None else None)
-    champ(resume, "Salons", nombre(debug["salons"])
-          if debug.get("salons") is not None else None)
-    champ(resume, "État", debug.get("etat"))
-    champ(resume, "Uptime", _duree_debug(debug.get("uptime_secondes")))
+    etat = debug.get("etat")
+    if etat and etat != "en ligne":
+        champ(resume, "État", texte_localise(etat))
     demarre = debug.get("demarre_utc")
     if demarre is not None:
-        champ(resume, "Démarré le",
-              f"{timestamp_discord(demarre, 'F')}\n"
-              f"({timestamp_discord(demarre, 'R')})")
+        champ(resume, "En ligne depuis",
+              timestamp_discord(demarre, "R"))
     pages = [resume]
 
+    debug_page = creer_embed("succes", titre="🛠️ Debug")
     shards = debug.get("shards") or []
     if shards:
-        page_shards = page("📡 Shards et latence")
         lignes = []
         for shard in shards:
-            latence = (f"{shard['latence_ms']} ms"
+            latence = (f"{nombre(shard['latence_ms'])} ms"
                        if shard.get("latence_ms") is not None else "—")
-            etat_shard = "connecté" if shard.get("connecte") else "fermé"
-            lignes.append(f"Shard {shard['id']} : {latence} "
-                          f"({etat_shard})")
-        champ(page_shards,
-              f"Shards ({debug.get('shards_connectes', 0)}/"
-              f"{debug.get('nb_shards', len(shards))})",
-              "\n".join(lignes), inline=False)
-        champ(page_shards, "État", debug.get("etat"))
-        pages.append(page_shards)
-
-    technique = page("🛠️ Versions et processus")
-    champ(technique, "Version", f"`{commit[:7]}`" if commit else "inconnue")
-    champ(technique, "Mode", debug.get("mode"))
-    champ(technique, "Python", debug.get("python"))
-    champ(technique, "discord.py", debug.get("discord_py"))
-    champ(technique, "Mémoire", f"{nombre(debug['memoire_mo'])} Mo"
+            if not shard.get("connecte"):
+                latence += f" ({texte_localise('déconnecté')})"
+            if len(shards) > 1:
+                latence = f"Shard {shard['id']} : {latence}"
+            lignes.append(latence)
+        champ(debug_page, "Latence", "\n".join(lignes), inline=False)
+    dashboard = debug.get("dashboard")
+    champ(debug_page, "Dashboard",
+          texte_localise(dashboard) if dashboard else None)
+    champ(debug_page, "Mémoire",
+          f"{nombre(debug['memoire_mo'])} {texte_localise('Mo')}"
           if debug.get("memoire_mo") is not None else None)
-    if technique.fields:
-        pages.append(technique)
-    technique = page("🌐 Dashboard et processus")
-    champ(technique, "Dashboard", debug.get("dashboard"))
-    sites = [s for s in (debug.get("site"), debug.get("admin")) if s]
-    champ(technique, "Sites", "\n".join(sites) if sites else None)
-    champ(technique, "Processus",
-          f"PID {debug['pid']}" if debug.get("pid") else None)
-    champ(technique, "Plateforme", debug.get("plateforme"))
-    intents = []
-    if debug.get("intents_membres"):
-        intents.append("membres")
-    if debug.get("intents_messages"):
-        intents.append("contenu des messages")
-    champ(technique, "Intents", ", ".join(intents) if intents else None)
-    champ(technique, "Cache utilisateurs",
-          nombre(debug["utilisateurs_cache"])
-          if debug.get("utilisateurs_cache") is not None else None)
-    if technique.fields:
-        pages.append(technique)
+    champ(debug_page, "Mode", debug.get("mode"))
+    champ(debug_page, "Python", debug.get("python"))
+    champ(debug_page, "discord.py", debug.get("discord_py"))
+    if debug_page.fields:
+        pages.append(debug_page)
 
     total = len(pages)
-    for index, embed in enumerate(pages, start=1):
-        embed.set_footer(
-            text=footer_texte(f"Page {index}/{total}"),
-            icon_url=icone_bot())
+    if total > 1:
+        for index, embed in enumerate(pages, start=1):
+            embed.set_footer(
+                text=texte_localise("Page {x}/{y}", x=index, y=total),
+                icon_url=icone_bot())
     return pages
 
 

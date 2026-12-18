@@ -126,11 +126,11 @@ class TestConcurrence(unittest.IsolatedAsyncioTestCase):
         with patch.object(database, "blackjack_discord_implementation",
                           lambda *a: jeu):
             statut, _ = await self.handler.blackjack(
-                USER, "400", None, FauxSalon(), "Joueur", None, None)
+                USER, "100", None, FauxSalon(), "Joueur", None, None)
         self.assertEqual(statut, "success")
-        self.assertEqual(soldes_pendant, [600])  # mise déjà débitée
+        self.assertEqual(soldes_pendant, [900])  # mise déjà débitée
         contenu = self.handler._load_json()
-        self.assertEqual(contenu["userdata"][0]["cash"], 1400)
+        self.assertEqual(contenu["userdata"][0]["cash"], 1100)
 
 
 class TestCacheMembres(unittest.IsolatedAsyncioTestCase):

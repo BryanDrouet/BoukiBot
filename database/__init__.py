@@ -9,6 +9,9 @@ from presentation import (harmoniser, creer_embed, montant, nombre, duree,
 from guild_config import get_config, set_config, pluriel_monnaie, valider_monnaie
 import anonymisation
 from variables_modules import normaliser_variables, valider_variable
+from equilibrage import (PLAFONDS_PERTES, PLAFOND_GAIN_ROB,
+                         MISE_MIN, MISE_MAX, perte_plafonnee,
+                         gain_plafonne)
 from chemins_donnees import chemin_donnees
 
 sys.stdout.reconfigure(encoding='utf-8')
@@ -72,50 +75,80 @@ def current_currency():
         "pluriel": pluriel_monnaie({})}
 
 
-# Valeurs par défaut d'un nouveau serveur : jouables d'emblée (l'ancien
-# modèle avait des revenus/probas à 0, modules inertes).
+# Valeurs par défaut d'un nouveau serveur, calées sur le salaire
+# médian français (voir equilibrage.py et EQUILIBRAGE.md).
 VARIABLES_DEFAUT = [
-    {"name": "slut", "delay": 60, "min_revenue": 100, "max_revenue": 300,
-     "proba": 50,
+    # Travail de nuit : espérance ≈ 0 au solde médian (gain moyen
+    # 25 à 55 %, perte plafonnée à 30), délai 4 h.
+    {"name": "slut", "delay": 240, "min_revenue": 15, "max_revenue": 35,
+     "proba": 55,
      "win_phrases": ["Belle prise !", "Ça a rapporté."],
      "lose_phrases": ["Pas de chance cette fois.", "Ça s'est mal passé."],
-     "min_lose_amount_percentage": 2, "max_lose_amount_percentage": 5},
-    {"name": "crime", "delay": 60, "min_revenue": 200, "max_revenue": 600,
-     "proba": 30,
+     "min_lose_amount_percentage": 1, "max_lose_amount_percentage": 3},
+    # Crime : gros gain rare (moyen 90 à 40 %), perte plafonnée à
+    # 60, délai 6 h. Espérance ≈ 0, négative si le plafond mord.
+    {"name": "crime", "delay": 360, "min_revenue": 60, "max_revenue": 120,
+     "proba": 40,
      "win_phrases": ["Crime réussi !", "Personne n'a rien vu."],
      "lose_phrases": ["Pris sur le fait !", "Ça a mal tourné."],
-     "min_lose_amount_percentage": 10, "max_lose_amount_percentage": 30},
-    {"name": "work", "delay": 10, "min_revenue": 50, "max_revenue": 200,
+     "min_lose_amount_percentage": 4, "max_lose_amount_percentage": 8},
+    # Travail : montant absolu moyen 15, délai 4 h (voir
+    # equilibrage.py : 3 fois par jour + salaire de rôle médian
+    # = environ le salaire médian français).
+    {"name": "work", "delay": 240, "min_revenue": 12, "max_revenue": 18,
      "win_phrases": ["Beau travail !", "Salaire touché."]},
-    {"name": "rob", "delay": 60, "proba": 40,
-     "min_gain_amount_percentage": 5, "max_gain_amount_percentage": 20,
-     "min_lose_amount_percentage": 10, "max_lose_amount_percentage": 30,
+    # Vol : transfert entre joueurs, gain et perte plafonnés à 60,
+    # 3 vols par semaine maximum, espérance négative (puits).
+    {"name": "rob", "delay": 360, "proba": 40,
+     "min_gain_amount_percentage": 5, "max_gain_amount_percentage": 10,
+     "min_lose_amount_percentage": 5, "max_lose_amount_percentage": 10,
      "win_phrases": ["Vol réussi !"], "lose_phrases": ["Raté !"]},
-    {"name": "adventure", "delay": 60, "min_revenue": 150,
-     "max_revenue": 500, "proba": 50,
+    # Aventure : gain moyen 45 à 50 %, perte plafonnée à 45,
+    # délai 6 h, espérance ≈ 0.
+    {"name": "adventure", "delay": 360, "min_revenue": 25,
+     "max_revenue": 65, "proba": 50,
      "win_phrases": ["Aventure réussie !", "Beau butin !"],
      "lose_phrases": ["Aventure ratée.", "Retour bredouille."],
-     "min_lose_amount_percentage": 10, "max_lose_amount_percentage": 30},
+     "min_lose_amount_percentage": 3, "max_lose_amount_percentage": 6},
 ]
 
-# Signature numérique de l'ancien modèle (revenus/probas à 0) : un
-# serveur encore exactement sur ces valeurs n'a jamais été réglé, on
-# le migre vers VARIABLES_DEFAUT. Tout réglage manuel casse la
-# signature et n'est jamais écrasé.
+# Signatures numériques des anciens défauts (modèle à zéro, puis
+# défaut générique d'avant rééquilibrage) : un serveur encore
+# exactement sur ces valeurs n'a jamais été réglé, on le migre vers
+# VARIABLES_DEFAUT. Tout réglage manuel casse la signature et n'est
+# jamais écrasé : un serveur historique réglé à la main (Boukistan)
+# garde ses valeurs, à changer via le dashboard (EQUILIBRAGE.md).
 _ANCIENNES_VARIABLES = {
-    "slut": {"delay": 0, "min_revenue": 0, "max_revenue": 0, "proba": 0,
-             "min_lose_amount_percentage": 2,
-             "max_lose_amount_percentage": 5},
-    "crime": {"delay": 60, "min_revenue": 0, "max_revenue": 0, "proba": 30,
-              "min_lose_amount_percentage": 100,
-              "max_lose_amount_percentage": 200},
-    "rob": {"delay": 0, "proba": 0, "min_gain_amount_percentage": 0,
-            "max_gain_amount_percentage": 0,
-            "min_lose_amount_percentage": 100,
-            "max_lose_amount_percentage": 200},
-    "adventure": {"delay": 60, "min_revenue": 0, "max_revenue": 0,
-                  "proba": 30, "min_lose_amount_percentage": 100,
-                  "max_lose_amount_percentage": 200},
+    # Ancien modèle à zéro (modules inertes).
+    "slut": [{"delay": 0, "min_revenue": 0, "max_revenue": 0, "proba": 0,
+              "min_lose_amount_percentage": 2,
+              "max_lose_amount_percentage": 5},
+             # Défaut générique précédent (avant rééquilibrage).
+             {"delay": 60, "min_revenue": 100, "max_revenue": 300,
+              "proba": 50, "min_lose_amount_percentage": 2,
+              "max_lose_amount_percentage": 5}],
+    "crime": [{"delay": 60, "min_revenue": 0, "max_revenue": 0, "proba": 30,
+               "min_lose_amount_percentage": 100,
+               "max_lose_amount_percentage": 200},
+              {"delay": 60, "min_revenue": 200, "max_revenue": 600,
+               "proba": 30, "min_lose_amount_percentage": 10,
+               "max_lose_amount_percentage": 30}],
+    "work": [{"delay": 10, "min_revenue": 50, "max_revenue": 200}],
+    "rob": [{"delay": 0, "proba": 0, "min_gain_amount_percentage": 0,
+             "max_gain_amount_percentage": 0,
+             "min_lose_amount_percentage": 100,
+             "max_lose_amount_percentage": 200},
+            {"delay": 60, "proba": 40,
+             "min_gain_amount_percentage": 5,
+             "max_gain_amount_percentage": 20,
+             "min_lose_amount_percentage": 10,
+             "max_lose_amount_percentage": 30}],
+    "adventure": [{"delay": 60, "min_revenue": 0, "max_revenue": 0,
+                   "proba": 30, "min_lose_amount_percentage": 100,
+                   "max_lose_amount_percentage": 200},
+                  {"delay": 60, "min_revenue": 150, "max_revenue": 500,
+                   "proba": 50, "min_lose_amount_percentage": 10,
+                   "max_lose_amount_percentage": 30}],
 }
 
 
@@ -132,11 +165,12 @@ def migrer_variables_defaut(content):
     for module in content["variables"]:
         if not isinstance(module, dict):
             continue
-        ancien = _ANCIENNES_VARIABLES.get(module.get("name"))
-        if ancien is None:
+        signatures = _ANCIENNES_VARIABLES.get(module.get("name"))
+        if not signatures:
             continue
-        if all(module.get(cle) == valeur
-               for cle, valeur in ancien.items()):
+        if any(all(module.get(cle) == valeur
+                   for cle, valeur in signature.items())
+               for signature in signatures):
             defaut = next(v for v in VARIABLES_DEFAUT
                           if v["name"] == module["name"])
             for cle, valeur in defaut.items():
@@ -423,11 +457,13 @@ class pythonboat_database_handler:
 			json_user_content = json_content["userdata"][user_index]
 			user_cash = json_user_content["cash"]
 			if bet == "all":
-				bet = user_cash
-				if bet < 100:
-					return "error", f"{emoji_error}  Il te manque minimum 100 {self.currency_plural} en cash. Tu as {str(self.currency_symbol)} {'{:,}'.format(user_cash)} en cash."
+				bet = min(user_cash, MISE_MAX)
+				if bet < MISE_MIN:
+					return "error", f"{emoji_error}  Il te manque minimum {MISE_MIN} {self.currency_plural} en cash. Tu as {str(self.currency_symbol)} {'{:,}'.format(user_cash)} en cash."
 			else:
 				bet = int(bet)
+				if not MISE_MIN <= bet <= MISE_MAX:
+					return "error", f"{emoji_error}  La mise doit être entre {MISE_MIN} et {MISE_MAX} {self.currency_plural}."
 			if bet > user_cash:
 				return "erreure", f"{emoji_error}  C'est beau de rever mais il te manque un petit paquet de {self.currency_plural}. Tu n'as que {str(self.currency_symbol)} {'{:,}'.format(user_cash)} en poche."
 			json_user_content["cash"] -= bet
@@ -471,11 +507,13 @@ class pythonboat_database_handler:
 			json_user_content = json_content["userdata"][user_index]
 			user_cash = json_user_content["cash"]
 			if bet == "all":
-				bet = user_cash
-				if bet < 100:
-					return "error", f"{emoji_error}  Il te faut au minimum 100 {self.currency_plural}. Tu as actuellement{str(self.currency_symbol)} {'{:,}'.format(user_cash)} en main"
+				bet = min(user_cash, MISE_MAX)
+				if bet < MISE_MIN:
+					return "error", f"{emoji_error}  Il te faut au minimum {MISE_MIN} {self.currency_plural}. Tu as actuellement{str(self.currency_symbol)} {'{:,}'.format(user_cash)} en main"
 			else:
 				bet = int(bet)
+				if not MISE_MIN <= bet <= MISE_MAX:
+					return "error", f"{emoji_error}  La mise doit être entre {MISE_MIN} et {MISE_MAX} {self.currency_plural}."
 			if bet > user_cash:
 				return "error", f"{emoji_error}  Tu n'as pas beaucoup d’argent en main. Tu as actuellement {str(self.currency_symbol)} {'{:,}'.format(user_cash)} en main."
 			json_user_content["cash"] -= bet
@@ -591,9 +629,9 @@ class pythonboat_database_handler:
 			lose_percentage = random.randint(slut_data["min_lose_amount_percentage"],
 											 slut_data["max_lose_amount_percentage"])
 			balance = json_user_content["cash"] + json_user_content["bank"]
-			loss = balance * (lose_percentage / 100)
-			# round up, no floats
-			loss = min(round(loss, 0), max(json_user_content["cash"], 0))
+			# Perte plafonnée en absolu et au cash : jamais de dette.
+			loss = perte_plafonnee(balance, json_user_content["cash"],
+							   lose_percentage, PLAFONDS_PERTES["slut"])
 			json_user_content["cash"] -= loss
 			color = self.discord_error_rgb_code
 			embed = discord.Embed(
@@ -601,7 +639,6 @@ class pythonboat_database_handler:
 			embed.set_author(name=username, icon_url=user_pfp)
 			embed.set_footer(text=f"{nom_bot} | {format_datetime(datetime.datetime.now(), format='d MMMM y à HH:mm', locale='fr_FR')}", icon_url=(BOT_ICON or None))
 			await channel.send(embed=harmoniser(embed))
-			json_user_content["cash"] -= loss
 			# update last slut time
 			json_user_content["last_slut"] = str(now)
 			# overwrite, end
@@ -714,8 +751,8 @@ class pythonboat_database_handler:
 			lose_phrases = random.choice(crime_data["lose_phrases"])
 			lose_percentage = random.randint(crime_data["min_lose_amount_percentage"], crime_data["max_lose_amount_percentage"])
 			balance = json_user_content["cash"] + json_user_content["bank"]
-			loss = balance * (lose_percentage / 100)
-			loss = min(round(loss, 0), max(json_user_content["cash"], 0))
+			loss = perte_plafonnee(balance, json_user_content["cash"],
+							   lose_percentage, PLAFONDS_PERTES["crime"])
 			json_user_content["cash"] -= loss
 			color = self.discord_error_rgb_code
 			embed = discord.Embed(
@@ -723,7 +760,6 @@ class pythonboat_database_handler:
 			embed.set_author(name=username, icon_url=user_pfp)
 			embed.set_footer(text=f"{nom_bot} | {format_datetime(datetime.datetime.now(), format='d MMMM y à HH:mm', locale='fr_FR')}", icon_url=(BOT_ICON or None))
 			await channel.send(embed=harmoniser(embed))
-			json_user_content["cash"] -= loss
 	
 		# Mettre à jour le dernier crime
 		json_user_content["last_crime"] = str(now)
@@ -840,9 +876,9 @@ class pythonboat_database_handler:
 			lose_percentage = random.randint(adventure_data["min_lose_amount_percentage"],
 											 adventure_data["max_lose_amount_percentage"])
 			balance = json_user_content["cash"] + json_user_content["bank"]
-			loss = balance * (lose_percentage / 100)
-			# arrondi, pas de flottants
-			loss = min(round(loss, 0), max(json_user_content["cash"], 0))
+			loss = perte_plafonnee(balance, json_user_content["cash"],
+							   lose_percentage,
+							   PLAFONDS_PERTES["adventure"])
 			json_user_content["cash"] -= loss
 			color = self.discord_error_rgb_code
 			embed = discord.Embed(
@@ -850,7 +886,6 @@ class pythonboat_database_handler:
 			embed.set_author(name=username, icon_url=user_pfp)
 			embed.set_footer(text=f"{nom_bot} | {format_datetime(datetime.datetime.now(), format='d MMMM y à HH:mm', locale='fr_FR')}", icon_url=(BOT_ICON or None))
 			await channel.send(embed=harmoniser(embed))
-			json_user_content["cash"] -= loss
 			# mise à jour de last_adventure
 			json_user_content["last_adventure"] = str(now)
 			# écriture dans le fichier JSON
@@ -1079,8 +1114,8 @@ class pythonboat_database_handler:
 			# LOST
 			lose_phrases = random.choice(rob_data["lose_phrases"])
 			lose_percentage = random.randint(rob_data["min_lose_amount_percentage"], rob_data["max_lose_amount_percentage"])
-			loss = robbed_cash * (lose_percentage / 100)
-			loss = min(round(loss, 0), max(json_user_content["cash"], 0))
+			loss = perte_plafonnee(robbed_cash, json_user_content["cash"],
+							   lose_percentage, PLAFONDS_PERTES["rob"])
 			json_user_content["cash"] -= loss
 			color = self.discord_error_rgb_code
 			embed = discord.Embed(
@@ -1098,8 +1133,8 @@ class pythonboat_database_handler:
 			# SUCCESS
 			win_phrases = random.choice(rob_data["win_phrases"])
 			gain_percentage = random.randint(rob_data["min_gain_amount_percentage"], rob_data["max_gain_amount_percentage"])
-			gain = robbed_cash * (gain_percentage / 100)
-			gain = round(gain, 0)
+			gain = gain_plafonne(robbed_cash, gain_percentage,
+							 PLAFOND_GAIN_ROB)
 			color = self.discord_success_rgb_code
 			embed = discord.Embed(
 				description=f"{emoji_worked}  {win_phrases} {str(self.currency_symbol)} **{'{:,}'.format(int(gain))}**", color=color)
