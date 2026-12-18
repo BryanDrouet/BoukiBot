@@ -23,7 +23,7 @@ import threading
 from i18n import LANGUES, LOCALES_DISCORD
 from json_secours import charger_json, ecrire_json
 from config import (
-    Gerant, Mafieux, Banque, JOs, monnaie, nom_monnaie,
+    Gerant, Mafieux, Banque, monnaie, nom_monnaie,
     channelBot, log_channel, TARGET_CHANNEL_ID, ping_annonces_bot,
     emoji_worked, emoji_error,
 )
@@ -61,7 +61,6 @@ DEFAULTS = {
     "role_gerant": "",
     "role_mafieux": "",
     "role_banque": "",
-    "role_jos": "",
     "salon_annonces": "",
     "salon_logs": "",
     "salon_posts": "",
@@ -79,7 +78,6 @@ _DEFAUTS_HISTORIQUE = {
     "role_gerant": Gerant,
     "role_mafieux": Mafieux,
     "role_banque": Banque,
-    "role_jos": JOs,
     "salon_annonces": channelBot,
     "salon_logs": log_channel,
     "salon_posts": TARGET_CHANNEL_ID,
@@ -135,7 +133,7 @@ def nom_role_canonique(nom, noms_roles):
 
     Tolérant aux écarts d'écriture d'un ancien réglage : double
     espace ou séparateur voisin (•, ・, ·) désigne le même rôle,
-    par exemple « GJO •  Gérant JOem » stocké avec deux espaces.
+    par exemple un nom stocké avec deux espaces.
     La casse reste significative, et une correspondance ambiguë
     (deux rôles qui ne diffèrent que par les espaces) ne tranche pas.
     """
@@ -201,8 +199,7 @@ def get_config(guild_id):
     # Ancien réglage avec un double espace dans un nom de rôle :
     # relu proprement (le fichier n'est réécrit qu'au prochain
     # enregistrement, avec le vrai nom du rôle).
-    for cle in ("role_gerant", "role_mafieux", "role_banque",
-                "role_jos"):
+    for cle in ("role_gerant", "role_mafieux", "role_banque"):
         if isinstance(cfg.get(cle), str):
             cfg[cle] = " ".join(cfg[cle].split())
     cfg["mode"] = normaliser_mode(cfg.get("mode"), guild_id)
@@ -262,6 +259,7 @@ def set_config(guild_id, **updates):
     with _LOCK:
         data = _load_all()
         entry = data.get(str(guild_id), {})
+        entry.pop("role_jos", None)  # ancien réglage JOs, supprimé
         modules = updates.pop("modules", None)
         entry.update(updates)
         if isinstance(modules, dict):

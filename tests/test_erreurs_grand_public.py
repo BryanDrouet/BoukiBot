@@ -1,11 +1,8 @@
-"""Erreurs grand public et bug du rôle JOs (double espace stocké).
+"""Erreurs grand public et noms de rôles stockés avec double espace.
 
-Le réglage historique du Boukistan stockait « GJO •  Gérant JOem »
-avec deux espaces : l'enregistrement de la configuration était
-refusé alors que le rôle existe. La correspondance tolérante
-(espaces/séparateurs) répare sans perdre le réglage, et toutes les
-erreurs affichées parlent en mots de tous les jours, sans nom de
-champ technique.
+La correspondance tolérante (espaces/séparateurs) répare sans
+perdre le réglage, et toutes les erreurs affichées parlent en
+mots de tous les jours, sans nom de champ technique.
 """
 import os
 import sys
@@ -29,19 +26,19 @@ def guild_boukistan():
         role(300000000000000001, "GBB・Gérant BoukiBot"),
         role(300000000000000002, "M・Mafieux"),
         role(300000000000000003, "BDB・Banque Du Boukistan"),
-        role(300000000000000004, "GJO • Gérant JOem"),
     ]
     return types.SimpleNamespace(
-        id=1297646267882668092, name="République du Boukistan",
+        id=100000000000000001, name="République du Boukistan",
         roles=roles, channels=[])
 
 
-class TestBugRoleJos(unittest.TestCase):
+class TestNomRoleDoubleEspace(unittest.TestCase):
     def test_double_espace_accepte_et_canonique(self):
-        updates = {"role_jos": "GJO •  Gérant JOem"}
+        updates = {"role_banque": "BDB・Banque  Du Boukistan"}
         erreur = d._valider_choix_structure(guild_boukistan(), updates)
         self.assertIsNone(erreur)
-        self.assertEqual(updates["role_jos"], "GJO • Gérant JOem")
+        self.assertEqual(updates["role_banque"],
+                         "BDB・Banque Du Boukistan")
 
     def test_separateur_voisin_accepte(self):
         updates = {"role_gerant": "GBB • Gérant BoukiBot"}
@@ -51,25 +48,24 @@ class TestBugRoleJos(unittest.TestCase):
 
     def test_config_affichee_avec_vrai_nom(self):
         publique = d._config_publique(
-            {"role_jos": "GJO •  Gérant JOem"}, guild_boukistan())
-        self.assertEqual(publique["role_jos"], "GJO • Gérant JOem")
-
-    def test_defaut_historique_sans_double_espace(self):
-        from config import JOs
-        self.assertEqual(JOs, "GJO • Gérant JOem")
+            {"role_banque": "BDB・Banque  Du Boukistan"},
+            guild_boukistan())
+        self.assertEqual(publique["role_banque"],
+                         "BDB・Banque Du Boukistan")
+        self.assertNotIn("role_jos", publique)
 
     def test_role_vraiment_absent_erreur_grand_public(self):
-        updates = {"role_jos": "Rôle Disparu"}
+        updates = {"role_banque": "Rôle Disparu"}
         erreur = d._valider_choix_structure(guild_boukistan(), updates)
         self.assertEqual(
             erreur,
-            "Le rôle JOs choisi n'existe plus sur le serveur, "
+            "Le rôle banque choisi n'existe plus sur le serveur, "
             "choisis-en un autre dans la liste.")
-        self.assertNotIn("role_jos", erreur)
+        self.assertNotIn("role_banque", erreur)
 
 
 class TestErreursGrandPublic(unittest.TestCase):
-    TECHNIQUES = ("role_jos", "role_gerant", "salon_annonces",
+    TECHNIQUES = ("role_gerant", "salon_annonces",
                   "cash_delta", "bank_delta", "Champ(s)", "JSON",
                   "CSRF", "booléen", "ID Discord", "role_id",
                   "required_roles", "item_img_url", "maximum_balance",
@@ -82,7 +78,7 @@ class TestErreursGrandPublic(unittest.TestCase):
 
     def test_valider_config(self):
         for payload in ({"token": "x"}, {"mode": "autre"},
-                        {"langue": "xx"}, {"role_jos": ""},
+                        {"langue": "xx"}, {"role_banque": 42},
                         {"salon_logs": "abc"}, {"modules": {}},
                         {"modules": {"crime": "oui"}},
                         {"nom_serveur": 42}, {}):

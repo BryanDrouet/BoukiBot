@@ -15,9 +15,6 @@ Mafieux = "M・Mafieux"
 """Nom du role de la banque de l'état du Bot"""
 Banque = "BDB・Banque Du Boukistan"
 
-"""Nom du role de gérant des JO"""
-JOs = "GJO • Gérant JOem"
-
 """Nom du role des Ministres"""
 Ministre = "M・Ministre"
 

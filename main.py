@@ -884,7 +884,7 @@ async def _executer_commande_impl(command, param, message):
     nickname = username
     user_roles = [randomvar.id for randomvar in message.author.roles]
     roles = [role.name for role in message.author.roles]  # Liste des rôles sous forme de texte
-    matched_roles = [r for r in [Gerant, Mafieux, cfg["role_banque"], cfg["role_jos"]] if r in roles]  # Liste des rôles trouvés
+    matched_roles = [r for r in [Gerant, Mafieux, cfg["role_banque"]] if r in roles]  # Liste des rôles trouvés
 
     if matched_roles:
         if len(matched_roles) == 1:
@@ -1530,7 +1530,7 @@ async def _executer_commande_impl(command, param, message):
     # --------------
 
     elif command == "add-money":
-        if not (Gerant in staff_request or JOs in staff_request):
+        if not (Gerant in staff_request):
             color = discord_error_rgb_code
             embed = discord.Embed(description=f"🔒 Nécessite le rôle {Gerant}", color=color)
             embed.set_author(name=username, icon_url=user_pfp)
@@ -4202,7 +4202,6 @@ async def on_guild_remove(guild):
     role_gerant="Nom du rôle gérant (commandes staff)",
     role_mafieux="Nom du rôle mafieux (crime, rob, slut)",
     role_banque="Nom du rôle banque",
-    role_jos="Nom du rôle JOs",
     role_ping_annonces="Rôle pingé lors des annonces du bot",
     emoji_succes="Emoji des messages de succès du serveur",
     emoji_erreur="Emoji des messages d'erreur du serveur",
@@ -4224,7 +4223,6 @@ async def slash_setup(interaction: discord.Interaction,
                       role_gerant: str = None,
                       role_mafieux: str = None,
                       role_banque: str = None,
-                      role_jos: str = None,
                       role_ping_annonces: discord.Role = None,
                       emoji_succes: str = None,
                       emoji_erreur: str = None,
@@ -4245,8 +4243,7 @@ async def slash_setup(interaction: discord.Interaction,
     roles_saisis = {}
     for libelle, valeur in (("gérant", role_gerant),
                             ("mafieux", role_mafieux),
-                            ("banque", role_banque),
-                            ("JOs", role_jos)):
+                            ("banque", role_banque)):
         if valeur is None:
             roles_saisis[libelle] = None
             continue
@@ -4264,7 +4261,6 @@ async def slash_setup(interaction: discord.Interaction,
     role_gerant = roles_saisis["gérant"]
     role_mafieux = roles_saisis["mafieux"]
     role_banque = roles_saisis["banque"]
-    role_jos = roles_saisis["JOs"]
     monnaie_updates, erreur = valider_monnaie(
         nom=nom_monnaie, emoji=emoji_monnaie, pluriel=pluriel_monnaie)
     if erreur and (nom_monnaie or emoji_monnaie or pluriel_monnaie):
@@ -4281,7 +4277,6 @@ async def slash_setup(interaction: discord.Interaction,
             role_gerant=role_gerant,
             role_mafieux=role_mafieux,
             role_banque=role_banque,
-            role_jos=role_jos,
             role_ping_annonces=(role_ping_annonces.id
                                 if role_ping_annonces else None),
             emoji_worked=emoji_succes,
@@ -4340,8 +4335,6 @@ async def slash_setup(interaction: discord.Interaction,
                     inline=True)
     embed.add_field(name="Rôle banque",
                     value=_ou_a_completer(cfg["role_banque"]), inline=True)
-    embed.add_field(name="Rôle JOs",
-                    value=_ou_a_completer(cfg["role_jos"]), inline=True)
     embed.add_field(name="Ping annonces",
                     value=_ou_a_completer(cfg["role_ping_annonces"],
                                           "<@&{}>"),
