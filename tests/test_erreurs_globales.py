@@ -73,6 +73,7 @@ class TestFiletErreurs(unittest.IsolatedAsyncioTestCase):
             await main.executer_commande(
                 ["work"], ["work", "none", "none", "none"],
                 faux_message(salon))  # ne lève pas
+        self.assertEqual(salon.envois, [])
 
     async def test_assistant_timeout_annule(self):
         message = faux_message(FauxSalon())

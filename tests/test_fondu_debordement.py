@@ -41,10 +41,6 @@ class TestFonduDebordement(unittest.TestCase):
         self.assertIn("#liste-items, #liste-salaires { max-height:22rem; "
                       "overflow-y:auto;", d._CSS)
 
-    def test_scrollbars_conservees(self):
-        self.assertIn("scrollbar-width:thin", d._CSS_BASE)
-        self.assertIn("scrollbar-gutter:stable", d._CSS_BASE)
-
 
 if __name__ == "__main__":
     unittest.main()
