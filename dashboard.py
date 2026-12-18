@@ -1579,6 +1579,16 @@ def _session(request):
     session = request.app["sessions"].get(_empreinte_session(sid))
     if session is None:  # sessions injectées en mémoire (tests/ancien code)
         session = request.app["sessions"].get(sid)
+    if session is None:
+        # Redéploiement : la session a pu être créée par l'ancien
+        # conteneur après le démarrage de celui-ci. Relire le fichier
+        # partagé avant de déclarer la session expirée.
+        chemin = request.app.get("sessions_path") or _CHEMIN_SESSIONS_DEFAUT
+        revoquees = request.app.get("sessions_revoquees") or set()
+        for cle, sess in _charger_sessions(chemin).items():
+            if cle not in revoquees:
+                request.app["sessions"].setdefault(cle, sess)
+        session = request.app["sessions"].get(_empreinte_session(sid))
     return session if _session_valide(session) else None
 
 
@@ -4261,7 +4271,7 @@ code { background:var(--panneau2); border:1px solid var(--bord);
 [dir="rtl"] .barre nav, [dir="rtl"] .barre .liens-legaux {
   margin-left:0; margin-right:auto; }
 [dir="rtl"] .lien-evitement { left:auto; right:var(--espace-4); }
-[dir="rtl"] .toast { right:auto; left:var(--espace-4); }
+[dir="rtl"] .toast-conteneur { right:auto; left:var(--espace-4); }
 [dir="rtl"] th, [dir="rtl"] td, [dir="rtl"] caption { text-align:right; }
 .bouton-info { position:fixed; right:var(--espace-4);
   bottom:var(--espace-4); z-index:48; }
@@ -4413,21 +4423,47 @@ tbody tr:hover { background:var(--panneau2); }
 .etat-vide, .etat-chargement { color:var(--muet); padding:var(--espace-4);
   border:1px dashed var(--bord-fort); border-radius:var(--rayon-m);
   text-align:center; }
-.toast { position:fixed; left:var(--espace-4); right:var(--espace-4);
-  bottom:var(--espace-4);
-  z-index:30; display:flex; align-items:center; gap:var(--espace-3); padding:var(--espace-3) var(--espace-4);
+.toast-conteneur { position:fixed; left:var(--espace-4);
+  right:var(--espace-4); bottom:calc(var(--espace-4) + 3.5rem);
+  z-index:60; display:flex; flex-direction:column;
+  gap:var(--espace-3); pointer-events:none; }
+.toast { --toast-accent:var(--vert); position:relative;
+  display:grid; grid-template-columns:auto 1fr auto;
+  align-items:start; gap:var(--espace-3);
+  padding:var(--espace-3) var(--espace-3) var(--espace-4);
   border-radius:var(--rayon-m); border:1px solid var(--bord-fort);
-  border-left:6px solid var(--bord-fort); background:var(--panneau2);
-  color:var(--texte); box-shadow:var(--ombre);
-  animation:entree-toast 220ms ease both; }
-.toast[hidden] { display:none; }
-.toast p { margin:0; }
-.toast.erreur { background:var(--erreur-fond);
-  border-color:var(--erreur); border-left-color:var(--erreur); }
-.toast.succes { background:var(--succes-fond);
-  border-color:var(--succes); border-left-color:var(--succes); }
-.toast button { flex:none; min-width:var(--cible); padding:var(--espace-2) var(--espace-2);
-  background:transparent; }
+  background:var(--panneau2); color:var(--texte);
+  box-shadow:var(--ombre); overflow:hidden; pointer-events:auto;
+  animation:entree-toast 300ms cubic-bezier(.22,1,.36,1) both; }
+.toast.erreur { --toast-accent:var(--erreur); }
+.toast.succes { --toast-accent:var(--succes); }
+.toast.attention { --toast-accent:#e8b93e; }
+.toast-icone { display:inline-flex; align-items:center;
+  justify-content:center; width:2.5rem; height:2.5rem; flex:none;
+  border-radius:var(--rayon-s); background:var(--toast-accent);
+  color:#0a100b; }
+.toast-icone svg { width:1.375rem; height:1.375rem; }
+.toast-contenu { display:flex; flex-direction:column;
+  gap:var(--espace-1); min-width:0; }
+.toast-titre { margin:0; font-size:var(--texte-s); font-weight:800;
+  text-transform:uppercase; letter-spacing:.04em;
+  color:var(--toast-accent); }
+.toast-texte { margin:0; font-weight:600; white-space:nowrap;
+  overflow:hidden; text-overflow:ellipsis; }
+.toast-fermer { flex:none; min-width:var(--cible);
+  min-height:var(--cible); padding:var(--espace-2);
+  background:transparent; color:var(--muet); }
+.toast-progression { position:absolute; left:0; bottom:0;
+  height:4px; width:100%; background:var(--toast-accent);
+  transform-origin:left center;
+  animation:progression-toast linear forwards; }
+.toast.en-pause .toast-progression { animation-play-state:paused; }
+.toast.sortie { animation:sortie-toast 260ms ease-in both; }
+@keyframes progression-toast {
+  from { transform:scaleX(1); } to { transform:scaleX(0); } }
+@keyframes sortie-toast {
+  from { opacity:1; transform:translateY(0); }
+  to { opacity:0; transform:translateY(10px); } }
 @keyframes apparition {
   from { opacity:0; transform:translateY(6px); }
   to { opacity:1; transform:translateY(0); }
@@ -4717,8 +4753,9 @@ html::-webkit-scrollbar, textarea::-webkit-scrollbar,
   [dir="rtl"] .barre nav { margin-left:0; margin-right:auto; }
   .grille {
     grid-template-columns:repeat(auto-fit,minmax(min(280px,100%),1fr)); }
-  .toast { left:auto; max-width:min(30rem,calc(100vw - 2rem)); }
-  [dir="rtl"] .toast { right:auto; left:var(--espace-4); }
+  .toast-conteneur { left:auto; bottom:var(--espace-4);
+    width:min(24rem,calc(100vw - 2rem)); }
+  [dir="rtl"] .toast-conteneur { right:auto; left:var(--espace-4); }
 }
 @media (prefers-reduced-motion: reduce) {
   html, .tableau-conteneur, .selecteur-liste, .liste-options,
@@ -5720,11 +5757,8 @@ def _page_html(nom_bot, icone, langue="fr", chemin="/"):
     </p>
   </div>
 </div>
-<div id="message" class="toast" hidden>
-  <p id="message-texte" role="status"></p>
-  <button id="message-fermer" type="button"
-          aria-label="{t('web.admin.fermer_message')}"><span aria-hidden="true">✕</span></button>
-</div>
+<div id="message" class="toast-conteneur" aria-live="polite"
+     aria-atomic="false"></div>
 {pied}
 </body>
 </html>
@@ -6661,33 +6695,80 @@ function ouvrirCompte(pousser) {
 }
 
 
-// Toast accessible : succès annoncé poliment (role=status), erreur en
-// alerte (role=alert) et préfixe textuel (jamais la seule couleur).
-let minuteurToast = null;
+// Notifications empilées façon bingo, style BoukiBot : icône,
+// titre principal, texte secondaire sur une ligne, barre de
+// progression, pause au survol/focus, fermeture auto et manuelle.
+const ICONES_TOAST = { succes: "✓", erreur: "✕",
+  attention: "!", info: "i" };
+function fermerToast(toast) {
+  if (!toast || toast.dataset.fermeture === "1") return;
+  toast.dataset.fermeture = "1";
+  toast.classList.add("sortie");
+  const reduit = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  setTimeout(() => toast.remove(), reduit ? 0 : 260);
+}
 function message(texte, type) {
-  const zone = $("message");
-  const contenu = $("message-texte");
-  clearTimeout(minuteurToast);
+  const conteneur = $("message");
   if (!texte) {
-    contenu.textContent = "";
-    zone.hidden = true;
+    conteneur.querySelectorAll(".toast").forEach(fermerToast);
     return;
   }
-  zone.className = "toast " + (type || "");
-  contenu.setAttribute("role", type === "erreur" ? "alert" : "status");
-  contenu.textContent = "";
-  zone.hidden = false;
-  // Pas de « Erreur : Erreur … » si le serveur préfixe déjà.
+  const genre = ["succes", "erreur", "attention"].includes(type)
+    ? type : "info";
   const propre = String(texte)
     .replace(/^(Erreur|Succès|Error|Success)\s*:\s*/i, "");
-  const prefixe = type === "erreur" ? T("Erreur : ", "Error: ")
-    : type === "succes" ? T("Succès : ", "Success: ") : "";
-  // Petit délai pour que le changement de rôle/texte soit annoncé.
-  setTimeout(() => { contenu.textContent = prefixe + propre; }, 30);
-  // Disparition automatique (plus longue pour les erreurs), fermable
-  // à tout moment avec le bouton ✕.
-  minuteurToast = setTimeout(() => message(""),
-                             type === "erreur" ? 8000 : 5000);
+  // Doublon identique déjà visible : ne pas empiler.
+  for (const existant of conteneur.querySelectorAll(".toast")) {
+    if (existant.dataset.texte === propre) return;
+  }
+  const titres = {
+    succes: T("Succès", "Success"), erreur: T("Erreur", "Error"),
+    attention: T("Attention", "Warning"), info: T("Info", "Info") };
+  const toast = el("div", null, "toast " + genre);
+  toast.dataset.texte = propre;
+  toast.setAttribute("role", genre === "erreur" ? "alert" : "status");
+  const icone = el("span", null, "toast-icone");
+  icone.textContent = ICONES_TOAST[genre];
+  icone.setAttribute("aria-hidden", "true");
+  const contenu = el("div", null, "toast-contenu");
+  const titre = el("p", titres[genre], "toast-titre texte-principal");
+  const secondaire = el("p", propre, "toast-texte texte-secondaire");
+  secondaire.title = propre;
+  contenu.append(titre, secondaire);
+  const fermer = el("button", "✕", "toast-fermer");
+  fermer.type = "button";
+  fermer.setAttribute("aria-label",
+    T("Fermer la notification", "Dismiss notification"));
+  fermer.addEventListener("click", () => fermerToast(toast));
+  const progression = el("span", null, "toast-progression");
+  progression.setAttribute("aria-hidden", "true");
+  toast.append(icone, contenu, fermer, progression);
+  conteneur.appendChild(toast);
+  // Maximum 4 visibles, les plus anciennes partent.
+  const visibles = conteneur.querySelectorAll(".toast:not(.sortie)");
+  for (let i = 0; i < visibles.length - 4; i++) fermerToast(visibles[i]);
+  const duree = genre === "erreur" ? 8000 : 5000;
+  progression.style.animationDuration = duree + "ms";
+  let restant = duree, debut = Date.now(), minuteur = null;
+  const demarrer = () => {
+    debut = Date.now();
+    minuteur = setTimeout(() => fermerToast(toast), restant);
+  };
+  const pause = () => {
+    if (minuteur === null) return;
+    clearTimeout(minuteur); minuteur = null;
+    restant -= Date.now() - debut;
+    toast.classList.add("en-pause");
+  };
+  const reprendre = () => {
+    if (minuteur !== null || toast.dataset.fermeture === "1") return;
+    toast.classList.remove("en-pause"); demarrer();
+  };
+  demarrer();
+  toast.addEventListener("mouseenter", pause);
+  toast.addEventListener("mouseleave", reprendre);
+  toast.addEventListener("focusin", pause);
+  toast.addEventListener("focusout", reprendre);
 }
 
 // État occupé d'un bouton pendant une action asynchrone (retour visuel,
@@ -6750,7 +6831,7 @@ async function api(chemin, options) {
         const erreur = new Error(donnees.error ||
           (T("Erreur ", "Error ") + reponse.status));
         erreur.statut = reponse.status;
-        if (reponse.status === 401) sessionExpiree();
+        if (reponse.status === 401 && etat.csrf) sessionExpiree();
         throw erreur;
       }
     }
@@ -7653,7 +7734,6 @@ function brancherFormulaires() {
     visibles[cible].focus();
     activerOnglet(visibles[cible].dataset.onglet, true);
   });
-  $("message-fermer").addEventListener("click", () => message(""));
   // Erreurs de formulaire annoncées (aria-live via le toast) et champ
   // marqué aria-invalid, en plus de la validation native du navigateur.
   document.querySelectorAll("form").forEach((formulaire) => {
@@ -7680,7 +7760,7 @@ function brancherFormulaires() {
         let erreur = T("Erreur ", "Error ") + reponse.status;
         try { erreur = (await reponse.json()).error || erreur; }
         catch (e) { /* réponse non JSON */ }
-        if (reponse.status === 401) sessionExpiree();
+        if (reponse.status === 401 && etat.csrf) sessionExpiree();
         throw new Error(erreur);
       }
       const blob = await reponse.blob();

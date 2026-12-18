@@ -164,7 +164,7 @@ class TestInterface(unittest.TestCase):
         self.assertIn('id="confirmation-saisie"', page)
         self.assertNotIn("prompt(", js)
         # Toasts temporaires et fermables.
-        self.assertIn("minuteurToast", js)
+        self.assertIn("fermerToast", js)
         self.assertIn("8000", js)
         self.assertIn("5000", js)
         # Pas de « Erreur : Erreur ».
@@ -178,7 +178,7 @@ class TestInterface(unittest.TestCase):
                       js)
         # 401 : retour propre à la connexion.
         self.assertIn("function sessionExpiree()", js)
-        self.assertIn("if (reponse.status === 401) sessionExpiree();",
+        self.assertIn("reponse.status === 401 && etat.csrf",
                       js)
 
 
