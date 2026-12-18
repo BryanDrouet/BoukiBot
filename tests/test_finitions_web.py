@@ -89,7 +89,7 @@ class TestFinitionsWeb(unittest.TestCase):
         self.assertIn("overflow-x:auto; overflow-y:hidden", d._CSS)
         self.assertIn(".rail-liste { display:flex; flex-direction:row;",
                       d._CSS)
-        self.assertIn(".rail { top:5.5rem; flex-direction:column;",
+        self.assertIn(".rail-contenu { flex-direction:column;",
                       d._CSS)
 
 

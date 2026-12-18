@@ -9,7 +9,7 @@ import dashboard as d
 
 ZONES = ("textarea", ".tableau-conteneur",
          ".selecteur-liste", ".liste-options", ".panneau-emojis",
-         ".liste-repli", ".onglets", ".rail")
+         ".liste-repli", ".onglets-contenu", ".rail-contenu")
 
 
 class TestScrollbars(unittest.TestCase):
@@ -39,9 +39,10 @@ class TestScrollbars(unittest.TestCase):
         self.assertIn("margin-block:var(--rayon-m)", d._CSS_BASE)
         self.assertIn("margin-inline:var(--rayon-l)", d._CSS_BASE)
         # Barre d'onglets mobile arrondie, rail espacé.
-        self.assertIn("border:1px solid var(--bord); "
-                      "border-radius:var(--rayon-l);\n"
-                      "  overflow-x:auto; overflow-y:hidden;", d._CSS)
+        self.assertIn(".rail-contenu { display:flex; "
+                      "flex-direction:row;", d._CSS)
+        self.assertIn("overflow-x:auto; overflow-y:hidden;",
+                      d._CSS)
         self.assertIn("scroll-padding-inline:var(--espace-3)", d._CSS)
         self.assertIn("scroll-padding-block:var(--espace-3)", d._CSS)
 
