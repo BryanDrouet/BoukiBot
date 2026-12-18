@@ -6291,8 +6291,7 @@ fieldset { display:flex; flex-direction:column; gap:var(--espace-3); }
   border-radius:var(--rayon-rond); }
 .onglets button:hover { background:var(--panneau2); color:var(--vert-clair); }
 .onglets button.actif { background:var(--vert); color:var(--sombre);
-  border-color:var(--vert); font-weight:700; text-decoration:underline;
-  text-underline-offset:.2em; }
+  border-color:var(--vert); font-weight:700; }
 .onglets button.actif:hover { color:var(--sombre);
   background:var(--vert-clair); }
 .panneaux { min-width:0; }
@@ -7500,6 +7499,31 @@ function initiales(nom) {
     .map((mot) => mot.charAt(0).toUpperCase()).join("") || "?";
 }
 
+function centrerRailServeur() {
+  // Le serveur choisi doit être visible d'emblée dans le rail :
+  // on fait défiler le seul contenu du rail (horizontal mobile,
+  // vertical PC) pour le centrer, sans faire sauter la page.
+  const contenu = document.querySelector(".rail-contenu");
+  const bouton = document.querySelector(
+    "#rail-liste .rail-bouton.actif");
+  if (!contenu || !bouton || $("rail-serveurs").hidden ||
+      $("coquille").hidden) return;
+  requestAnimationFrame(() => {
+    const zone = contenu.getBoundingClientRect();
+    const cible = bouton.getBoundingClientRect();
+    if (!zone.width || !zone.height) return;
+    const doux = !window.matchMedia(
+      "(prefers-reduced-motion: reduce)").matches;
+    contenu.scrollTo({
+      left: contenu.scrollLeft + cible.left - zone.left -
+        (zone.width - cible.width) / 2,
+      top: contenu.scrollTop + cible.top - zone.top -
+        (zone.height - cible.height) / 2,
+      behavior: doux ? "smooth" : "auto",
+    });
+  });
+}
+
 function marquerRail() {
   document.querySelectorAll("#rail-liste .rail-bouton").forEach((b) => {
     const actif = b.dataset.serveurId === etat.serveurId;
@@ -7510,6 +7534,7 @@ function marquerRail() {
   const surCompte = !$("vue-compte").hidden;
   $("rail-accueil").classList.toggle("actif",
     !etat.serveurId && !surCompte);
+  if (etat.serveurId) centrerRailServeur();
 }
 
 function rendreRail() {
@@ -8386,6 +8411,11 @@ function brancherFormulaires() {
   $("annonce-titre").addEventListener("input", majApercuAnnonce);
   $("annonce-message").addEventListener("input", majApercuAnnonce);
   majApercuAnnonce();
+  // Rotation / redimensionnement : le serveur choisi reste
+  // centré dans le rail, dans le nouvel axe de défilement.
+  window.addEventListener("resize", () => {
+    if (etat.serveurId) centrerRailServeur();
+  });
   window.addEventListener("popstate", () => {
     const route = routeDepuisUrl();
     if (route && route.compte) {
