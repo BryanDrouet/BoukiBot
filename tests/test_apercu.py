@@ -94,6 +94,14 @@ class TestContenu(unittest.TestCase):
         self.assertIn("/boutique catalogue", texte)
         self.assertIn("Aperçu de démonstration", texte)
 
+    def test_blackjack_generique(self):
+        embed = apercu.embed_apercu("blackjack", {})
+        texte = texte_embed(embed)
+        for attendu in ("Blackjack", "Pierre Durand", "19", "17",
+                        "Aperçu de démonstration"):
+            self.assertIn(attendu, texte)
+        self.assertNotIn("Boukistan", texte)
+
     def test_type_inconnu(self):
         with self.assertRaises(ValueError):
             apercu.embed_apercu("autre", {})
@@ -121,7 +129,9 @@ class TestI18n(unittest.TestCase):
         for cle in ("core.apercu.demonstration",
                     "core.apercu.mon_serveur",
                     "core.apercu.admin_requis",
-                    "web.public.commande.admin_apercu"):
+                    "web.public.commande.admin_apercu",
+                    "core.apercu.blackjack_mise",
+                    "web.public.apercu_blackjack"):
             for langue in LANGUES:
                 self.assertTrue(catalogues[langue][cle].strip(),
                                 (langue, cle))

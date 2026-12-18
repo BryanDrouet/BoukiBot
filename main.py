@@ -417,15 +417,18 @@ async def on_ready():
                     os.environ["GUILD_ID"]).get("mode")
             except Exception:
                 mode_home = None
-        debug = statut_bot.infos_debug(
-            bot, dashboard_etat=_dashboard_etat, mode=mode_home)
-        pages = pages_log_demarrage(
-            nb_commands, len(bot.guilds), commit,
-            debug=debug)
-        await publier_log(bot, channel, pages, "Démarrage",
+        def _pages_demarrage():
+            return pages_log_demarrage(
+                len(bot.tree.get_commands()), len(bot.guilds), commit,
+                debug=statut_bot.infos_debug(
+                    bot, dashboard_etat=_dashboard_etat, mode=mode_home))
+
+        await publier_log(bot, channel, _pages_demarrage(),
+                          "Démarrage",
                           f"{nb_commands} commandes • "
                           f"{len(bot.guilds)} serveur(s)",
-                          journaliser=logger.info)
+                          journaliser=logger.info,
+                          regenerer=_pages_demarrage)
 
     check_status = await db_handler.check_json()
 
@@ -3677,11 +3680,12 @@ async def slash_clean_leaderboard(interaction: discord.Interaction):
 @groupe_admin.command(
     name="apercu",
     description="🛡️ Aperçu de démonstration générique, sans données réelles (gérants)")
-@app_commands.describe(type="Aperçu à générer : solde, leaderboard ou boutique")
+@app_commands.describe(type="Aperçu à générer : solde, leaderboard, boutique ou blackjack")
 @app_commands.choices(type=[
     app_commands.Choice(name="solde", value="solde"),
     app_commands.Choice(name="leaderboard", value="leaderboard"),
     app_commands.Choice(name="boutique", value="boutique"),
+    app_commands.Choice(name="blackjack", value="blackjack"),
 ])
 async def slash_apercu(interaction: discord.Interaction,
                        type: app_commands.Choice[str]):

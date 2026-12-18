@@ -562,13 +562,17 @@ def embed_log_demarrage(nb_commandes, nb_serveurs,
 class VuePagesLog(discord.ui.View):
     """Boutons précédent/suivant du log de démarrage paginé."""
 
-    def __init__(self, pages, timeout=300):
+    def __init__(self, pages, timeout=300, rafraichir=None):
         super().__init__(timeout=timeout)
         self.pages = pages
         self.index = 0
         self.message = None
+        self.rafraichir = rafraichir
         self.precedent.label = texte_localise("◀ Précédent")
         self.suivant.label = texte_localise("Suivant ▶")
+        self.bouton_rafraichir.label = texte_localise("🔄 Rafraîchir")
+        if rafraichir is None:
+            self.remove_item(self.bouton_rafraichir)
         self._maj_boutons()
 
     def _maj_boutons(self):
@@ -590,6 +594,19 @@ class VuePagesLog(discord.ui.View):
                        style=discord.ButtonStyle.secondary)
     async def suivant(self, interaction, bouton):
         self.index = min(len(self.pages) - 1, self.index + 1)
+        await self._afficher(interaction)
+
+    @discord.ui.button(label="🔄 Rafraîchir",
+                       style=discord.ButtonStyle.secondary)
+    async def bouton_rafraichir(self, interaction, bouton):
+        """Régénère les pages avec les données actuelles, même message."""
+        if self.rafraichir is None:
+            await interaction.response.defer()
+            return
+        nouvelles = self.rafraichir()
+        if nouvelles:
+            self.pages = list(nouvelles)
+            self.index = min(self.index, len(self.pages) - 1)
         await self._afficher(interaction)
 
     async def on_timeout(self):

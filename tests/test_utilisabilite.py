@@ -18,10 +18,9 @@ class TestUtilisabilite(unittest.TestCase):
         self.assertIn(".section, .fonction { scroll-margin-top:7.5rem; }",
                       d._CSS_PUBLIC)
 
-    def test_simulation_slash_optionnel(self):
-        self.assertIn('saisie.value.replace(/^\\//, "")', d._JS_PUBLIC)
-        self.assertIn('saisie.addEventListener("focus", ouvrir);',
-                      d._JS_PUBLIC)
+    def test_recherche_commandes_simple(self):
+        self.assertIn('saisie.addEventListener("input"', d._JS_PUBLIC)
+        self.assertIn("li.hidden", d._JS_PUBLIC)
 
     def test_config_enregistrement_partiel(self):
         # Plus de blocage si un rôle/salon n'est pas encore choisi.

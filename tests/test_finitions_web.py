@@ -67,6 +67,10 @@ class TestFinitionsWeb(unittest.TestCase):
             self.assertNotIn("OVHcloud", pied)
             self.assertNotIn("espace_gerants", pied)
         self.assertIn(".bouton-info { position:fixed;", d._CSS_BASE)
+        # Panneau info : liste propre, aucun point séparateur.
+        self.assertNotIn(" · ", pied)
+        self.assertIn(".bouton-info-panneau .liens-legaux span "
+                      "{ display:none; }", d._CSS_BASE)
 
     def test_boutons_empiles_puis_cote_a_cote(self):
         base = d._CSS_BASE

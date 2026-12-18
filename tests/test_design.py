@@ -217,7 +217,8 @@ class TestPagesServies(unittest.IsolatedAsyncioTestCase):
         # Sections alternées texte/aperçu, panel mis en avant.
         self.assertEqual(texte.count('class="fonction'), 4)
         self.assertIn('class="fonction inverse"', texte)
-        self.assertIn('class="apercu"', texte)
+        self.assertEqual(texte.count('apercu-placeholder'), 4)
+        self.assertIn("Aperçu à venir", texte)
         for titre in ("Banque et salaires", "Boutique du serveur",
                       "Jeux et crime", "À ta façon",
                       "Tout se règle depuis le panel"):
@@ -237,12 +238,12 @@ class TestPagesServies(unittest.IsolatedAsyncioTestCase):
         self.assertIn("client_id=", texte)
         self.assertIn("client_id=000000000000000000",
                       d.lien_invitation({}))
-        # Simulation Discord : champ « / », autocomplétion, repli sans JS.
+        # Commandes : recherche simple + liste regroupée, sans JS ok.
         self.assertIn('id="saisie-commande"', texte)
-        self.assertIn('role="combobox"', texte)
-        self.assertIn('role="listbox"', texte)
+        self.assertIn('type="search"', texte)
         self.assertIn('id="liste-commandes"', texte)
-        self.assertIn("Toutes les commandes (32)", texte)
+        self.assertIn('data-categorie="0"', texte)
+        self.assertNotIn('class="sim-discord"', texte)
         self.assertNotIn('id="recherche-commande"', texte)
         self.assertNotIn("data-filtre", texte)
         self.assertNotIn("perso-nom", texte)
@@ -257,12 +258,8 @@ class TestPagesServies(unittest.IsolatedAsyncioTestCase):
     async def test_js_public_et_routage_hote(self):
         js = await self.get("/static/public.js", "boukibot.example.com")
         self.assertIn("saisie-commande", js)
-        self.assertIn("ArrowDown", js)
-        self.assertIn("ArrowUp", js)
-        self.assertIn('"Enter"', js)
-        self.assertIn('"Escape"', js)
-        self.assertIn("aria-activedescendant", js)
-        self.assertIn("liste-commandes", js)  # données depuis le repli
+        self.assertIn("liste-commandes", js)
+        self.assertIn("li.hidden", js)
         self.assertNotIn("perso-", js)
         self.assertIn("textContent", js)
         self.assertNotRegex(js, r"\.innerHTML\s*=")

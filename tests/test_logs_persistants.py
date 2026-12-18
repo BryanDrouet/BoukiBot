@@ -87,6 +87,26 @@ class TestLogsPersistants(unittest.TestCase):
         self._publier(salon)
         ancien.delete.assert_awaited_once()
 
+    def test_bouton_rafraichir_regenere(self):
+        salon, message = _salon()
+        compteur = {"n": 0}
+        def regenerer():
+            compteur["n"] += 1
+            return [creer_embed("succes", titre=f"En ligne {compteur['n']}")]
+        asyncio.run(lp.publier_log(
+            self.bot, salon, regenerer(), "Démarrage",
+            journaliser=lambda *_: None, regenerer=regenerer))
+        vue = salon.send.call_args.kwargs["view"]
+        labels = [c.label for c in vue.children]
+        self.assertIn("🔄 Rafraîchir", labels)
+        interaction = MagicMock()
+        interaction.response.edit_message = AsyncMock()
+        asyncio.run(vue.bouton_rafraichir.callback(interaction))
+        self.assertEqual(compteur["n"], 2)
+        self.assertIn("En ligne 2", vue.pages[0].title)
+        interaction.response.edit_message.assert_awaited_once()
+
 
 if __name__ == "__main__":
     unittest.main()
+

@@ -124,4 +124,29 @@ def embed_apercu(type_apercu, cfg=None, locale=None):
             "boutique", titre=f"🛍️ {titre}",
             description="\n".join(lignes) + f"\n\n*{note}*",
             footer_extra=demo)
+    if type_apercu == "blackjack":
+        embed = creer_embed(
+            "jeux", titre="🃏 Blackjack",
+            auteur="Pierre Durand", avatar=AVATAR_PIERRE_DURAND,
+            footer_extra=demo)
+        embed.add_field(
+            name="🎲 " + texte_localise(
+                "Mise", cle="core.apercu.blackjack_mise"),
+            value=montant(500), inline=True)
+        embed.add_field(
+            name="🂡 " + texte_localise(
+                "Main de Pierre Durand",
+                cle="core.apercu.blackjack_main_joueur"),
+            value="10 + 9 = **19**", inline=True)
+        embed.add_field(
+            name="🂠 " + texte_localise(
+                "Main du croupier",
+                cle="core.apercu.blackjack_main_croupier"),
+            value="10 + 7 = **17**", inline=True)
+        embed.add_field(
+            name="🏆 " + texte_localise(
+                "Pierre Durand gagne",
+                cle="core.apercu.blackjack_gagne"),
+            value="+" + montant(1000), inline=False)
+        return embed
     raise ValueError(f"Type d'aperçu inconnu : {type_apercu!r}")

@@ -10,9 +10,9 @@ import dashboard as d
 
 class TestAlignements(unittest.TestCase):
     def test_panneau_commandes_pleine_largeur(self):
-        self.assertIn(".sim-discord { width:100%", d._CSS_PUBLIC)
-        self.assertNotIn(".sim-discord { max-width:42rem", d._CSS_PUBLIC)
-        self.assertIn(".repli-commandes { width:100%", d._CSS_PUBLIC)
+        self.assertIn(".recherche-commandes { width:100%", d._CSS_PUBLIC)
+        self.assertNotIn(".recherche-commandes { max-width:42rem", d._CSS_PUBLIC)
+        self.assertIn(".liste-repli { list-style:none", d._CSS_PUBLIC)
 
     def test_tableau_shards_pleine_largeur(self):
         self.assertNotIn("border-collapse:collapse; max-width:42rem",

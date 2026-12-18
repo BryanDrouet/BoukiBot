@@ -91,7 +91,7 @@ async def _purger_anciens(bot, salon, journaliser):
 
 
 async def publier_log(bot, salon, pages, titre, detail="",
-                      journaliser=print):
+                      journaliser=print, regenerer=None):
     """Modifie le message persistant du salon (ou le crée).
 
     pages : embeds de l'événement courant (pagination existante) ;
@@ -115,16 +115,27 @@ async def publier_log(bot, salon, pages, titre, detail="",
             entree["purge_faite"] = True
             entree.pop("message_id", None)
 
-        toutes = list(pages) + [_page_historique(evenements)]
+        def _assembler(pages_courantes):
+            toutes = list(pages_courantes) + [_page_historique(
+                (charger_etat().get(cle) or {}).get("evenements")
+                or evenements)]
+            total = len(toutes)
+            for index, embed in enumerate(toutes, start=1):
+                texte = embed.footer.text or ""
+                base = texte.split(" • Page ")[0].split(" | Page ")[0]
+                embed.set_footer(
+                    text=f"{base} • Page {index}/{total}" if base
+                    else f"Page {index}/{total}",
+                    icon_url=embed.footer.icon_url)
+            return toutes
+
+        toutes = _assembler(pages)
         total = len(toutes)
-        for index, embed in enumerate(toutes, start=1):
-            texte = embed.footer.text or ""
-            base = texte.split(" • Page ")[0].split(" | Page ")[0]
-            embed.set_footer(
-                text=f"{base} • Page {index}/{total}" if base
-                else f"Page {index}/{total}",
-                icon_url=embed.footer.icon_url)
-        vue = VuePagesLog(toutes, timeout=None) if total > 1 else None
+        rafraichir = (lambda: _assembler(regenerer())) \
+            if regenerer is not None else None
+        vue = VuePagesLog(toutes, timeout=None,
+                          rafraichir=rafraichir) \
+            if total > 1 or rafraichir else None
 
         message = None
         message_id = entree.get("message_id")

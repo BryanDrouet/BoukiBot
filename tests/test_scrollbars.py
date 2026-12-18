@@ -9,7 +9,7 @@ import dashboard as d
 
 ZONES = ("textarea", ".tableau-conteneur",
          ".selecteur-liste", ".liste-options", ".panneau-emojis",
-         ".sim-liste", ".onglets", ".rail")
+         ".liste-repli", ".onglets", ".rail")
 
 
 class TestScrollbars(unittest.TestCase):

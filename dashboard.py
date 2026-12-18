@@ -248,6 +248,7 @@ _TEXTES_WEB = {
         "rapportent un salaire, à récolter quand on veut.",
         "Cash, bank account and gifts between members. Roles earn a "
         "salary, to collect whenever you like."),
+    "web.public.apercu_a_venir": ("Aperçu à venir", "Preview coming soon"),
     "web.public.apercu_solde": ("Solde de membre", "Member balance"),
     "web.public.apercu_cash_banque": (
         "Cash&nbsp;: 1&nbsp;250<br>Banque&nbsp;: 8&nbsp;400",
@@ -259,6 +260,8 @@ _TEXTES_WEB = {
         "Managers create items and set prices and stock. "
         "Members buy, keep and use their inventory."),
     "web.public.apercu_boutique": ("Boutique", "Shop"),
+    "web.public.apercu_blackjack": ("Partie de blackjack",
+                                    "Blackjack game"),
     "web.public.apercu_items": (
         "Badge doré — 500<br>Accès VIP — 2&nbsp;000",
         "Golden badge — 500<br>VIP access — 2,000"),
@@ -279,20 +282,18 @@ _TEXTES_WEB = {
         "“playing” texts: everything is set per server."),
     "web.public.apercu_classement": ("Classement", "Leaderboard"),
     "web.public.commandes_intro": (
-        "Comme dans Discord : tape <code>/</code> dans le champ, puis "
-        "choisis une commande.",
-        "Just like in Discord: type <code>/</code> in the field, then "
-        "pick a command."),
+        "Cherche une commande, ou parcours la liste.",
+        "Search for a command, or browse the list."),
     "web.public.sim_vide": ("Aucune commande choisie pour l'instant.",
                             "No command chosen yet."),
     "web.public.sim_disponibles": ("Commandes disponibles",
                                    "Available commands"),
     "web.public.sim_aucune": ("Aucune commande ne correspond.",
                               "No command matches."),
-    "web.public.sim_label": ("Taper une commande, par exemple /banque",
-                             "Type a command, for example /banque"),
-    "web.public.sim_placeholder": ("Tape / pour voir les commandes",
-                                   "Type / to see the commands"),
+    "web.public.sim_label": ("Chercher une commande",
+                             "Search for a command"),
+    "web.public.sim_placeholder": ("Chercher une commande…",
+                                   "Search for a command…"),
     "web.public.toutes_commandes": ("Toutes les commandes (32)",
                                     "All commands (32)"),
     "web.public.panel_titre": ("Tout se règle depuis le panel",
@@ -756,18 +757,19 @@ document.getElementById("bouton-retour")
 """
 
 
-def _liens_legaux(langue="fr", toujours=False):
+def _liens_legaux(langue="fr", toujours=False, separateurs=True):
     suffixe = _suffixe_langue(langue, toujours)
+    point = '<span aria-hidden="true"> · </span>' if separateurs else ""
     return (
         f'<nav class="liens-legaux" '
         f'aria-label="{_t_html("web.commun.pages_legales", langue)}">'
         f'<a href="/confidentialite{suffixe}">'
         f'{_t_html("web.commun.confidentialite", langue)}</a>'
-        '<span aria-hidden="true"> · </span>'
-        f'<a href="/mentions-legales{suffixe}">'
+        + point
+        + f'<a href="/mentions-legales{suffixe}">'
         f'{_t_html("web.commun.mentions_legales", langue)}</a>'
-        '<span aria-hidden="true"> · </span>'
-        f'<a href="/conditions{suffixe}">'
+        + point
+        + f'<a href="/conditions{suffixe}">'
         f'{_t_html("web.commun.conditions", langue)}</a></nav>')
 
 
@@ -1731,6 +1733,15 @@ def _icone_url(guild_id, icon):
     return None
 
 
+def _url_cdn_taille(url, taille):
+    """URL CDN Discord à la taille d'affichage (jamais l'original)."""
+    if not isinstance(url, str) or \
+            not url.startswith("https://cdn.discordapp.com/"):
+        return None
+    base = url.split("?", 1)[0]
+    return f"{base}?size={taille}"
+
+
 async def _peut_gerer_serveur(request, session, guild_oauth):
     """(autorisé, guild_bot|None, config|None) pour un serveur OAuth.
 
@@ -1934,8 +1945,7 @@ async def api_me(request):
             username = getattr(membre, "name", None)
             global_name = _pseudo_discord_global(membre)
             avatar = getattr(getattr(membre, "display_avatar", None) or getattr(membre, "avatar", None), "url", None)
-            avatar_url = avatar if isinstance(avatar, str) and \
-                avatar.startswith("https://cdn.discordapp.com/") else None
+            avatar_url = _url_cdn_taille(avatar, 128)
             break
     return _json({
         "user": {
@@ -2425,8 +2435,7 @@ async def api_users(request):
         ligne["display_name"] = _pseudo_discord_global(membre)
         avatar = getattr(getattr(membre, "display_avatar", None) or getattr(membre, "avatar", None), "url", None) \
             if membre else None
-        ligne["avatar_url"] = avatar if isinstance(avatar, str) and \
-            avatar.startswith("https://cdn.discordapp.com/") else None
+        ligne["avatar_url"] = _url_cdn_taille(avatar, 128)
         ligne["solde_negatif"] = ligne["cash"] < 0 or ligne["bank"] < 0
     return _json({"users": users})
 
@@ -2973,6 +2982,7 @@ def _asset(chemin, contenu):
     return f"{chemin}?v={_empreinte(contenu)}"
 
 
+
 def _minifier_css(css):
     css = re.sub(r"/\*.*?\*/", "", css, flags=re.S)
     css = re.sub(r"\s+", " ", css)
@@ -3211,7 +3221,7 @@ def _pied_de_page_html(nom_echappe, langue="fr", chemin=None,
     return f"""<details class="bouton-info">
   <summary aria-label="Informations et liens légaux"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg></summary>
   <div class="bouton-info-panneau">
-    {_liens_legaux(langue, toujours)}
+    {_liens_legaux(langue, toujours, separateurs=False)}
     <a href="/statut{_suffixe_langue(langue, toujours)}">{_t_html("web.commun.statut_bot", langue)}</a>
   </div>
 </details>"""
@@ -4210,8 +4220,10 @@ code { background:var(--panneau2); border:1px solid var(--bord);
 [dir="rtl"] .bouton-info-panneau {
   right:auto; left:0; }
 .bouton-info-panneau .liens-legaux { flex-direction:column;
-  align-items:stretch; }
+  align-items:stretch; gap:var(--espace-1); }
+.bouton-info-panneau .liens-legaux span { display:none; }
 .bouton-info-panneau a { display:flex; align-items:center;
+  justify-content:flex-start; width:100%; box-sizing:border-box;
   min-height:var(--cible); padding:0 var(--espace-3);
   border-radius:var(--rayon-s); color:var(--texte);
   text-decoration:none; white-space:nowrap; }
@@ -4361,30 +4373,30 @@ tbody tr:hover { background:var(--panneau2); }
    bordure transparente ; la piste s'arrête avant les coins arrondis
    des panneaux pour ne jamais les traverser. */
 html, textarea, .tableau-conteneur, .selecteur-liste,
-.liste-options, .panneau-emojis, .sim-liste, .onglets, .rail {
+.liste-options, .panneau-emojis, .liste-repli, .onglets, .rail {
   scrollbar-width:none; -ms-overflow-style:none;
   overscroll-behavior:contain; }
 html::-webkit-scrollbar, textarea::-webkit-scrollbar,
 .tableau-conteneur::-webkit-scrollbar,
 .selecteur-liste::-webkit-scrollbar,
 .liste-options::-webkit-scrollbar,
-.panneau-emojis::-webkit-scrollbar, .sim-liste::-webkit-scrollbar,
+.panneau-emojis::-webkit-scrollbar, .liste-repli::-webkit-scrollbar,
 .onglets::-webkit-scrollbar, .rail::-webkit-scrollbar {
   width:0; height:0; display:none; }
 @media (hover:hover) and (pointer:fine) {
   html, textarea, .tableau-conteneur, .selecteur-liste,
-  .liste-options, .panneau-emojis, .sim-liste, .onglets, .rail {
+  .liste-options, .panneau-emojis, .liste-repli, .onglets, .rail {
     scrollbar-width:thin;
     scrollbar-color:var(--scrollbar-pouce) transparent; }
   /* Gouttière réservée : le contenu ne saute pas quand la barre
      apparaît, et reste espacé d'elle. */
   textarea, .selecteur-liste, .liste-options, .panneau-emojis,
-  .sim-liste, .onglets { scrollbar-gutter:stable; }
+  .liste-repli, .onglets { scrollbar-gutter:stable; }
   html::-webkit-scrollbar, textarea::-webkit-scrollbar,
   .tableau-conteneur::-webkit-scrollbar,
   .selecteur-liste::-webkit-scrollbar,
   .liste-options::-webkit-scrollbar,
-  .panneau-emojis::-webkit-scrollbar, .sim-liste::-webkit-scrollbar,
+  .panneau-emojis::-webkit-scrollbar, .liste-repli::-webkit-scrollbar,
   .onglets::-webkit-scrollbar, .rail::-webkit-scrollbar {
     width:var(--scrollbar-epaisseur);
     height:var(--scrollbar-epaisseur); display:block; }
@@ -4393,7 +4405,7 @@ html::-webkit-scrollbar, textarea::-webkit-scrollbar,
   .selecteur-liste::-webkit-scrollbar-track,
   .liste-options::-webkit-scrollbar-track,
   .panneau-emojis::-webkit-scrollbar-track,
-  .sim-liste::-webkit-scrollbar-track,
+  .liste-repli::-webkit-scrollbar-track,
   .onglets::-webkit-scrollbar-track, .rail::-webkit-scrollbar-track {
     background:transparent; border-radius:var(--rayon-rond); }
   /* Piste verticale : marge haute/basse = rayon du panneau. */
@@ -4401,7 +4413,7 @@ html::-webkit-scrollbar, textarea::-webkit-scrollbar,
   .selecteur-liste::-webkit-scrollbar-track,
   .liste-options::-webkit-scrollbar-track,
   .panneau-emojis::-webkit-scrollbar-track,
-  .sim-liste::-webkit-scrollbar-track,
+  .liste-repli::-webkit-scrollbar-track,
   .onglets::-webkit-scrollbar-track {
     margin-block:var(--rayon-m); }
   /* Piste horizontale : marge gauche/droite = rayon du panneau. */
@@ -4412,7 +4424,7 @@ html::-webkit-scrollbar, textarea::-webkit-scrollbar,
   .selecteur-liste::-webkit-scrollbar-thumb,
   .liste-options::-webkit-scrollbar-thumb,
   .panneau-emojis::-webkit-scrollbar-thumb,
-  .sim-liste::-webkit-scrollbar-thumb,
+  .liste-repli::-webkit-scrollbar-thumb,
   .onglets::-webkit-scrollbar-thumb, .rail::-webkit-scrollbar-thumb {
     background:var(--scrollbar-pouce);
     border:2px solid transparent; background-clip:padding-box;
@@ -4423,7 +4435,7 @@ html::-webkit-scrollbar, textarea::-webkit-scrollbar,
   .selecteur-liste::-webkit-scrollbar-thumb:hover,
   .liste-options::-webkit-scrollbar-thumb:hover,
   .panneau-emojis::-webkit-scrollbar-thumb:hover,
-  .sim-liste::-webkit-scrollbar-thumb:hover,
+  .liste-repli::-webkit-scrollbar-thumb:hover,
   .onglets::-webkit-scrollbar-thumb:hover,
   .rail::-webkit-scrollbar-thumb:hover {
     background:var(--scrollbar-pouce-survol);
@@ -4433,7 +4445,7 @@ html::-webkit-scrollbar, textarea::-webkit-scrollbar,
   .selecteur-liste::-webkit-scrollbar-corner,
   .liste-options::-webkit-scrollbar-corner,
   .panneau-emojis::-webkit-scrollbar-corner,
-  .sim-liste::-webkit-scrollbar-corner,
+  .liste-repli::-webkit-scrollbar-corner,
   .onglets::-webkit-scrollbar-corner, .rail::-webkit-scrollbar-corner {
     background:transparent; }
 }
@@ -4620,7 +4632,7 @@ article { max-width:var(--largeur-texte); margin-inline:auto;
 article > * { margin:0; }
 .barre { flex-wrap:wrap; gap:var(--espace-2) var(--espace-3);
   padding:var(--espace-2) var(--espace-3); }
-main { padding:var(--espace-4) var(--espace-3) var(--espace-8); }
+main { padding:var(--espace-4) var(--espace-3) var(--espace-7); }
 article { background:var(--panneau); border:1px solid var(--bord);
   border-radius:var(--rayon-l); padding:var(--espace-5); }
 h1 { color:var(--vert); line-height:1.2; }
@@ -4649,7 +4661,7 @@ def _page_publique_html(nom_bot, icone, url_invitation, url_admin,
                         langue="fr", chemin="/", langue_explicite=False):
     nom = html.escape(nom_bot)
     img = (f'<img class="logo" src="{html.escape(icone, quote=True)}" '
-           f'alt="">') if icone else ""
+           f'alt="" width="42" height="42" decoding="async">') if icone else ""
     invitation = html.escape(url_invitation, quote=True)
     admin = html.escape(_avec_langue(url_admin, langue,
                                      toujours=langue_explicite),
@@ -4741,8 +4753,20 @@ def _page_publique_html(nom_bot, icone, url_invitation, url_admin,
          "Supprimer tes données personnelles",
          "Delete your personal data"),
     )
+    categories = (
+        ("/banque", "/salaire", "/work", "/adventure"),
+        ("/boutique", "/leaderboard"),
+        ("/blackjack", "/roulette", "/crime", "/rob", "/slut"),
+        ("/config", "/admin", "/annonce", "/post"),
+    )
+    def _categorie(commande):
+        for index, prefixes in enumerate(categories):
+            if commande.startswith(prefixes):
+                return index
+        return len(categories)
     liste_commandes = "".join(
-        f'<li><code>{commande}</code><span>'
+        f'<li data-categorie="{_categorie(commande)}">'
+        f'<code>{commande}</code><span>'
         f'{_t_html("web.public.commande." + slug, langue, (fr, en))}'
         f'</span></li>'
         for commande, slug, fr, en in commandes)
@@ -4785,13 +4809,7 @@ def _page_publique_html(nom_bot, icone, url_invitation, url_admin,
         <p>{t('web.public.economie_texte')}</p>
         <p><code>/banque solde</code> <code>/salaire recolter</code></p>
       </div>
-      <div class="apercu" aria-hidden="true">
-        <p class="apercu-auteur">{nom} <span class="tag">APP</span></p>
-        <div class="apercu-embed">
-          <p class="apercu-titre">{t('web.public.apercu_solde')}</p>
-          <p>{brut('web.public.apercu_cash_banque')}</p>
-        </div>
-      </div>
+      <figure class="apercu-screen apercu-placeholder" style="aspect-ratio:1400/625" role="img" aria-label="{t('web.public.apercu_solde')}"><span>{t('web.public.apercu_a_venir')}</span></figure>
     </section>
 
     <section class="fonction" aria-labelledby="titre-boutique">
@@ -4800,13 +4818,7 @@ def _page_publique_html(nom_bot, icone, url_invitation, url_admin,
         <p>{t('web.public.boutique_texte')}</p>
         <p><code>/boutique catalogue</code> <code>/boutique acheter</code></p>
       </div>
-      <div class="apercu" aria-hidden="true">
-        <p class="apercu-auteur">{nom} <span class="tag">APP</span></p>
-        <div class="apercu-embed rouge">
-          <p class="apercu-titre">{t('web.public.apercu_boutique')}</p>
-          <p>{brut('web.public.apercu_items')}</p>
-        </div>
-      </div>
+      <figure class="apercu-screen apercu-placeholder" style="aspect-ratio:1400/785" role="img" aria-label="{t('web.public.apercu_boutique')}"><span>{t('web.public.apercu_a_venir')}</span></figure>
     </section>
 
     <section class="fonction inverse" aria-labelledby="titre-jeux">
@@ -4815,13 +4827,7 @@ def _page_publique_html(nom_bot, icone, url_invitation, url_admin,
         <p>{t('web.public.jeux_texte')}</p>
         <p><code>/blackjack</code> <code>/roulette</code> <code>/crime</code></p>
       </div>
-      <div class="apercu" aria-hidden="true">
-        <p class="apercu-auteur">{nom} <span class="tag">APP</span></p>
-        <div class="apercu-embed">
-          <p class="apercu-titre">Blackjack</p>
-          <p>{brut('web.public.apercu_main')}</p>
-        </div>
-      </div>
+      <figure class="apercu-screen apercu-placeholder" style="aspect-ratio:1400/620" role="img" aria-label="{t('web.public.apercu_blackjack')}"><span>{t('web.public.apercu_a_venir')}</span></figure>
     </section>
 
     <section class="fonction" aria-labelledby="titre-perso">
@@ -4830,45 +4836,21 @@ def _page_publique_html(nom_bot, icone, url_invitation, url_admin,
         <p>{t('web.public.perso_texte')}</p>
         <p><code>/config serveur</code> <code>/admin monnaie</code></p>
       </div>
-      <div class="apercu" aria-hidden="true">
-        <p class="apercu-auteur">{nom} <span class="tag">APP</span></p>
-        <div class="apercu-embed rouge">
-          <p class="apercu-titre">{t('web.public.apercu_classement')}</p>
-          <p>1. Léa — 12&nbsp;400<br>2. Hugo — 9&nbsp;650</p>
-        </div>
-      </div>
+      <figure class="apercu-screen apercu-placeholder" style="aspect-ratio:1400/707" role="img" aria-label="{t('web.public.apercu_classement')}"><span>{t('web.public.apercu_a_venir')}</span></figure>
     </section>
   </div>
 
   <section id="commandes" class="section" aria-labelledby="titre-commandes">
     <h2 id="titre-commandes">{t('web.commun.commandes')}</h2>
     <p class="muet">{brut('web.public.commandes_intro')}</p>
-    <div class="sim-discord" id="sim-commandes" hidden>
-      <div class="sim-messages" id="sim-messages" aria-live="polite">
-        <p class="sim-vide">{t('web.public.sim_vide')}</p>
-      </div>
-      <div class="sim-auto" id="sim-auto" hidden>
-        <p class="sim-auto-titre" aria-hidden="true">BoukiBot</p>
-        <ul class="sim-liste" id="sim-liste" role="listbox"
-            aria-label="{t('web.public.sim_disponibles')}"></ul>
-        <p class="sim-aucune" id="sim-aucune" hidden>{t('web.public.sim_aucune')}</p>
-      </div>
-      <label class="visuellement-cache" for="saisie-commande">{t('web.public.sim_label')}</label>
-      <div class="sim-saisie">
-        <span aria-hidden="true">+</span>
-        <input id="saisie-commande" type="text" autocomplete="off"
-               autocapitalize="off" spellcheck="false" role="combobox"
-               aria-expanded="false" aria-controls="sim-liste"
-               aria-autocomplete="list"
-               placeholder="{t('web.public.sim_placeholder')}">
-      </div>
-    </div>
-    <details class="repli-commandes">
-      <summary>{t('web.public.toutes_commandes')}</summary>
-      <ul class="liste-repli" id="liste-commandes">
-        {liste_commandes}
-      </ul>
-    </details>
+    <label class="visuellement-cache" for="saisie-commande">{t('web.public.sim_label')}</label>
+    <input class="recherche-commandes" id="saisie-commande" type="search"
+           autocomplete="off" autocapitalize="off" spellcheck="false"
+           placeholder="{t('web.public.sim_placeholder')}">
+    <ul class="liste-repli" id="liste-commandes">
+      {liste_commandes}
+    </ul>
+    <p class="muet" id="commandes-aucune" hidden>{t('web.public.sim_aucune')}</p>
   </section>
 
   <section id="panel" class="section panel" aria-labelledby="titre-panel">
@@ -4890,7 +4872,7 @@ def _page_statut_html(nom_bot, icone, etat, url_admin, langue="fr",
                       chemin="/statut", langue_explicite=False):
     nom = html.escape(nom_bot)
     img = (f'<img class="logo" src="{html.escape(icone, quote=True)}" '
-           f'alt="">') if icone else ""
+           f'alt="" width="42" height="42" decoding="async">') if icone else ""
     admin = html.escape(_avec_langue(url_admin, langue,
                                      toujours=langue_explicite),
                         quote=True)
@@ -4982,7 +4964,7 @@ _CSS_PUBLIC_SPECIFIQUE = r"""
 .barre .bouton-gerants:hover { border-color:var(--vert);
   background:var(--succes-fond); color:var(--vert-clair); }
 .barre .bouton-gerants svg { flex:none; }
-main { padding:var(--espace-4) var(--espace-3) var(--espace-8);
+main { padding:var(--espace-4) var(--espace-3) var(--espace-7);
   display:flex; flex-direction:column; gap:var(--espace-4); }
 .hero { padding:var(--espace-5) var(--espace-4);
   display:flex; flex-direction:column; gap:var(--espace-4);
@@ -4998,12 +4980,13 @@ main { padding:var(--espace-4) var(--espace-3) var(--espace-8);
 #fonctionnalites { display:flex; flex-direction:column;
   gap:var(--espace-4); scroll-margin-top:7.5rem; }
 .fonction { display:grid; grid-template-columns:1fr;
-  gap:var(--espace-5); align-items:center; padding:var(--espace-5) var(--espace-4);
+  gap:var(--espace-4); align-items:center; padding:var(--espace-5) var(--espace-4);
   background:var(--panneau); border:1px solid var(--bord);
   border-radius:var(--rayon-l); scroll-margin-top:var(--espace-10); }
 .fonction.inverse > div:first-child { order:0; }
 .fonction > div { display:flex; flex-direction:column;
-  gap:var(--espace-3); align-items:stretch; min-width:0; }
+  gap:var(--espace-3); align-items:stretch; justify-content:center;
+  min-width:0; }
 .fonction h2 { margin:0;
   font-size:clamp(1.4rem,3vw,1.8rem); }
 .fonction p { color:var(--muet); margin:0; max-width:30rem; }
@@ -5021,6 +5004,11 @@ main { padding:var(--espace-4) var(--espace-3) var(--espace-8);
   flex-direction:column; gap:var(--espace-1); }
 .apercu-embed.rouge { border-left-color:var(--rouge); }
 .apercu-embed p { margin:0; }
+.apercu-screen { margin:0 auto; width:min(100%,35rem); }
+.apercu-placeholder { display:flex; align-items:center; justify-content:center;
+  background:var(--panneau2); border:1px dashed var(--bord);
+  border-radius:var(--rayon-l); color:var(--muet);
+  font-weight:700; text-align:center; padding:var(--espace-4); }
 .apercu-embed .apercu-titre { font-weight:700;
   color:var(--vert-clair); margin:0; }
 .panel { background:var(--panneau); border:1px solid var(--bord);
@@ -5047,61 +5035,13 @@ main { padding:var(--espace-4) var(--espace-3) var(--espace-8);
   border-radius:var(--rayon-l); }
 .section.panel { padding:var(--espace-5) var(--espace-4); }
 .section h2 { margin:0; font-size:clamp(1.4rem,3vw,1.8rem); }
-.sim-discord { width:100%; background:var(--fond);
-  border:1px solid var(--bord); border-radius:var(--rayon-l);
-  padding:var(--espace-4); display:grid; gap:var(--espace-3); }
-.sim-discord[hidden] { display:none; }
-.sim-messages { min-height:5.5rem; display:grid; gap:var(--espace-3);
-  align-content:start; }
-.sim-vide { color:var(--muet); margin:0; }
-.sim-msg { display:flex; flex-direction:column; gap:var(--espace-1); }
-.sim-msg-auteur { font-weight:700; margin:0; }
-.sim-msg-auteur .tag { background:var(--rouge-fonce); color:var(--blanc);
-  font-size:var(--texte-tag); font-weight:800; border-radius:var(--rayon-xs);
-  padding:var(--espace-1) var(--espace-1); vertical-align:middle; }
-.sim-msg-texte { margin:0; color:var(--texte); }
-.sim-embed { border-left:3px solid var(--vert);
-  background:var(--panneau2); border-radius:0 var(--rayon-l)
-  var(--rayon-l) 0; padding:var(--espace-3) var(--espace-4);
-  display:flex; flex-direction:column; gap:var(--espace-1); }
-.sim-embed p { margin:0; }
-.sim-embed .sim-embed-titre { font-weight:700;
-  color:var(--vert-clair); margin:0; }
-.sim-embed .sim-embed-desc { color:var(--muet); }
-.sim-auto { background:var(--fond); border:1px solid var(--bord-fort);
-  border-radius:var(--rayon-l); overflow:hidden; }
-.sim-auto[hidden] { display:none; }
-.sim-auto-titre { margin:0; padding:var(--espace-2) var(--espace-4); font-weight:700;
-  color:var(--vert-clair); border-bottom:1px solid var(--bord);
-  font-size:var(--texte-xs); text-transform:uppercase; letter-spacing:.04em; }
-.sim-liste { list-style:none; margin:0; padding:var(--espace-2);
-  max-height:16rem; overflow-y:auto; overscroll-behavior:contain;
-  scroll-padding-block:var(--espace-2); }
-.sim-liste li { display:grid; gap:var(--espace-1); padding:var(--espace-2) var(--espace-3);
-  border-radius:var(--rayon-s); cursor:pointer; min-height:var(--cible);
-  align-content:center; }
-.sim-liste li[aria-selected="true"] { background:var(--panneau2);
-  outline:1px solid var(--vert-fonce); }
-.sim-liste .sim-nom { font-family:var(--police-mono);
-  color:var(--vert-clair); font-weight:700; }
-.sim-liste .sim-desc { color:var(--muet); font-size:var(--texte-s); }
-.sim-aucune { margin:0; padding:var(--espace-3) var(--espace-4); color:var(--muet); }
-.sim-saisie { display:flex; align-items:center; gap:var(--espace-2);
+.recherche-commandes { width:100%; min-height:var(--cible);
   background:var(--panneau2); border:1px solid var(--bord);
-  border-radius:var(--rayon-rond); padding:var(--espace-1) var(--espace-4); }
-.sim-saisie span { color:var(--muet); font-weight:700;
-  font-size:var(--texte-m); }
-.sim-saisie input { flex:1; min-width:0; background:none; border:none;
-  padding:var(--espace-2) 0; }
-.sim-saisie input:focus { border:none; outline:none; }
-.sim-saisie:focus-within { border-color:var(--vert);
-  outline:2px solid var(--vert); outline-offset:1px; }
-.repli-commandes { width:100%; margin:0; display:flex;
-  flex-direction:column; gap:var(--espace-2); }
-.repli-commandes summary { cursor:pointer; color:var(--vert-clair);
-  font-weight:600; min-height:var(--cible); display:flex; align-items:center; }
+  border-radius:var(--rayon-rond); padding:var(--espace-2) var(--espace-4); }
 .liste-repli { list-style:none; margin:0; padding:0;
-  display:grid; gap:var(--espace-2); }
+  display:grid; gap:var(--espace-2); max-height:22rem; overflow-y:auto;
+  overscroll-behavior:contain; scroll-padding-block:var(--espace-2); }
+.liste-repli li[hidden] { display:none; }
 .liste-repli li { display:flex; gap:var(--espace-3); flex-wrap:wrap;
   align-items:baseline; padding:var(--espace-2) var(--espace-3); background:var(--panneau);
   border:1px solid var(--bord); border-radius:var(--rayon-l); }
@@ -5118,10 +5058,10 @@ main { padding:var(--espace-4) var(--espace-3) var(--espace-8);
     padding:var(--espace-2) var(--espace-6); }
   .barre .marque { font-size:var(--texte-l); }
   .barre .logo { width:42px; height:42px; }
-  main { padding:var(--espace-6) var(--espace-4) var(--espace-9);
-    gap:var(--espace-5); }
+  main { padding:var(--espace-5) var(--espace-4) var(--espace-8);
+    gap:var(--espace-4); }
   .hero, .fonction, .section, .section.panel {
-    padding:var(--espace-6) var(--espace-7); }
+    padding:var(--espace-6); }
   .section, .fonction { scroll-margin-top:5.5rem; }
 }
 @media (min-width:561px) {
@@ -5130,7 +5070,7 @@ main { padding:var(--espace-4) var(--espace-3) var(--espace-8);
 }
 @media (min-width:721px) {
   .fonction { grid-template-columns:1fr 1fr;
-    gap:var(--espace-5) var(--espace-9); }
+    gap:var(--espace-4) var(--espace-7); }
   .fonction.inverse > div:first-child { order:2; }
 }
 """
@@ -5144,7 +5084,7 @@ _CSS_PUBLIC = _CSS_BASE + _CSS_PUBLIC_SPECIFIQUE
 def _page_html(nom_bot, icone, langue="fr", chemin="/"):
     nom = html.escape(nom_bot)
     img = (f'<img class="logo" src="{html.escape(icone, quote=True)}" '
-           f'alt="">') if icone else ""
+           f'alt="" width="42" height="42" decoding="async">') if icone else ""
     t = lambda cle, **v: _t_html(cle, langue, **v)  # noqa: E731
     brut = lambda cle, **v: _texte_web(cle, langue, **v)  # noqa: E731
     suffixe = _suffixe_langue(langue)
@@ -5176,7 +5116,7 @@ def _page_html(nom_bot, icone, langue="fr", chemin="/"):
   <div class="header-droite">
     <button id="btn-compte" type="button" class="chip-utilisateur" hidden
             aria-label="{t('web.admin.mon_compte')}">
-      <img id="avatar-utilisateur" alt="" hidden>
+      <img id="avatar-utilisateur" alt="" width="36" height="36" decoding="async" hidden>
       <span id="avatar-initiales" aria-hidden="true"></span>
       <span id="utilisateur" aria-label="{t('web.admin.utilisateur_aria')}"></span>
     </button>
@@ -5266,7 +5206,7 @@ def _page_html(nom_bot, icone, langue="fr", chemin="/"):
     <div class="carte profil-compte">
       <h3>{t('web.admin.compte_profil')}</h3>
       <p class="profil-ligne">
-        <img id="compte-avatar" alt="" hidden>
+        <img id="compte-avatar" alt="" width="64" height="64" decoding="async" hidden>
         <span id="compte-initiales" aria-hidden="true"></span>
         <span><strong id="compte-pseudo"></strong><br>
         <span class="muet" id="compte-username"></span></span>
@@ -6620,6 +6560,8 @@ function rendreRail() {
     noeud.setAttribute("aria-label", noeud.title);
     if (serveur.icon_url) {
       const img = el("img"); img.src = serveur.icon_url; img.alt = "";
+      img.loading = "lazy"; img.decoding = "async";
+      img.width = 48; img.height = 48;
       noeud.appendChild(img);
     } else {
       noeud.appendChild(el("span", initiales(nom)));
@@ -6693,6 +6635,8 @@ async function chargerServeurs() {
     lien.href = serveur.invite_url || etat.inviteUrl || "#";
     if (serveur.icon_url) {
       const img = el("img"); img.src = serveur.icon_url; img.alt = "";
+      img.loading = "lazy"; img.decoding = "async";
+      img.width = 48; img.height = 48;
       lien.appendChild(img);
     } else {
       lien.appendChild(el("span", initiales(serveur.name),
@@ -6713,6 +6657,8 @@ async function chargerServeurs() {
       const img = el("img");
       img.src = serveur.icon_url;
       img.alt = "";
+      img.loading = "lazy"; img.decoding = "async";
+      img.width = 48; img.height = 48;
       bouton.appendChild(img);
     } else {
       bouton.appendChild(el("span",
@@ -6940,7 +6886,8 @@ function ajouterTexteAvecEmojis(parent, texte) {
       (trouve[1] ? ".gif" : ".png") + "?size=32";
     img.alt = ":" + trouve[2] + ":";
     img.title = ":" + trouve[2] + ":";
-    img.loading = "lazy";
+    img.loading = "lazy"; img.decoding = "async";
+    img.width = 20; img.height = 20;
     img.onerror = () => img.replaceWith(
       document.createTextNode(trouve[0]));
     parent.appendChild(img);
@@ -7229,6 +7176,7 @@ function apercuEmoji(champ) {
     img.src = "https://cdn.discordapp.com/emojis/" + perso[2] +
       (valeur.startsWith("<a:") ? ".gif" : ".png") + "?size=64";
     img.alt = ":" + perso[1] + ":";
+    img.decoding = "async"; img.width = 28; img.height = 28;
     zone.appendChild(img);
   } else if (valeur) {
     zone.textContent = valeur;
@@ -7277,7 +7225,8 @@ function rendrePanneauEmojis(filtre) {
       const img = el("img");
       img.src = emoji.url;
       img.alt = "";
-      img.loading = "lazy";
+      img.loading = "lazy"; img.decoding = "async";
+      img.width = 28; img.height = 28;
       bouton.appendChild(img);
       bouton.addEventListener("click", () => choisir(
         (emoji.animated ? "<a:" : "<:") + emoji.name + ":" +
@@ -7729,131 +7678,24 @@ document.addEventListener("DOMContentLoaded", demarrer);
 # la liste de repli du HTML, textContent uniquement, rien d'envoyé.
 _JS_PUBLIC = r"""
 "use strict";
+
 document.addEventListener("DOMContentLoaded", () => {
-  const sim = document.getElementById("sim-commandes");
   const saisie = document.getElementById("saisie-commande");
-  const auto = document.getElementById("sim-auto");
-  const liste = document.getElementById("sim-liste");
-  const aucune = document.getElementById("sim-aucune");
-  const messages = document.getElementById("sim-messages");
-  const repli = document.getElementById("liste-commandes");
-  if (!sim || !saisie || !auto || !liste || !repli) return;
-  const commandes = Array.from(repli.querySelectorAll("li")).map((li) => ({
-    nom: li.querySelector("code").textContent.trim(),
-    desc: li.querySelector("span").textContent.trim(),
-  }));
+  const liste = document.getElementById("liste-commandes");
+  const aucune = document.getElementById("commandes-aucune");
+  if (!saisie || !liste) return;
   const normaliser = (t) => t.toLowerCase()
     .normalize("NFD").replace(/[\u0300-\u036f]/g, "");
-  let visibles = [];
-  let actif = -1;
-  const fermer = () => {
-    auto.hidden = true;
-    saisie.setAttribute("aria-expanded", "false");
-    saisie.removeAttribute("aria-activedescendant");
-    actif = -1;
-  };
-  const marquer = () => {
-    Array.from(liste.children).forEach((li, i) => {
-      li.setAttribute("aria-selected", String(i === actif));
-      if (i === actif) {
-        saisie.setAttribute("aria-activedescendant", li.id);
-        li.scrollIntoView({ block: "nearest" });
-      }
-    });
-    if (actif < 0) saisie.removeAttribute("aria-activedescendant");
-  };
-  const choisir = (commande) => {
-    saisie.value = commande.nom + " ";
-    fermer();
-    messages.textContent = "";
-    const blocToi = document.createElement("div");
-    const auteurToi = document.createElement("p");
-    auteurToi.className = "sim-msg-auteur";
-    auteurToi.textContent =
-      document.documentElement.lang === "en" ? "You" : "Toi";
-    const texteToi = document.createElement("p");
-    texteToi.className = "sim-msg-texte";
-    texteToi.textContent = commande.nom;
-    blocToi.append(auteurToi, texteToi);
-    const blocBot = document.createElement("div");
-    const auteurBot = document.createElement("p");
-    auteurBot.className = "sim-msg-auteur";
-    auteurBot.textContent = "BoukiBot ";
-    const tag = document.createElement("span");
-    tag.className = "tag";
-    tag.textContent = "APP";
-    auteurBot.append(tag);
-    const embed = document.createElement("div");
-    embed.className = "sim-embed";
-    const titre = document.createElement("p");
-    titre.className = "sim-embed-titre";
-    titre.textContent = commande.nom;
-    const desc = document.createElement("p");
-    desc.className = "sim-embed-desc";
-    desc.textContent = commande.desc;
-    embed.append(titre, desc);
-    blocBot.append(auteurBot, embed);
-    messages.append(blocToi, blocBot);
-    saisie.focus();
-  };
-  const ouvrir = () => {
-    // Slash optionnel : taper « banque » filtre aussi bien que
-    // « /banque », et un simple tap dans le champ liste tout.
+  saisie.addEventListener("input", () => {
     const q = normaliser(saisie.value.replace(/^\//, "").trim());
-    visibles = commandes.filter((c) =>
-      !q || normaliser(c.nom.slice(1)).includes(q) ||
-      normaliser(c.desc).includes(q));
-    liste.textContent = "";
-    visibles.forEach((commande, i) => {
-      const li = document.createElement("li");
-      li.id = "sim-option-" + i;
-      li.setAttribute("role", "option");
-      li.setAttribute("aria-selected", "false");
-      const nom = document.createElement("span");
-      nom.className = "sim-nom";
-      nom.textContent = commande.nom;
-      const desc = document.createElement("span");
-      desc.className = "sim-desc";
-      desc.textContent = commande.desc;
-      li.append(nom, desc);
-      li.addEventListener("mousedown", (e) => {
-        e.preventDefault();
-        choisir(commande);
-      });
-      li.addEventListener("mouseenter", () => {
-        actif = i;
-        marquer();
-      });
-      liste.append(li);
+    let visibles = 0;
+    liste.querySelectorAll("li").forEach((li) => {
+      const ok = !q || normaliser(li.textContent).includes(q);
+      li.hidden = !ok;
+      if (ok) visibles += 1;
     });
-    aucune.hidden = visibles.length !== 0;
-    liste.hidden = visibles.length === 0;
-    auto.hidden = false;
-    saisie.setAttribute("aria-expanded", "true");
-    actif = visibles.length ? 0 : -1;
-    marquer();
-  };
-  saisie.addEventListener("input", ouvrir);
-  saisie.addEventListener("focus", ouvrir);
-  saisie.addEventListener("blur", fermer);
-  saisie.addEventListener("keydown", (e) => {
-    if (e.key === "ArrowDown" || e.key === "ArrowUp") {
-      e.preventDefault();
-      if (auto.hidden) { ouvrir(); return; }
-      if (!visibles.length) return;
-      const sens = e.key === "ArrowDown" ? 1 : -1;
-      actif = (actif + sens + visibles.length) % visibles.length;
-      marquer();
-    } else if (e.key === "Enter" || e.key === "Tab") {
-      if (!auto.hidden && actif >= 0 && visibles[actif]) {
-        e.preventDefault();
-        choisir(visibles[actif]);
-      }
-    } else if (e.key === "Escape") {
-      fermer();
-    }
+    if (aucune) aucune.hidden = visibles !== 0;
   });
-  sim.hidden = false;
 });
 """
 
@@ -8069,6 +7911,7 @@ async def static_langue_js(request):
     """JS du sélecteur de langue (public, admin et pages légales)."""
     return _reponse_statique(request, _JS_LANGUE,
                              "application/javascript")
+
 
 
 async def static_public_js(request):
