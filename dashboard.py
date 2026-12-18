@@ -5905,8 +5905,8 @@ fieldset { display:flex; flex-direction:column; gap:var(--espace-3); }
   flex:none; display:grid; place-items:center; font-weight:700;
   color:var(--vert-clair); background:var(--panneau2);
   border:1px solid var(--bord); }
-.serveur > span:last-child { min-width:0; display:flex;
-  flex-direction:column; }
+.serveur { align-items:center; }
+.serveur .texte-principal { min-width:0; flex:1; }
 .serveur .texte-principal { overflow:hidden; text-overflow:ellipsis;
   white-space:nowrap; }
 .serveur:hover { border-color:var(--vert); color:var(--texte);
@@ -6220,7 +6220,7 @@ main { padding:var(--gap-bloc) var(--gouttiere)
 .grille { gap:var(--espace-4); }
 .carte { padding:var(--padding-carte); gap:var(--espace-4); }
 .serveur { padding:var(--padding-carte); }
-.serveur > span:last-child { gap:var(--espace-1); }
+.serveur .texte-principal { line-height:1.25; }
 #bloc-sans-bot { display:flex; flex-direction:column;
   gap:var(--espace-3); margin-top:var(--espace-2); }
 #bloc-sans-bot[hidden] { display:none; }
@@ -6273,6 +6273,10 @@ th:last-child, td:last-child { padding-right:0; }
 @media (min-width:1021px) {
   .apercu-discord { top:calc(3.8125rem + var(--gap-bloc)); }
 }
+/* Sélection de serveur : pas de rail glissant, la liste prend
+   toute la largeur (mobile comme desktop). */
+.rail[hidden] { display:none; }
+.coquille.sans-rail { grid-template-columns:minmax(0,1fr); }
 """
 
 _CSS = _CSS_BASE + _CSS_SPECIFIQUE
@@ -7051,6 +7055,11 @@ function montrer(vue) {
     $(id).hidden = id !== vue;
   }
   $("coquille").hidden = vue === "vue-login";
+  // Rail serveurs inutile dans le menu de sélection lui-même :
+  // il ne sert qu'une fois dans un serveur (ou Mon compte).
+  const enSelection = vue === "vue-serveurs";
+  $("rail-serveurs").hidden = enSelection;
+  $("coquille").classList.toggle("sans-rail", enSelection);
   // Catégories seulement quand un serveur est sélectionné :
   // sans serveur, seule la sélection de serveur s'affiche.
   const avecServeur = vue === "vue-dashboard" && Boolean(etat.serveurId);
@@ -7172,12 +7181,11 @@ async function chargerServeurs() {
       lien.appendChild(el("span", initiales(serveur.name),
                           "serveur-initiales"));
     }
-    const bloc = el("span");
-    bloc.appendChild(el("strong", serveur.name,
-                        "texte-principal"));
-    bloc.appendChild(el("span",
-      T("Ajouter BoukiBot +", "Add BoukiBot +"), "muet texte-secondaire"));
-    lien.appendChild(bloc);
+    // Icône + nom seulement : la section « Sans BoukiBot » dit
+    // déjà l'action, gardée en aria-label pour les lecteurs d'écran.
+    lien.setAttribute("aria-label",
+      T("Ajouter BoukiBot à ", "Add BoukiBot to ") + serveur.name);
+    lien.appendChild(el("strong", serveur.name, "texte-principal"));
     listeSans.appendChild(lien);
   }
   for (const serveur of gerables) {
@@ -7195,12 +7203,10 @@ async function chargerServeurs() {
         initiales(serveur.nom_serveur || serveur.name),
         "serveur-initiales"));
     }
-    const bloc = el("span");
-    bloc.appendChild(el("strong", serveur.nom_serveur || serveur.name,
-                        "texte-principal"));
-    bloc.appendChild(el("span",
-      T("Gérer ce serveur", "Manage this server"), "muet texte-secondaire"));
-    bouton.appendChild(bloc);
+    const nom = serveur.nom_serveur || serveur.name;
+    bouton.setAttribute("aria-label",
+      T("Gérer ", "Manage ") + nom);
+    bouton.appendChild(el("strong", nom, "texte-principal"));
     bouton.addEventListener("click", () => {
       ouvrirServeur(serveur.id, etat.moduleActuel);
     });
