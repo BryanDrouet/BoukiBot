@@ -1,6 +1,7 @@
 import random, discord, datetime, sys, os, logging
 from babel.dates import format_datetime
 from config import *
+from presentation import harmoniser
 
 sys.stdout.reconfigure(encoding='utf-8')
 logger = logging.getLogger(f"{nom_bot}")
@@ -106,21 +107,21 @@ class blackjack_discord_implementation:
 
 				if self.loopCount == 0:
 					color = discord.Color.from_rgb(3, 169, 244)
-					firstEmbed = discord.Embed(description=f"Ecrit `hit` pour piocher une carte, ou `stand` pour passer.", color=color)
+					firstEmbed = discord.Embed(description=f"Écris `hit` pour piocher une carte, ou `stand` pour passer.", color=color)
 					firstEmbed.set_author(name=username, icon_url=user_pfp)
-					firstEmbed.add_field(name="**Votre main**", value=f"X X\nValeur {self.handCount(hand['human'])}", inline=True)
-					firstEmbed.add_field(name="**Le croupier vous montre**", value=f"{str(hand['computer'][-1])}\nValeur ?", inline=True)
+					firstEmbed.add_field(name="**Ton cash**", value=f"X X\nValeur {self.handCount(hand['human'])}", inline=True)
+					firstEmbed.add_field(name="**Le croupier te montre**", value=f"{str(hand['computer'][-1])}\nValeur ?", inline=True)
 					firstEmbed.set_footer(text=f"{nom_bot} | {format_datetime(datetime.datetime.now(), format='d MMMM y à HH:mm', locale='fr_FR')}", icon_url=BOT_ICON)
-					sentFirstEmbed = await channel.send(embed=firstEmbed)
+					sentFirstEmbed = await channel.send(embed=harmoniser(firstEmbed))
 				else:
 					
 					color = discord.Color.from_rgb(3, 169, 244)
-					newEmbed = discord.Embed(description=f"Ecrit `hit` pour piocher une carte, ou `stand` pour passer.", color=color)
+					newEmbed = discord.Embed(description=f"Écris `hit` pour piocher une carte, ou `stand` pour passer.", color=color)
 					newEmbed.set_author(name=username, icon_url=user_pfp)
-					newEmbed.add_field(name="**Votre main**", value=f"X X\nValeur {self.handCount(hand['human'])}", inline=True)
-					newEmbed.add_field(name="**Le croupier vous montre**", value=f"{str(hand['computer'][-1])}\nValeur ?", inline=True)
+					newEmbed.add_field(name="**Ton cash**", value=f"X X\nValeur {self.handCount(hand['human'])}", inline=True)
+					newEmbed.add_field(name="**Le croupier te montre**", value=f"{str(hand['computer'][-1])}\nValeur ?", inline=True)
 					firstEmbed.set_footer(text=f"{nom_bot} | {format_datetime(datetime.datetime.now(), format='d MMMM y à HH:mm', locale='fr_FR')}", icon_url=BOT_ICON)
-					await sentFirstEmbed.edit(embed=newEmbed)
+					await sentFirstEmbed.edit(embed=harmoniser(newEmbed))
 
 
 				if self.handCount(hand['human']) == 21:
@@ -163,10 +164,10 @@ class blackjack_discord_implementation:
 				color = discord.Color.from_rgb(102, 187, 106)
 				pcBustedEmbed = discord.Embed(description=f"Resultat : blackjack! {str(self.currency_symbol)} +{'{:,}'.format(bet*1.5)}", color=color)
 				pcBustedEmbed.set_author(name=username, icon_url=user_pfp)
-				pcBustedEmbed.add_field(name="**Votre main**", value=f"X X\nValeur {self.handCount(hand['human'])}", inline=True)
-				pcBustedEmbed.add_field(name="**Le croupier vous montre**", value=f"X X\nValeur {self.handCount(hand['computer'])}", inline=True)
+				pcBustedEmbed.add_field(name="**Ton cash**", value=f"X X\nValeur {self.handCount(hand['human'])}", inline=True)
+				pcBustedEmbed.add_field(name="**Le croupier te montre**", value=f"X X\nValeur {self.handCount(hand['computer'])}", inline=True)
 				pcBustedEmbed.set_footer(text=f"{nom_bot} | {format_datetime(datetime.datetime.now(), format='d MMMM y à HH:mm', locale='fr_FR')}", icon_url=BOT_ICON)
-				await sentFirstEmbed.edit(embed=pcBustedEmbed)
+				await sentFirstEmbed.edit(embed=harmoniser(pcBustedEmbed))
 
 				return "blackjack"
 
@@ -174,10 +175,10 @@ class blackjack_discord_implementation:
 				color = discord.Color.from_rgb(239, 83, 80)
 				playerBustEmbed = discord.Embed(description=f"Resultat : Bust {str(self.currency_symbol)} -{'{:,}'.format(bet)}", color=color)
 				playerBustEmbed.set_author(name=username, icon_url=user_pfp)
-				playerBustEmbed.add_field(name="**Votre main**", value=f"X X\nValeur {self.handCount(hand['human'])}", inline=True)
-				playerBustEmbed.add_field(name="**Le croupier vous montre**", value=f"{str(hand['computer'][-1])}\nValeur ?", inline=True)
+				playerBustEmbed.add_field(name="**Ton cash**", value=f"X X\nValeur {self.handCount(hand['human'])}", inline=True)
+				playerBustEmbed.add_field(name="**Le croupier te montre**", value=f"{str(hand['computer'][-1])}\nValeur ?", inline=True)
 				playerBustEmbed.set_footer(text=f"{nom_bot} | {format_datetime(datetime.datetime.now(), format='d MMMM y à HH:mm', locale='fr_FR')}", icon_url=BOT_ICON)
-				await sentFirstEmbed.edit(embed=playerBustEmbed)
+				await sentFirstEmbed.edit(embed=harmoniser(playerBustEmbed))
 
 				return "loss"
 
@@ -185,10 +186,10 @@ class blackjack_discord_implementation:
 				color = discord.Color.from_rgb(102, 187, 106)
 				pcBustedEmbed = discord.Embed(description=f"Résultat : Dealer Bust {str(self.currency_symbol)} +{'{:,}'.format(bet)}", color=color)
 				pcBustedEmbed.set_author(name=username, icon_url=user_pfp)
-				pcBustedEmbed.add_field(name="**Votre main**", value=f"X X\nValeur {self.handCount(hand['human'])}", inline=True)
-				pcBustedEmbed.add_field(name="**Le croupier vous montre**", value=f"X X\nValeur {self.handCount(hand['computer'])}", inline=True)
+				pcBustedEmbed.add_field(name="**Ton cash**", value=f"X X\nValeur {self.handCount(hand['human'])}", inline=True)
+				pcBustedEmbed.add_field(name="**Le croupier te montre**", value=f"X X\nValeur {self.handCount(hand['computer'])}", inline=True)
 				pcBustedEmbed.set_footer(text=f"{nom_bot} | {format_datetime(datetime.datetime.now(), format='d MMMM y à HH:mm', locale='fr_FR')}", icon_url=BOT_ICON)
-				await sentFirstEmbed.edit(embed=pcBustedEmbed)
+				await sentFirstEmbed.edit(embed=harmoniser(pcBustedEmbed))
 
 				return "win"
 
@@ -196,10 +197,10 @@ class blackjack_discord_implementation:
 				color = discord.Color.from_rgb(102, 187, 106)
 				playerWinEmbed = discord.Embed(description=f"Résultat : Win {str(self.currency_symbol)} +{'{:,}'.format(bet)}", color=color)
 				playerWinEmbed.set_author(name=username, icon_url=user_pfp)
-				playerWinEmbed.add_field(name="**Votre main**", value=f"X X\nValeur {self.handCount(hand['human'])}", inline=True)
-				playerWinEmbed.add_field(name="**Le croupier vous montre**", value=f"X X\nValeur {self.handCount(hand['computer'])}", inline=True)
+				playerWinEmbed.add_field(name="**Ton cash**", value=f"X X\nValeur {self.handCount(hand['human'])}", inline=True)
+				playerWinEmbed.add_field(name="**Le croupier te montre**", value=f"X X\nValeur {self.handCount(hand['computer'])}", inline=True)
 				playerWinEmbed.set_footer(text=f"{nom_bot} | {format_datetime(datetime.datetime.now(), format='d MMMM y à HH:mm', locale='fr_FR')}", icon_url=BOT_ICON)
-				await sentFirstEmbed.edit(embed=playerWinEmbed)
+				await sentFirstEmbed.edit(embed=harmoniser(playerWinEmbed))
 
 				return "win"
 
@@ -207,10 +208,10 @@ class blackjack_discord_implementation:
 				color = discord.Color.from_rgb(255, 141, 1)
 				playerWinEmbed = discord.Embed(description=f"Resultat : Push, money back", color=color)
 				playerWinEmbed.set_author(name=username, icon_url=user_pfp)
-				playerWinEmbed.add_field(name="**Votre main**", value=f"X X\nValeur {self.handCount(hand['human'])}", inline=True)
-				playerWinEmbed.add_field(name="**Le croupier vous montre**", value=f"X X\nValeur {self.handCount(hand['computer'])}", inline=True)
+				playerWinEmbed.add_field(name="**Ton cash**", value=f"X X\nValeur {self.handCount(hand['human'])}", inline=True)
+				playerWinEmbed.add_field(name="**Le croupier te montre**", value=f"X X\nValeur {self.handCount(hand['computer'])}", inline=True)
 				playerWinEmbed.set_footer(text=f"{nom_bot} | {format_datetime(datetime.datetime.now(), format='d MMMM y à HH:mm', locale='fr_FR')}", icon_url=BOT_ICON)
-				await sentFirstEmbed.edit(embed=playerWinEmbed)
+				await sentFirstEmbed.edit(embed=harmoniser(playerWinEmbed))
 
 				return "bust"
 
@@ -218,10 +219,10 @@ class blackjack_discord_implementation:
 				color = discord.Color.from_rgb(239, 83, 80)
 				pcWinEmbed = discord.Embed(description=f"Resultat : Loss {str(self.currency_symbol)} -{'{:,}'.format(bet)}", color=color)
 				pcWinEmbed.set_author(name=username, icon_url=user_pfp)
-				pcWinEmbed.add_field(name="**Votre main**", value=f"X X\nValeur {self.handCount(hand['human'])}", inline=True)
-				pcWinEmbed.add_field(name="**Le croupier vous montre**", value=f"X X\nValeur {self.handCount(hand['computer'])}", inline=True)
+				pcWinEmbed.add_field(name="**Ton cash**", value=f"X X\nValeur {self.handCount(hand['human'])}", inline=True)
+				pcWinEmbed.add_field(name="**Le croupier te montre**", value=f"X X\nValeur {self.handCount(hand['computer'])}", inline=True)
 				pcWinEmbed.set_footer(text=f"{nom_bot} | {format_datetime(datetime.datetime.now(), format='d MMMM y à HH:mm', locale='fr_FR')}", icon_url=BOT_ICON)
-				await sentFirstEmbed.edit(embed=pcWinEmbed)
+				await sentFirstEmbed.edit(embed=harmoniser(pcWinEmbed))
 
 				return "loss"
 

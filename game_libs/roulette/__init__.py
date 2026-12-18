@@ -1,6 +1,7 @@
 import random, discord, time, datetime, sys, os ,logging
 from babel.dates import format_datetime
 from config import *
+from presentation import harmoniser, timestamp_discord
 
 sys.stdout.reconfigure(encoding='utf-8')
 logger = logging.getLogger(f"{nom_bot}")
@@ -74,7 +75,7 @@ class roulette_discord_implementation:
         embed = discord.Embed(description=f"Tu mises {str(self.currency_symbol)} {bet} sur `{space}`.", color=color)
         embed.set_author(name=username, icon_url=user_pfp)
         embed.set_footer(text=f"{nom_bot} | {format_datetime(datetime.datetime.now(), format='d MMMM y à HH:mm', locale='fr_FR')} | ÇA TOURNE ! ... Temps restant: 10 secondes", icon_url=BOT_ICON)
-        await channel.send(embed=embed)
+        await channel.send(embed=harmoniser(embed))
 
         time.sleep(10)
 
@@ -103,9 +104,9 @@ class roulette_discord_implementation:
             print("erreur")
 
         if win:
-            result_prompt += f"🎉  **CHAMPIOOONS**  🎉\n{mention} a gagné {str(self.currency_symbol)} {bet*multiplicator}\n-# {format_datetime(datetime.datetime.now(), format='d MMMM y à HH:mm', locale='fr_FR')}"
+            result_prompt += f"🎉  **CHAMPIOOONS**  🎉\n{mention} a gagné {str(self.currency_symbol)} {bet*multiplicator}\n-# {timestamp_discord(style='f')}"
         else:
-            result_prompt += f"**Pas de gagnant :(**\n-# {format_datetime(datetime.datetime.now(), format='d MMMM y à HH:mm', locale='fr_FR')}"
+            result_prompt += f"**Pas de gagnant :(**\n-# {timestamp_discord(style='f')}"
 
         await channel.send(result_prompt)
 

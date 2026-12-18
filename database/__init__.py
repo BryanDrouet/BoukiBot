@@ -1,9 +1,13 @@
-import os, json, random, math, calendar, datetime, discord, asyncio, logging, sys
+import os, json, random, math, calendar, datetime, discord, asyncio, logging, sys, tempfile, threading, contextvars
 from datetime import timedelta
 from game_libs.blackjack import blackjack_discord_implementation
 from game_libs.roulette import roulette_discord_implementation
 from babel.dates import format_datetime
 from config import *
+from presentation import harmoniser, creer_embed, montant, nombre, duree, timestamp_dans
+from guild_config import get_config, set_config, pluriel_monnaie, valider_monnaie
+import anonymisation
+from chemins_donnees import chemin_donnees
 
 sys.stdout.reconfigure(encoding='utf-8')
 logger = logging.getLogger(f"{nom_bot}")
@@ -30,11 +34,141 @@ gateway_logger = logging.getLogger('discord.gateway')
 gateway_logger.setLevel(logging.INFO)
 if not any(isinstance(h, logging.FileHandler) for h in gateway_logger.handlers):
     gateway_logger.addHandler(file_handler)
+# Logs anonymisés : IDs et mentions rédigés avant écriture (RGPD).
+anonymisation.installer_filtre_logs(logger, discord_logger, gateway_logger)
+
+# Serveur Discord de la commande en cours. Posé par executer_commande
+# (main.py) avant chaque commande : il détermine quel fichier de base
+# est utilisé, ce qui isole complètement les données entre serveurs.
+_current_guild = contextvars.ContextVar("boukibot_current_guild", default=None)
+
+
+def set_current_guild(guild_id):
+    _current_guild.set(str(guild_id) if guild_id is not None else None)
+
+
+# Monnaie du serveur de la commande en cours (nom, pluriel, emoji),
+# posée par main.py depuis guild_config. Sans contexte : Bouken, le
+# défaut historique. C'est ce qui rend nom/emoji vraiment par serveur
+# dans tous les messages de la base (banque, jeux, boutique, salaires).
+_current_currency = contextvars.ContextVar(
+    "boukibot_current_currency", default=None)
+
+
+def set_current_currency(cfg=None):
+    cfg = cfg or {}
+    _current_currency.set({
+        "emoji": cfg.get("monnaie") or monnaie,
+        "nom": cfg.get("nom_monnaie") or nom_monnaie,
+        "pluriel": pluriel_monnaie(cfg),
+    })
+
+
+def current_currency():
+    return _current_currency.get() or {
+        "emoji": monnaie, "nom": nom_monnaie,
+        "pluriel": pluriel_monnaie({})}
+
+
+# Valeurs par défaut d'un nouveau serveur : jouables d'emblée (l'ancien
+# modèle avait des revenus/probas à 0, modules inertes).
+VARIABLES_DEFAUT = [
+    {"name": "slut", "delay": 60, "min_revenue": 100, "max_revenue": 300,
+     "proba": 50,
+     "win_phrases": ["Belle prise !", "Ça a rapporté."],
+     "lose_phrases": ["Pas de chance cette fois.", "Ça s'est mal passé."],
+     "min_lose_amount_percentage": 2, "max_lose_amount_percentage": 5},
+    {"name": "crime", "delay": 60, "min_revenue": 200, "max_revenue": 600,
+     "proba": 30,
+     "win_phrases": ["Crime réussi !", "Personne n'a rien vu."],
+     "lose_phrases": ["Pris sur le fait !", "Ça a mal tourné."],
+     "min_lose_amount_percentage": 10, "max_lose_amount_percentage": 30},
+    {"name": "work", "delay": 10, "min_revenue": 50, "max_revenue": 200,
+     "win_phrases": ["Beau travail !", "Salaire touché."]},
+    {"name": "rob", "delay": 60, "proba": 40,
+     "min_gain_amount_percentage": 5, "max_gain_amount_percentage": 20,
+     "min_lose_amount_percentage": 10, "max_lose_amount_percentage": 30,
+     "win_phrases": ["Vol réussi !"], "lose_phrases": ["Raté !"]},
+    {"name": "adventure", "delay": 60, "min_revenue": 150,
+     "max_revenue": 500, "proba": 50,
+     "win_phrases": ["Aventure réussie !", "Beau butin !"],
+     "lose_phrases": ["Aventure ratée.", "Retour bredouille."],
+     "min_lose_amount_percentage": 10, "max_lose_amount_percentage": 30},
+]
+
+# Signature numérique de l'ancien modèle (revenus/probas à 0) : un
+# serveur encore exactement sur ces valeurs n'a jamais été réglé, on
+# le migre vers VARIABLES_DEFAUT. Tout réglage manuel casse la
+# signature et n'est jamais écrasé.
+_ANCIENNES_VARIABLES = {
+    "slut": {"delay": 0, "min_revenue": 0, "max_revenue": 0, "proba": 0,
+             "min_lose_amount_percentage": 2,
+             "max_lose_amount_percentage": 5},
+    "crime": {"delay": 60, "min_revenue": 0, "max_revenue": 0, "proba": 30,
+              "min_lose_amount_percentage": 100,
+              "max_lose_amount_percentage": 200},
+    "rob": {"delay": 0, "proba": 0, "min_gain_amount_percentage": 0,
+            "max_gain_amount_percentage": 0,
+            "min_lose_amount_percentage": 100,
+            "max_lose_amount_percentage": 200},
+    "adventure": {"delay": 60, "min_revenue": 0, "max_revenue": 0,
+                  "proba": 30, "min_lose_amount_percentage": 100,
+                  "max_lose_amount_percentage": 200},
+}
+
+
+def migrer_variables_defaut(content):
+    """Remplace les modules restés sur l'ancien modèle à zéro.
+
+    Retourne True si quelque chose a changé (persisté à la prochaine
+    écriture). Les phrases personnalisées sont conservées.
+    """
+    if not isinstance(content, dict) or \
+            not isinstance(content.get("variables"), list):
+        return False
+    change = False
+    for module in content["variables"]:
+        if not isinstance(module, dict):
+            continue
+        ancien = _ANCIENNES_VARIABLES.get(module.get("name"))
+        if ancien is None:
+            continue
+        if all(module.get(cle) == valeur
+               for cle, valeur in ancien.items()):
+            defaut = next(v for v in VARIABLES_DEFAUT
+                          if v["name"] == module["name"])
+            for cle, valeur in defaut.items():
+                if cle not in ("name", "win_phrases", "lose_phrases"):
+                    module[cle] = valeur
+            change = True
+    return change
+
+
+def _base_par_defaut():
+    return {
+        "userdata": [],
+        "variables": json.loads(json.dumps(VARIABLES_DEFAUT)),
+        "symbols": [{"name": "currency_symbol", "symbol_emoji": ":dollar:"}],
+        "items": [{}],
+        "income_roles": [{}],
+    }
+
+
+_DEFAULT_DATABASE_JSON = json.dumps(_base_par_defaut(), ensure_ascii=False)
+
+
 
 class pythonboat_database_handler:    
 	def __init__(self, client):
-		self.currency_symbol = monnaie
-		self.pathToJson = "database\database.json"
+		self._currency_symbol_override = None
+		# Base historique du serveur Boukistan. Les autres serveurs ont
+		# chacun leur fichier dans database/guilds/<guild_id>.json.
+		# Données hors du package code : voir chemins_donnees.py
+		self._legacy_path = chemin_donnees("database.json")
+		self._guilds_dir = chemin_donnees("guilds")
+		# Cache mémoire par fichier (invalidé si le fichier change sur disque)
+		self._caches = {}
+		self._io_lock = threading.Lock()
 		self.client = client
 		# Variables internes
 		self.variable_dict = {
@@ -50,44 +184,58 @@ class pythonboat_database_handler:
 		self.discord_blue_rgb_code = discord.Color.from_rgb(3, 169, 244)
 		self.discord_success_rgb_code = discord.Color.from_rgb(102, 187, 106)
 
-		# Vérifier si le fichier existe, sinon le créer avec des données par défaut
-		if not os.path.exists(self.pathToJson):
-			try:
-				with open(self.pathToJson, "w") as creating_file:
-					# Ajouter la configuration par défaut en JSON
-					creating_file.write("""{
-						"userdata": [],
-						"variables": [
-							{"name": "slut", "delay": 0, "min_revenue": 0, "max_revenue": 0, "proba": 0, 
-							"win_phrases": ["Tu n'es pas sensé voir ça... Ping le staff", "Tu n'es pas sensé voir ça... Ping le staff"],
-							"lose_phrases": ["Mec... Arrete", "le staff te l'avait dit..."], "min_lose_amount_percentage": 2, 
-							"max_lose_amount_percentage": 5},
-							{"name": "crime", "delay": 60, "min_revenue": 0, "max_revenue": 0, "proba": 30, 
-							"win_phrases": ["Tu n'es pas sensé voir ça... Ping le staff", "Tu n'es pas sensé voir ça... Ping le staff"],
-							"lose_phrases": ["RATIO", "Tu casses, tu répares"], "min_lose_amount_percentage": 100, 
-							"max_lose_amount_percentage": 200},
-							{"name": "work", "delay": 10, "min_revenue": 50, "max_revenue": 200, 
-							"win_phrases": ["Tu n'es peut etre plus un chaummeur.", "Tu as fait la manche... Et ça marche!"]},
-							{"name": "rob", "delay": 0, "proba": 0, "min_gain_amount_percentage": 0, "max_gain_amount_percentage": 0, 
-							"min_lose_amount_percentage": 100, "max_lose_amount_percentage": 200, 
-							"win_phrases": ["Tu n'es pas sensé voir ça... Ping le staff"], "lose_phrases": ["RATIOO"]},
-							{"name": "adventure", "delay": 60, "min_revenue": 0, "max_revenue": 0, "proba": 30, 
-							"win_phrases": ["Tu n'es pas sensé voir ça... Ping le staff", "Tu n'es pas sensé voir ça... Ping le staff"], 
-							"lose_phrases": ["RATIO", "Tu casses, tu répares"], 
-							"min_lose_amount_percentage": 100, "max_lose_amount_percentage": 200}
-						],
-						"symbols": [{"name": "currency_symbol", "symbol_emoji": ":dollar:"}],
-						"items": [{}],
-						"income_roles": [{}]
-					}""")
-				logger.info("Le fichier 'database.json' a été créé avec les paramètres par défaut.")
-			except Exception as e:
-				logger.info(f"Erreur lors de la création du fichier : {str(e)}")
+		self._ensure_db_file(self._legacy_path)
+
+	@property
+	def currency_symbol(self):
+		"""Emoji de la monnaie du serveur courant (dynamique)."""
+		if self._currency_symbol_override is not None:
+			return self._currency_symbol_override
+		return current_currency()["emoji"]
+
+	@currency_symbol.setter
+	def currency_symbol(self, valeur):
+		self._currency_symbol_override = valeur
+
+	@property
+	def currency_name(self):
+		return current_currency()["nom"]
+
+	@property
+	def currency_plural(self):
+		return current_currency()["pluriel"]
+
+	@property
+	def pathToJson(self):
+		"""Fichier de base du serveur de la commande en cours.
+
+		Le serveur historique (variable d'environnement GUILD_ID, celui de
+		Boukistan) et le contexte sans serveur utilisent database.json,
+		comme avant : aucune migration de données n'est nécessaire.
+		Tout autre serveur a son propre fichier isolé.
+		"""
+		guild_id = _current_guild.get()
+		home_guild = os.environ.get("GUILD_ID")
+		if guild_id is None or (home_guild and guild_id == str(home_guild)):
+			return self._legacy_path
+		path = os.path.join(self._guilds_dir, f"{guild_id}.json")
+		self._ensure_db_file(path)
+		return path
+
+	def _ensure_db_file(self, path):
+		if os.path.exists(path):
+			return
+		try:
+			os.makedirs(os.path.dirname(path), exist_ok=True)
+			with open(path, "w", encoding="utf-8") as creating_file:
+				creating_file.write(_DEFAULT_DATABASE_JSON)
+			logger.info(f"Le fichier '{path}' a été créé avec les paramètres par défaut.")
+		except Exception as e:
+			logger.info(f"Erreur lors de la création du fichier : {str(e)}")
 
 	async def check_json(self):
 		try:
-			with open(self.pathToJson, "r") as temp_json_opening:
-				temp_json_content = json.load(temp_json_opening)
+			temp_json_content = self._load_json()
 			
 			# Check if necessary keys exist in the JSON content
 			if "userdata" not in temp_json_content:
@@ -107,11 +255,14 @@ class pythonboat_database_handler:
 			
 			# variables
 			variables = check_content["variables"]
-			slut = variables.get(self.variable_dict["slut"])
-			crime = variables.get(self.variable_dict["crime"])
-			work = variables.get(self.variable_dict["work"])
-			rob = variables.get(self.variable_dict["rob"])
-			adventure = variables.get(self.variable_dict["adventure"])
+			def _var(name):
+				idx = self.variable_dict[name]
+				return variables[idx] if isinstance(variables, list) and idx < len(variables) else None
+			slut = _var("slut")
+			crime = _var("crime")
+			work = _var("work")
+			rob = _var("rob")
+			adventure = _var("adventure")
 
 			# Check if any variable is missing
 			if not all([slut, crime, work, rob, adventure]):
@@ -136,18 +287,62 @@ class pythonboat_database_handler:
 	GLOBAL FUNCTIONS
 	"""
 
+	# Chargement centralisé : le texte du fichier est mis en cache mémoire
+	# (invalidé par mtime + taille) et re-parsé à chaque appel, ce qui évite
+	# la lecture disque tout en donnant à chaque commande des objets frais :
+	# les modifications non sauvegardées ne fuient pas d'une commande à l'autre.
+	def _load_json(self):
+		path = self.pathToJson
+		with self._io_lock:
+			st = os.stat(path)
+			sig = (st.st_mtime_ns, st.st_size)
+			cached = self._caches.get(path)
+			if cached is None or sig != cached[0]:
+				with open(path, "r", encoding="utf-8") as f:
+					text = f.read()
+				self._caches[path] = (sig, text)
+			else:
+				text = cached[1]
+			content = json.loads(text)
+			migrer_variables_defaut(content)
+			return content
+
 	# need to overwrite the whole json when updating, luckily the database won't be enormous
+	# Écriture atomique : fichier temporaire dans le même dossier puis
+	# os.replace, pour ne jamais laisser une base tronquée/corrompue
+	# si le bot crash ou est tué pendant la sauvegarde.
 	def overwrite_json(self, content):
-		self.json_db = open(self.pathToJson, "w")
-		self.clean_json = json.dumps(content, indent=4, separators=(",", ": "))
-		self.json_db.write(self.clean_json)
-		self.json_db.close()
+		clean_json = json.dumps(content, indent=4, separators=(",", ": "))
+		path = self.pathToJson
+		cached = self._caches.get(path)
+		if cached is not None and clean_json == cached[1]:
+			return  # rien n'a changé : éviter une réécriture complète du fichier
+		with self._io_lock:
+			directory = os.path.dirname(path) or "."
+			fd, tmp_path = tempfile.mkstemp(dir=directory, prefix=".database-", suffix=".tmp")
+			try:
+				with os.fdopen(fd, "w", encoding="utf-8") as tmp:
+					tmp.write(clean_json)
+					tmp.flush()
+					os.fsync(tmp.fileno())
+				os.replace(tmp_path, path)
+			except BaseException:
+				try:
+					os.unlink(tmp_path)
+				except OSError:
+					pass
+				raise
+			st = os.stat(path)
+			self._caches[path] = ((st.st_mtime_ns, st.st_size), clean_json)
 
 	# find the user in the database
 	def find_index_in_db(self, data_to_search, user_to_find, fail_safe=False):
-		user_to_find = int(user_to_find)
+		# Pseudonymisation : la base ne stocke que des pseudonymes HMAC,
+		# la recherche se fait par pseudonyme calculé (ancien ID en clair
+		# encore toléré le temps de la migration au démarrage).
+		pseudo = anonymisation.pseudonyme(user_to_find)
 		for i in range(len(data_to_search)):
-			if data_to_search[i]["user_id"] == user_to_find:
+			if str(data_to_search[i]["user_id"]) in (pseudo, str(user_to_find)):
 				# logger.info("\nfound user\n")
 				return int(i), "none"
 
@@ -162,7 +357,7 @@ class pythonboat_database_handler:
 		# so we automatically create him
 		# edit on 13.02.24: this is fucking useless WTF
 		data_to_search.append({
-			"user_id": user_to_find,
+			"user_id": pseudo,
 			"cash": 0,
 			"bank": 0,
 			# "balance" : cash + bank
@@ -184,7 +379,7 @@ class pythonboat_database_handler:
 		# now that the user is created, re-check and return int
 
 		for i in range(len(data_to_search)):
-			if data_to_search[i]["user_id"] == user_to_find:
+			if str(data_to_search[i]["user_id"]) == pseudo:
 				return int(i), data_to_search
 
 	"""
@@ -193,8 +388,7 @@ class pythonboat_database_handler:
 
 	async def blackjack(self, user, bet, bot, channel, username, user_pfp, message):
 		# load json
-		json_file = open(self.pathToJson, "r")
-		json_content = json.load(json_file)
+		json_content = self._load_json()
 		user_index, new_data = self.find_index_in_db(json_content["userdata"], user)
 
 		if new_data != "none":
@@ -208,12 +402,12 @@ class pythonboat_database_handler:
 		if bet == "all":
 			bet = user_cash
 			if bet < 100:
-				return "error", f"{emoji_error}  Il vous manque minimum 100 {nom_monnaie}s en cash. Vous avez {str(self.currency_symbol)} {'{:,}'.format(user_cash)} dans votre main."
+				return "error", f"{emoji_error}  Il te manque minimum 100 {self.currency_plural} en cash. Tu as {str(self.currency_symbol)} {'{:,}'.format(user_cash)} en cash."
 		else:
 			bet = int(bet)
 		
 		if bet > user_cash:
-			return "erreure", f"{emoji_error}  C'est beau de rever mais il te manque un petit paquet de {nom_monnaie}s. Tu n'as que {str(self.currency_symbol)} {'{:,}'.format(user_cash)} en poche."
+			return "erreure", f"{emoji_error}  C'est beau de rever mais il te manque un petit paquet de {self.currency_plural}. Tu n'as que {str(self.currency_symbol)} {'{:,}'.format(user_cash)} en poche."
 		
 		# the actual game
 		# start it
@@ -243,8 +437,7 @@ class pythonboat_database_handler:
 
 	async def roulette(self, user, bet, space, bot, channel, username, user_pfp, mention):
 		# load json
-		json_file = open(self.pathToJson, "r")
-		json_content = json.load(json_file)
+		json_content = self._load_json()
 		user_index, new_data = self.find_index_in_db(json_content["userdata"], user)
 
 		if new_data != "none":
@@ -258,12 +451,12 @@ class pythonboat_database_handler:
 		if bet == "all":
 			bet = user_cash
 			if bet < 100:
-				return "error", f"{emoji_error}  Il vous faut au minimum 100 {nom_monnaie}s. Vous avez actuellement{str(self.currency_symbol)} {'{:,}'.format(user_cash)} en main"
+				return "error", f"{emoji_error}  Il te faut au minimum 100 {self.currency_plural}. Tu as actuellement{str(self.currency_symbol)} {'{:,}'.format(user_cash)} en main"
 		else:
 			bet = int(bet)
 			
 		if bet > user_cash:
-			return "error", f"{emoji_error}  Vous n’avez pas beaucoup d’argent en main. Vous avez actuellement {str(self.currency_symbol)} {'{:,}'.format(user_cash)} en main."
+			return "error", f"{emoji_error}  Tu n'as pas beaucoup d’argent en main. Tu as actuellement {str(self.currency_symbol)} {'{:,}'.format(user_cash)} en main."
 
 		# the actual game
 		# start it
@@ -276,7 +469,7 @@ class pythonboat_database_handler:
 		elif roulettePlay == 0:
 			json_user_content["cash"] -= bet
 		else:
-			return "error", f"{emoji_error}  Erreur interne, demandez de l'aide à un membre du staff ou à @Bryan_Drouet."
+			return "error", f"{emoji_error}  Erreur interne, demande de l'aide à un membre du staff ou à @Bryan_Drouet."
 
 		# overwrite, end
 		json_content["userdata"][user_index] = json_user_content
@@ -290,8 +483,7 @@ class pythonboat_database_handler:
 
 	async def slut(self, user, channel, username, user_pfp):
 		# load json
-		json_file = open(self.pathToJson, "r")
-		json_content = json.load(json_file)
+		json_content = self._load_json()
 		user_index, new_data = self.find_index_in_db(json_content["userdata"], user)
 
 		if new_data != "none":
@@ -301,7 +493,7 @@ class pythonboat_database_handler:
 
 		# Vérification des comptes vides
 		if json_user_content["cash"] <= 0 and json_user_content["bank"] <= 0:
-			return "error", f"{emoji_error} Vous ne pouvez pas utiliser cette commande car vos comptes sont vides !"
+			return "error", f"{emoji_error} Tu ne peux pas utiliser cette commande car tes comptes sont vides !"
 
 		"""
 		SPECIFIC TIME ETC
@@ -340,21 +532,21 @@ class pythonboat_database_handler:
 					minutes = (delay_remaining_seconds % 3600) // 60
 					hour_unit = "heure" if hours == 1 else "heures"
 					minute_unit = "minute" if minutes == 1 else "minutes"
-					delay_remaining = f"{hours} {hour_unit} et {minutes} {minute_unit}"
+					delay_remaining = duree(delay_remaining_seconds)
 				elif delay_remaining_seconds >= 60:
 					minutes = delay_remaining_seconds // 60
 					minute_unit = "minute" if minutes == 1 else "minutes"
-					delay_remaining = f"{minutes} {minute_unit}"
+					delay_remaining = duree(delay_remaining_seconds)
 				else:
 					second_unit = "seconde" if delay_remaining_seconds == 1 else "secondes"
-					delay_remaining = f"moins d'une minute"
+					delay_remaining = duree(delay_remaining_seconds)
 		# moving the block here for cleaner code
 		if time_check == False:
 			color = self.discord_blue_rgb_code
-			embed = discord.Embed(description=f"⏱ ️Vous pourrez redevenir une catin dans {delay_remaining}.",color=color)
+			embed = discord.Embed(description=f"⏱ ️Tu pourras redevenir une catin dans {delay_remaining} ({timestamp_dans(delay_remaining_seconds)}).",color=color)
 			embed.set_author(name=username, icon_url=user_pfp)
 			embed.set_footer(text=f"{nom_bot} | {format_datetime(datetime.datetime.now(), format='d MMMM y à HH:mm', locale='fr_FR')}", icon_url=BOT_ICON)
-			await channel.send(embed=embed)
+			await channel.send(embed=harmoniser(embed))
 			return "success", "success"
 		# else:
 			# he can do it
@@ -376,13 +568,13 @@ class pythonboat_database_handler:
 			balance = json_user_content["cash"] + json_user_content["bank"]
 			loss = balance * (lose_percentage / 100)
 			# round up, no floats
-			loss = round(loss, 0)
+			loss = min(round(loss, 0), max(json_user_content["cash"], 0))
 			color = self.discord_error_rgb_code
 			embed = discord.Embed(
 				description=f"{lose_phrases} {str(self.currency_symbol)} **{'{:,}'.format(int(loss))}**", color=color)
 			embed.set_author(name=username, icon_url=user_pfp)
 			embed.set_footer(text=f"{nom_bot} | {format_datetime(datetime.datetime.now(), format='d MMMM y à HH:mm', locale='fr_FR')}", icon_url=BOT_ICON)
-			await channel.send(embed=embed)
+			await channel.send(embed=harmoniser(embed))
 			json_user_content["cash"] -= loss
 			# update last slut time
 			json_user_content["last_slut"] = str(now)
@@ -397,13 +589,13 @@ class pythonboat_database_handler:
 			win_phrases = random.choice(slut_data["win_phrases"])
 			gain = random.randint(slut_data["min_revenue"], slut_data["max_revenue"])
 			# round up, no floats
-			gain = round(gain, 0)
+			gain = min(round(gain, 0), max(robbed_cash, 0))
 			color = self.discord_success_rgb_code
 			embed = discord.Embed(
 				description=f"{win_phrases} {str(self.currency_symbol)} **{'{:,}'.format(int(gain))}**", color=color)
 			embed.set_author(name=username, icon_url=user_pfp)
 			embed.set_footer(text=f"{nom_bot} | {format_datetime(datetime.datetime.now(), format='d MMMM y à HH:mm', locale='fr_FR')}", icon_url=BOT_ICON)
-			await channel.send(embed=embed)
+			await channel.send(embed=harmoniser(embed))
 			json_user_content["cash"] += gain
 			# update last slut time
 			json_user_content["last_slut"] = str(now)
@@ -421,8 +613,7 @@ class pythonboat_database_handler:
 
 	async def crime(self, user, channel, username, user_pfp):
 		# Charger le JSON
-		json_file = open(self.pathToJson, "r")
-		json_content = json.load(json_file)
+		json_content = self._load_json()
 		user_index, new_data = self.find_index_in_db(json_content["userdata"], user)
 	
 		if new_data != "none":
@@ -436,7 +627,7 @@ class pythonboat_database_handler:
 	
 		# Vérification des comptes vides
 		if json_user_content["cash"] <= 0 and json_user_content["bank"] <= 0:
-			return "error", f"{emoji_error} Vous ne pouvez pas utiliser cette commande car vos comptes sont vides !"
+			return "error", f"{emoji_error} Tu ne peux pas utiliser cette commande car tes comptes sont vides !"
 	
 		# Récupérer les données de crime
 		crime_data = json_content["variables"][self.variable_dict["crime"]]
@@ -463,19 +654,19 @@ class pythonboat_database_handler:
 				if delay_remaining_seconds >= 3600:
 					hours = delay_remaining_seconds // 3600
 					minutes = (delay_remaining_seconds % 3600) // 60
-					delay_remaining = f"{hours} heure(s) et {minutes} minute(s)"
+					delay_remaining = duree(delay_remaining_seconds)
 				elif delay_remaining_seconds >= 60:
 					minutes = delay_remaining_seconds // 60
-					delay_remaining = f"{minutes} minute(s)"
+					delay_remaining = duree(delay_remaining_seconds)
 				else:
-					delay_remaining = f"moins d'une minute"
+					delay_remaining = duree(delay_remaining_seconds)
 	
 		if not time_check:
 			color = self.discord_blue_rgb_code
-			embed = discord.Embed(description=f"⏱ Vous pourrez refaire un crime dans {delay_remaining}.", color=color)
+			embed = discord.Embed(description=f"⏱ Tu pourras refaire un crime dans {delay_remaining} ({timestamp_dans(delay_remaining_seconds)}).", color=color)
 			embed.set_author(name=username, icon_url=user_pfp)
 			embed.set_footer(text=f"{nom_bot} | {format_datetime(datetime.datetime.now(), format='d MMMM y à HH:mm', locale='fr_FR')}", icon_url=BOT_ICON)
-			await channel.send(embed=embed)
+			await channel.send(embed=harmoniser(embed))
 			return "success", "success"
 	
 		# Déterminer le succès ou l'échec du crime
@@ -490,7 +681,7 @@ class pythonboat_database_handler:
 				description=f"{win_phrases} {str(self.currency_symbol)} **{'{:,}'.format(int(gain))}**", color=color)
 			embed.set_author(name=username, icon_url=user_pfp)
 			embed.set_footer(text=f"{nom_bot} | {format_datetime(datetime.datetime.now(), format='d MMMM y à HH:mm', locale='fr_FR')}", icon_url=BOT_ICON)
-			await channel.send(embed=embed)
+			await channel.send(embed=harmoniser(embed))
 			json_user_content["cash"] += gain
 		else:
 			# ÉCHEC
@@ -498,13 +689,13 @@ class pythonboat_database_handler:
 			lose_percentage = random.randint(crime_data["min_lose_amount_percentage"], crime_data["max_lose_amount_percentage"])
 			balance = json_user_content["cash"] + json_user_content["bank"]
 			loss = balance * (lose_percentage / 100)
-			loss = round(loss, 0)
+			loss = min(round(loss, 0), max(json_user_content["cash"], 0))
 			color = self.discord_error_rgb_code
 			embed = discord.Embed(
 				description=f"{lose_phrases} {str(self.currency_symbol)} **{'{:,}'.format(int(loss))}**", color=color)
 			embed.set_author(name=username, icon_url=user_pfp)
 			embed.set_footer(text=f"{nom_bot} | {format_datetime(datetime.datetime.now(), format='d MMMM y à HH:mm', locale='fr_FR')}", icon_url=BOT_ICON)
-			await channel.send(embed=embed)
+			await channel.send(embed=harmoniser(embed))
 			json_user_content["cash"] -= loss
 	
 		# Mettre à jour le dernier crime
@@ -520,8 +711,7 @@ class pythonboat_database_handler:
 
 	async def adventure(self, user, channel, username, user_pfp):
 		# load json
-		json_file = open(self.pathToJson, "r")
-		json_content = json.load(json_file)
+		json_content = self._load_json()
 		user_index, new_data = self.find_index_in_db(json_content["userdata"], user)
 	
 		if new_data != "none":
@@ -535,7 +725,7 @@ class pythonboat_database_handler:
 	
 		# Vérification des comptes vides
 		if json_user_content["cash"] <= 0 and json_user_content["bank"] <= 0:
-			return "error", f"{emoji_error} Vous ne pouvez pas utiliser cette commande car vos comptes sont vides !"
+			return "error", f"{emoji_error} Tu ne peux pas utiliser cette commande car tes comptes sont vides !"
 	
 		"""
 		SPECIFIC TIME ETC
@@ -574,21 +764,21 @@ class pythonboat_database_handler:
 					minutes = (delay_remaining_seconds % 3600) // 60
 					hour_unit = "heure" if hours == 1 else "heures"
 					minute_unit = "minute" if minutes == 1 else "minutes"
-					delay_remaining = f"{hours} {hour_unit} et {minutes} {minute_unit}"
+					delay_remaining = duree(delay_remaining_seconds)
 				elif delay_remaining_seconds >= 60:
 					minutes = delay_remaining_seconds // 60
 					minute_unit = "minute" if minutes == 1 else "minutes"
-					delay_remaining = f"{minutes} {minute_unit}"
+					delay_remaining = duree(delay_remaining_seconds)
 				else:
 					second_unit = "seconde" if delay_remaining_seconds == 1 else "secondes"
-					delay_remaining = f"moins d'une minute"
+					delay_remaining = duree(delay_remaining_seconds)
 	
 		if time_check == False:
 			color = self.discord_blue_rgb_code
-			embed = discord.Embed(description=f"⏱️ Vous pourrez faire une nouvelle aventure dans {delay_remaining}.", color=color)
+			embed = discord.Embed(description=f"⏱️ Tu pourras faire une nouvelle aventure dans {delay_remaining} ({timestamp_dans(delay_remaining_seconds)}).", color=color)
 			embed.set_author(name=username, icon_url=user_pfp)
 			embed.set_footer(text=f"{nom_bot} | {format_datetime(datetime.datetime.now(), format='d MMMM y à HH:mm', locale='fr_FR')}", icon_url=BOT_ICON)
-			await channel.send(embed=embed)
+			await channel.send(embed=harmoniser(embed))
 			return "success", "success"
 	
 		"""
@@ -608,7 +798,7 @@ class pythonboat_database_handler:
 				description=f"{win_phrases} {str(self.currency_symbol)} **{'{:,}'.format(int(gain))}**", color=color)
 			embed.set_author(name=username, icon_url=user_pfp)
 			embed.set_footer(text=f"{nom_bot} | {format_datetime(datetime.datetime.now(), format='d MMMM y à HH:mm', locale='fr_FR')}", icon_url=BOT_ICON)
-			await channel.send(embed=embed)
+			await channel.send(embed=harmoniser(embed))
 			json_user_content["cash"] += gain
 			# mise à jour de last_adventure
 			json_user_content["last_adventure"] = str(now)
@@ -625,13 +815,13 @@ class pythonboat_database_handler:
 			balance = json_user_content["cash"] + json_user_content["bank"]
 			loss = balance * (lose_percentage / 100)
 			# arrondi, pas de flottants
-			loss = round(loss, 0)
+			loss = min(round(loss, 0), max(json_user_content["cash"], 0))
 			color = self.discord_error_rgb_code
 			embed = discord.Embed(
 				description=f"{lose_phrases} {str(self.currency_symbol)} **{'{:,}'.format(int(loss))}**", color=color)
 			embed.set_author(name=username, icon_url=user_pfp)
 			embed.set_footer(text=f"{nom_bot} | {format_datetime(datetime.datetime.now(), format='d MMMM y à HH:mm', locale='fr_FR')}", icon_url=BOT_ICON)
-			await channel.send(embed=embed)
+			await channel.send(embed=harmoniser(embed))
 			json_user_content["cash"] -= loss
 			# mise à jour de last_adventure
 			json_user_content["last_adventure"] = str(now)
@@ -649,8 +839,7 @@ class pythonboat_database_handler:
 
 	async def work(self, user, channel, username, user_pfp):
 		# load json
-		json_file = open(self.pathToJson, "r")
-		json_content = json.load(json_file)
+		json_content = self._load_json()
 		user_index, new_data = self.find_index_in_db(json_content["userdata"], user)
 
 		if new_data != "none":
@@ -694,21 +883,21 @@ class pythonboat_database_handler:
 					minutes = (delay_remaining_seconds % 3600) // 60
 					hour_unit = "heure" if hours == 1 else "heures"
 					minute_unit = "minute" if minutes == 1 else "minutes"
-					delay_remaining = f"{hours} {hour_unit} et {minutes} {minute_unit}"
+					delay_remaining = duree(delay_remaining_seconds)
 				elif delay_remaining_seconds >= 60:
 					minutes = delay_remaining_seconds // 60
 					minute_unit = "minute" if minutes == 1 else "minutes"
-					delay_remaining = f"{minutes} {minute_unit}"
+					delay_remaining = duree(delay_remaining_seconds)
 				else:
 					second_unit = "seconde" if delay_remaining_seconds == 1 else "secondes"
-					delay_remaining = f"moins d'une minute"
+					delay_remaining = duree(delay_remaining_seconds)
 		# moving the block here for cleaner code
 		if time_check == False:
 			color = self.discord_blue_rgb_code
-			embed = discord.Embed(description=f"⏱ ️Vous pourrez travailler dans {delay_remaining}.",color=color)
+			embed = discord.Embed(description=f"⏱ ️Tu pourras travailler dans {delay_remaining} ({timestamp_dans(delay_remaining_seconds)}).",color=color)
 			embed.set_author(name=username, icon_url=user_pfp)
 			embed.set_footer(text=f"{nom_bot} | {format_datetime(datetime.datetime.now(), format='d MMMM y à HH:mm', locale='fr_FR')}", icon_url=BOT_ICON)
-			await channel.send(embed=embed)
+			await channel.send(embed=harmoniser(embed))
 			return "success", "success"
 		# else:
 			# logger.info("he can do it")
@@ -726,7 +915,7 @@ class pythonboat_database_handler:
 		embed = discord.Embed(description=f"{win_phrases} {str(self.currency_symbol)} **{'{:,}'.format(int(gain))}**",color=color)
 		embed.set_author(name=username, icon_url=user_pfp)
 		embed.set_footer(text=f"{nom_bot} | {format_datetime(datetime.datetime.now(), format='d MMMM y à HH:mm', locale='fr_FR')}", icon_url=BOT_ICON)
-		await channel.send(embed=embed)
+		await channel.send(embed=harmoniser(embed))
 		json_user_content["cash"] += gain
 		# update last slut time
 		json_user_content["last_work"] = str(now)
@@ -742,8 +931,7 @@ class pythonboat_database_handler:
 	
 	async def rob(self, user, channel, username, user_pfp, user_to_rob):
 		# load json
-		json_file = open(self.pathToJson, "r")
-		json_content = json.load(json_file)
+		json_content = self._load_json()
 		user_index, new_data = self.find_index_in_db(json_content["userdata"], user)
 	
 		if new_data != "none":
@@ -772,10 +960,10 @@ class pythonboat_database_handler:
 		
 		if json_user_content["rob_count"] >= 3:
 			color = self.discord_error_rgb_code
-			embed = discord.Embed(description=f"{emoji_error}  Vous avez atteint la limite de 3 vols cette semaine.", color=color)
+			embed = discord.Embed(description=f"{emoji_error}  Tu as atteint la limite de 3 vols cette semaine.", color=color)
 			embed.set_author(name=username, icon_url=user_pfp)
 			embed.set_footer(text=f"{nom_bot} | {format_datetime(datetime.datetime.now(), format='d MMMM y à HH:mm', locale='fr_FR')}", icon_url=BOT_ICON)
-			await channel.send(embed=embed)
+			await channel.send(embed=harmoniser(embed))
 			return "success", "success"
 		
 		json_user_content["rob_count"] += 1
@@ -803,20 +991,20 @@ class pythonboat_database_handler:
 					minutes = (delay_remaining_seconds % 3600) // 60
 					hour_unit = "heure" if hours == 1 else "heures"
 					minute_unit = "minute" if minutes == 1 else "minutes"
-					delay_remaining = f"{hours} {hour_unit} et {minutes} {minute_unit}"
+					delay_remaining = duree(delay_remaining_seconds)
 				elif delay_remaining_seconds >= 60:
 					minutes = delay_remaining_seconds // 60
 					minute_unit = "minute" if minutes == 1 else "minutes"
-					delay_remaining = f"{minutes} {minute_unit}"
+					delay_remaining = duree(delay_remaining_seconds)
 				else:
 					second_unit = "seconde" if delay_remaining_seconds == 1 else "secondes"
-					delay_remaining = f"moins d'une minute"
+					delay_remaining = duree(delay_remaining_seconds)
 		if not time_check:
 			color = self.discord_blue_rgb_code
-			embed = discord.Embed(description=f"⏱ ️Vous pourrez de nouveau voler quelqu'un dans {delay_remaining}.", color=color)
+			embed = discord.Embed(description=f"⏱ ️Tu pourras de nouveau voler quelqu'un dans {delay_remaining} ({timestamp_dans(delay_remaining_seconds)}).", color=color)
 			embed.set_author(name=username, icon_url=user_pfp)
 			embed.set_footer(text=f"{nom_bot} | {format_datetime(datetime.datetime.now(), format='d MMMM y à HH:mm', locale='fr_FR')}", icon_url=BOT_ICON)
-			await channel.send(embed=embed)
+			await channel.send(embed=harmoniser(embed))
 			return "success", "success"
 	
 		"""
@@ -827,19 +1015,19 @@ class pythonboat_database_handler:
 		robbed_user, status = self.find_index_in_db(json_content["userdata"], user_to_rob, fail_safe=True)
 		if (robbed_user == 0 and status == "error"):
 			color = self.discord_error_rgb_code
-			embed = discord.Embed(description=f"{emoji_error}  Argument donné non valide  `<user>`.\n\nUsage:\n`rob <user>`",
+			embed = discord.Embed(description=f"{emoji_error}  Argument non valide  `<membre>`.\n\nUtilisation : `/rob <membre>`",
 								  color=color)
 			embed.set_author(name=username, icon_url=user_pfp)
 			embed.set_footer(text=f"{nom_bot} | {format_datetime(datetime.datetime.now(), format='d MMMM y à HH:mm', locale='fr_FR')}", icon_url=BOT_ICON)
-			await channel.send(embed=embed)
+			await channel.send(embed=harmoniser(embed))
 			return "success", "success"
 	
 		if str(user).strip() == str(user_to_rob).strip():
 			color = self.discord_error_rgb_code
-			embed = discord.Embed(description=f"{emoji_error}  Vous ne pouvez pas vous voler vous même !", color=color)
+			embed = discord.Embed(description=f"{emoji_error}  Tu ne peux pas te voler toi-même !", color=color)
 			embed.set_author(name=username, icon_url=user_pfp)
 			embed.set_footer(text=f"{nom_bot} | {format_datetime(datetime.datetime.now(), format='d MMMM y à HH:mm', locale='fr_FR')}", icon_url=BOT_ICON)
-			await channel.send(embed=embed)
+			await channel.send(embed=harmoniser(embed))
 			return "success", "success"
 	
 		# Vérifiez si l'utilisateur cible a suffisamment d'argent liquide
@@ -850,7 +1038,7 @@ class pythonboat_database_handler:
 			embed = discord.Embed(description=f"{emoji_error}  La cible n'a pas d'argent liquide à voler.", color=color)
 			embed.set_author(name=username, icon_url=user_pfp)
 			embed.set_footer(text=f"{nom_bot} | {format_datetime(datetime.datetime.now(), format='d MMMM y à HH:mm', locale='fr_FR')}", icon_url=BOT_ICON)
-			await channel.send(embed=embed)
+			await channel.send(embed=harmoniser(embed))
 			return "success", "success"
 	
 		#
@@ -864,13 +1052,13 @@ class pythonboat_database_handler:
 			lose_phrases = random.choice(rob_data["lose_phrases"])
 			lose_percentage = random.randint(rob_data["min_lose_amount_percentage"], rob_data["max_lose_amount_percentage"])
 			loss = robbed_cash * (lose_percentage / 100)
-			loss = round(loss, 0)
+			loss = min(round(loss, 0), max(json_user_content["cash"], 0))
 			color = self.discord_error_rgb_code
 			embed = discord.Embed(
 				description=f"{emoji_error}  {lose_phrases} {str(self.currency_symbol)} **{'{:,}'.format(int(loss))}**", color=color)
 			embed.set_author(name=username, icon_url=user_pfp)
 			embed.set_footer(text=f"{nom_bot} | {format_datetime(datetime.datetime.now(), format='d MMMM y à HH:mm', locale='fr_FR')}", icon_url=BOT_ICON)
-			await channel.send(embed=embed)
+			await channel.send(embed=harmoniser(embed))
 			json_user_content["last_rob"] = str(now)
 			json_content["userdata"][user_index] = json_user_content
 			self.overwrite_json(json_content)
@@ -888,7 +1076,7 @@ class pythonboat_database_handler:
 				description=f"{emoji_worked}  {win_phrases} {str(self.currency_symbol)} **{'{:,}'.format(int(gain))}**", color=color)
 			embed.set_author(name=username, icon_url=user_pfp)
 			embed.set_footer(text=f"{nom_bot} | {format_datetime(datetime.datetime.now(), format='d MMMM y à HH:mm', locale='fr_FR')}", icon_url=BOT_ICON)
-			await channel.send(embed=embed)
+			await channel.send(embed=harmoniser(embed))
 			json_user_content["cash"] += gain
 			robbed_user_data["cash"] -= gain
 			json_user_content["last_rob"] = str(now)
@@ -908,9 +1096,7 @@ class pythonboat_database_handler:
 		# load json
 		# logger.info(not_done)
 		if not_done: await asyncio.sleep(1)
-		json_file = open(self.pathToJson, "r")
-		# logger.info("opened json")
-		json_content = json.load(json_file)
+		json_content = self._load_json()
 		user_index, new_data = self.find_index_in_db(json_content["userdata"], user)
 		# check if user exists
 		# no need for fail_safe option because that is already checked in main.py before calling this function
@@ -927,12 +1113,12 @@ class pythonboat_database_handler:
 
 		color = self.discord_blue_rgb_code
 		embed = discord.Embed(color=color)
-		embed.add_field(name="**Cash**", value=f"{str(self.currency_symbol)} {check_cash}", inline=True)
-		embed.add_field(name="**Banque**", value=f"{str(self.currency_symbol)} {check_bank}", inline=True)
-		embed.add_field(name="**Total**", value=f"{str(self.currency_symbol)} {check_bal}", inline=True)
+		embed.add_field(name="💵 Cash", value=f"{str(self.currency_symbol)} {check_cash}", inline=True)
+		embed.add_field(name="🏦 Banque", value=f"{str(self.currency_symbol)} {check_bank}", inline=True)
+		embed.add_field(name="💰 Total", value=f"**{str(self.currency_symbol)} {check_bal}**", inline=True)
 		embed.set_author(name=username_to_check, icon_url=userpfp_to_check)
 		embed.set_footer(text=f"{nom_bot} | {format_datetime(datetime.datetime.now(), format='d MMMM y à HH:mm', locale='fr_FR')}", icon_url=BOT_ICON)
-		await channel.send(embed=embed)
+		await channel.send(embed=harmoniser(embed))
 
 		self.overwrite_json(json_content)
 		return
@@ -943,8 +1129,7 @@ class pythonboat_database_handler:
 
 	async def deposit(self, user, channel, username, user_pfp, amount):
 		# load json
-		json_file = open(self.pathToJson, "r")
-		json_content = json.load(json_file)
+		json_content = self._load_json()
 		user_index, new_data = self.find_index_in_db(json_content["userdata"], user)
 
 		if new_data != "none":
@@ -957,25 +1142,25 @@ class pythonboat_database_handler:
 		if amount == "all":
 			amount = user_cash
 			if amount < 0:
-				return "error", f"{emoji_error} Vous avez des dettes a régler avant !\n-# Votre main est négative."
+				return "error", f"{emoji_error} Tu as des dettes à régler avant !\n-# Ton cash est négatif."
 			if user_cash == 0:
-				return "error", f"{emoji_error} Vous n’avez rien à déposer !"
+				return "error", f"{emoji_error} Tu n'as rien à déposer !"
 				
 		else:
 			amount = int(amount)
 			if amount >= user_cash:
-				return "error", f" Vous n’avez pas autant d’argent à déposer. Vous avez actuellement {str(self.currency_symbol)} {'{:,}'.format(user_cash)} en main."
+				return "error", f" Tu n'as pas autant d’argent à déposer. Tu as actuellement {str(self.currency_symbol)} {'{:,}'.format(user_cash)} en main."
 
 		json_user_content["cash"] -= amount
 		json_user_content["bank"] += amount
 
 		color = self.discord_success_rgb_code
 		embed = discord.Embed(
-			description=f"{emoji_worked}  Vous avez déposé {str(self.currency_symbol)} {'{:,}'.format(int(amount))} dans votre banque !",
+			description=f"{emoji_worked}  Tu as déposé {str(self.currency_symbol)} {'{:,}'.format(int(amount))} dans ta banque !",
 			color=color)
 		embed.set_author(name=username, icon_url=user_pfp)
 		embed.set_footer(text=f"{nom_bot} | {format_datetime(datetime.datetime.now(), format='d MMMM y à HH:mm', locale='fr_FR')}", icon_url=BOT_ICON)
-		await channel.send(embed=embed)
+		await channel.send(embed=harmoniser(embed))
 
 		# overwrite, end
 		json_content["userdata"][user_index] = json_user_content
@@ -991,8 +1176,7 @@ class pythonboat_database_handler:
 		DAILY_WITHDRAW_LIMIT = 50000  # Limite par défaut
 	
 		# Charger le fichier JSON
-		json_file = open(self.pathToJson, "r")
-		json_content = json.load(json_file)
+		json_content = self._load_json()
 		user_index, new_data = self.find_index_in_db(json_content["userdata"], user)
 	
 		if new_data != "none":
@@ -1017,6 +1201,15 @@ class pythonboat_database_handler:
 		
 		if Banque in [role.name for role in member.roles]:
 			DAILY_WITHDRAW_LIMIT *= 6
+
+		if Ministre in [role.name for role in member.roles]:
+			DAILY_WITHDRAW_LIMIT *= 2
+
+		if President in [role.name for role in member.roles]:
+			DAILY_WITHDRAW_LIMIT *= 2
+
+		if PremierMinistre in [role.name for role in member.roles]:
+			DAILY_WITHDRAW_LIMIT *= 2
 	
 		# Vérifier les retraits quotidiens
 		current_date = datetime.datetime.now().strftime("%Y-%m-%d")
@@ -1030,7 +1223,7 @@ class pythonboat_database_handler:
 	
 		# Vérifier si la limite quotidienne est atteinte
 		if daily_withdraw_total >= DAILY_WITHDRAW_LIMIT:
-			return "error", f"{emoji_error} Vous avez atteint la limite quotidienne de retrait de {str(self.currency_symbol)} {'{:,}'.format(DAILY_WITHDRAW_LIMIT)}. Vous pourrez effectuer un retrait à nouveau demain."
+			return "error", f"{emoji_error} Tu as atteint la limite quotidienne de retrait de {str(self.currency_symbol)} {'{:,}'.format(DAILY_WITHDRAW_LIMIT)}. Tu pourras effectuer un retrait à nouveau demain."
 	
 		# Calculer le montant à retirer
 		if amount == "all":
@@ -1041,12 +1234,12 @@ class pythonboat_database_handler:
 		# Vérifier si le montant dépasse la limite restante
 		if daily_withdraw_total + amount > DAILY_WITHDRAW_LIMIT:
 			remaining_limit = DAILY_WITHDRAW_LIMIT - daily_withdraw_total
-			return "error", f"{emoji_error} Vous avez atteint votre limite quotidienne de retrait. Il vous reste {str(self.currency_symbol)} {'{:,}'.format(remaining_limit)} à retirer aujourd'hui."
+			return "error", f"{emoji_error} Tu as atteint ta limite quotidienne de retrait. Il te reste {str(self.currency_symbol)} {'{:,}'.format(remaining_limit)} à retirer aujourd'hui."
 	
 		# Vérifier les fonds disponibles
 		user_bank = json_user_content["bank"]
 		if amount > user_bank:
-			return "error", f"{emoji_error} Vous n’avez pas assez d’argent à retirer. Vous avez actuellement {str(self.currency_symbol)} {'{:,}'.format(user_bank)} en banque."
+			return "error", f"{emoji_error} Tu n'as pas assez d’argent à retirer. Tu as actuellement {str(self.currency_symbol)} {'{:,}'.format(user_bank)} en banque."
 	
 		# Appliquer le retrait
 		json_user_content["cash"] += amount
@@ -1056,11 +1249,11 @@ class pythonboat_database_handler:
 		# Créer et envoyer l'embed de succès
 		color = self.discord_success_rgb_code
 		embed = discord.Embed(
-			description=f"{emoji_worked} Vous avez retiré {str(self.currency_symbol)} {'{:,}'.format(amount)} de votre banque !",
+			description=f"{emoji_worked} Tu as retiré {str(self.currency_symbol)} {'{:,}'.format(amount)} de ta banque !",
 			color=color)
 		embed.set_author(name=username, icon_url=user_pfp)
 		embed.set_footer(text=f"{nom_bot} | {format_datetime(datetime.datetime.now(), format='d MMMM y à HH:mm', locale='fr_FR')}", icon_url=BOT_ICON)
-		await channel.send(embed=embed)
+		await channel.send(embed=harmoniser(embed))
 	
 		# Sauvegarder les données
 		json_content["userdata"][user_index] = json_user_content
@@ -1074,8 +1267,7 @@ class pythonboat_database_handler:
 
 	async def give(self, user, channel, username, user_pfp, reception_user, amount, recept_uname):
 		# load json
-		json_file = open(self.pathToJson, "r")
-		json_content = json.load(json_file)
+		json_content = self._load_json()
 		user_index, new_data = self.find_index_in_db(json_content["userdata"], user)
 		reception_user_index, new_data = self.find_index_in_db(json_content["userdata"], reception_user)
 
@@ -1095,7 +1287,7 @@ class pythonboat_database_handler:
 		else:
 			amount = int(amount)
 			if amount > user_cash:
-				return "error", f"{emoji_error}  Vous n’avez pas beaucoup d’argent à donner. Vous avez actuellement {str(self.currency_symbol)} {'{:,}'.format(int(user_cash))} en cash."
+				return "error", f"{emoji_error}  Tu n'as pas beaucoup d’argent à donner. Tu as actuellement {str(self.currency_symbol)} {'{:,}'.format(int(user_cash))} en cash."
 
 		json_user_content["cash"] -= amount
 		json_recept_content["cash"] += amount
@@ -1107,7 +1299,7 @@ class pythonboat_database_handler:
 			color=color)
 		embed.set_author(name=username, icon_url=user_pfp)
 		embed.set_footer(text=f"{nom_bot} | {format_datetime(datetime.datetime.now(), format='d MMMM y à HH:mm', locale='fr_FR')}", icon_url=BOT_ICON)
-		await channel.send(embed=embed)
+		await channel.send(embed=harmoniser(embed))
 
 		# overwrite, end
 		json_content["userdata"][user_index] = json_user_content
@@ -1123,8 +1315,7 @@ class pythonboat_database_handler:
 	
 	async def clean_leaderboard(self, server):
 		# load json
-		json_file = open(self.pathToJson, "r")
-		json_content = json.load(json_file)
+		json_content = self._load_json()
 		
 		json_users = json_content["userdata"]
 		json_income_roles = json_content["income_roles"]
@@ -1132,12 +1323,12 @@ class pythonboat_database_handler:
 		pops = []
 		
 		# we're gonna remove the user instance and the user params in collect etc.
+		pseudos_membres = {anonymisation.pseudonyme(m.id)
+						  for m in server.members}
+		ids_membres = {str(m.id) for m in server.members}
 		for user_index in range(len(json_users)):
-			on_server = False
-			for on_server_check in range(len(server.members)):
-				if json_users[user_index]["user_id"] == server.members[on_server_check].id:
-					on_server = True
-					break
+			stocke = str(json_users[user_index]["user_id"])
+			on_server = stocke in pseudos_membres or stocke in ids_membres
 			
 			if not on_server:
 				# delete from the user section
@@ -1177,8 +1368,7 @@ class pythonboat_database_handler:
 
 	async def leaderboard(self, user, channel, username, full_name, page_number, mode_type, client):
 		# load json
-		json_file = open(self.pathToJson, "r")
-		json_content = json.load(json_file)
+		json_content = self._load_json()
 		user_index, new_data = self.find_index_in_db(json_content["userdata"], user)
 
 		if new_data != "none":
@@ -1230,24 +1420,37 @@ class pythonboat_database_handler:
 
 		# use names instead of just ID, except if we cannot find names
 		# so for example if someone left the server
+		# Pseudonyme -> membre, à la volée via les serveurs du bot :
+		# aucun pseudo/ID n'est stocké, l'affichage se fait en mémoire.
+		membres_par_pseudo = {}
+		try:
+			for _guild in client.guilds:
+				for _membre in _guild.members:
+					membres_par_pseudo[anonymisation.pseudonyme(_membre.id)] = _membre
+					membres_par_pseudo[str(_membre.id)] = _membre
+		except Exception:
+			pass
 		for i in range(len(all_users)):
 			try:
-				user_obj = client.get_user(int(all_users[i]))
+				user_obj = membres_par_pseudo.get(str(all_users[i]))
+				if user_obj is None:
+					raise LookupError("membre introuvable")
 				# Get the username
 				actual_name = user_obj.name
 				# Check if the user has the role "M・Mafieux"
-				guild = client.get_guild(user_obj.mutual_guilds[0].id)  # Adjust this based on your guild retrieval logic
-				member = guild.get_member(user_obj.id)
+				member = user_obj  # deja un Member (mapping pseudonyme)
 				if any(role.name == "M・Mafieux" for role in member.roles):
 					actual_name = f"**[**Maffioso**]** {actual_name}"
 				if any(role.name == "BDB・Banque Du Boukistan" for role in member.roles):
 					actual_name = f"**__ BANQUE __** {actual_name}"
 				if any(role.name == "CFMB・Coffre fort mafia Boukistan" for role in member.roles):
 					actual_name = f"**__ COFFRE __** {actual_name}"
-				if all_users[i] == user:
+				if str(all_users[i]) in (anonymisation.pseudonyme(user), str(user)):
 					user_lb_position = i + 1
 			except:
-				actual_name = str(all_users[i])
+				actual_name = "Ancien membre"
+				if str(all_users[i]) in (anonymisation.pseudonyme(user), str(user)):
+					user_lb_position = i + 1
 			# Update the username
 			all_users[i] = actual_name
 		try:
@@ -1305,7 +1508,7 @@ class pythonboat_database_handler:
 		embed = discord.Embed(description=f"\n\n{leaderboard_formatted}", color=color)
 		# same pfp as unbelievaboat uses
 		embed.set_author(name=full_name,
-						 icon_url="https://media.discordapp.net/attachments/506838906872922145/506899959816126493/h5D6Ei0.png")
+						 icon_url="")
 		if user_lb_position == 1:
 			pos_name = "st"
 		elif user_lb_position == 2:
@@ -1315,7 +1518,7 @@ class pythonboat_database_handler:
 		else:
 			pos_name = ""
 		embed.set_footer(text=f"{nom_bot} | {format_datetime(datetime.datetime.now(), format='d MMMM y à HH:mm', locale='fr_FR')} | Page {page_number}/{page_count}  •  Votre place : {user_lb_position}{pos_name}", icon_url=BOT_ICON)
-		await channel.send(embed=embed)
+		await channel.send(embed=harmoniser(embed))
 
 		return "success", "success"
 
@@ -1325,8 +1528,7 @@ class pythonboat_database_handler:
 
 	async def module(self, user, channel, module):
 		# load json
-		json_file = open(self.pathToJson, "r")
-		json_content = json.load(json_file)
+		json_content = self._load_json()
 
 		"""
 		variable_dict = {
@@ -1372,8 +1574,7 @@ class pythonboat_database_handler:
 
 	async def add_money(self, user, channel, username, user_pfp, reception_user, amount, recept_uname):
 		# load json
-		json_file = open(self.pathToJson, "r")
-		json_content = json.load(json_file)
+		json_content = self._load_json()
 		reception_user_index, new_data = self.find_index_in_db(json_content["userdata"], reception_user)
 
 		if new_data != "none":
@@ -1386,11 +1587,11 @@ class pythonboat_database_handler:
 		# inform user
 		color = self.discord_success_rgb_code
 		embed = discord.Embed(
-			description=f"{emoji_worked}  Vous avez ajouté {str(self.currency_symbol)} {'{:,}'.format(int(amount))} a la banque de {recept_uname.mention}",
+			description=f"{emoji_worked}  Tu as ajouté {str(self.currency_symbol)} {'{:,}'.format(int(amount))} à la banque de {recept_uname.mention}",
 			color=color)
 		embed.set_author(name=username, icon_url=user_pfp)
 		embed.set_footer(text=f"{nom_bot} | {format_datetime(datetime.datetime.now(), format='d MMMM y à HH:mm', locale='fr_FR')}", icon_url=BOT_ICON)
-		await channel.send(embed=embed)
+		await channel.send(embed=harmoniser(embed))
 
 		# overwrite, end
 		json_content["userdata"][reception_user_index] = json_recept_content
@@ -1404,8 +1605,7 @@ class pythonboat_database_handler:
 
 	async def remove_money(self, user, channel, username, user_pfp, reception_user, amount, recept_uname, mode):
 		# load json
-		json_file = open(self.pathToJson, "r")
-		json_content = json.load(json_file)
+		json_content = self._load_json()
 		reception_user_index, new_data = self.find_index_in_db(json_content["userdata"], reception_user)
 
 		if new_data != "none":
@@ -1418,11 +1618,11 @@ class pythonboat_database_handler:
 		# inform user
 		color = self.discord_success_rgb_code
 		embed = discord.Embed(
-			description=f"{emoji_worked}  Vous avez retirés {str(self.currency_symbol)} {'{:,}'.format(int(amount))} de la balance de {recept_uname.mention} {mode}",
+			description=f"{emoji_worked}  Tu as retirés {str(self.currency_symbol)} {'{:,}'.format(int(amount))} de la balance de {recept_uname.mention} {mode}",
 			color=color)
 		embed.set_author(name=username, icon_url=user_pfp)
 		embed.set_footer(text=f"{nom_bot} | {format_datetime(datetime.datetime.now(), format='d MMMM y à HH:mm', locale='fr_FR')}", icon_url=BOT_ICON)
-		await channel.send(embed=embed)
+		await channel.send(embed=harmoniser(embed))
 
 		# overwrite, end
 		json_content["userdata"][reception_user_index] = json_recept_content
@@ -1436,8 +1636,7 @@ class pythonboat_database_handler:
 
 	async def edit_variables(self, user, channel, username, user_pfp, module_name, variable_name, new_value):
 		# load json
-		json_file = open(self.pathToJson, "r")
-		json_content = json.load(json_file)
+		json_content = self._load_json()
 
 		if module_name not in self.variable_dict.keys():
 			return "error", f"{emoji_error}  module non trouvé"
@@ -1460,7 +1659,7 @@ class pythonboat_database_handler:
 			color=color)
 		embed.set_author(name=username, icon_url=user_pfp)
 		embed.set_footer(text=f"{nom_bot} | {format_datetime(datetime.datetime.now(), format='d MMMM y à HH:mm', locale='fr_FR')}", icon_url=BOT_ICON)
-		await channel.send(embed=embed)
+		await channel.send(embed=harmoniser(embed))
 
 		# overwrite, end
 		json_content["variables"][module_index] = json_module_content
@@ -1472,34 +1671,38 @@ class pythonboat_database_handler:
 	# EDIT CURRENCY SYMBOL
 	#
 
-	async def change_currency_symbol(self, user, channel, username, user_pfp, new_emoji_name):
-		# load json
-		json_file = open(self.pathToJson, "r")
-		json_content = json.load(json_file)
+	async def change_currency_symbol(self, user, channel, username, user_pfp, new_emoji_name, new_name=None, new_plural=None):
+		"""Change nom/emoji/pluriel de la monnaie du serveur courant.
 
-		json_emoji = json_content["symbols"][0]
-
-		old_value = json_emoji["symbol_emoji"]
-
-		test_emoji = self.currency_symbol(True, new_emoji_name)
-		if test_emoji == "error":
-			return "error", f"{emoji_error}  Emoji non trouvé."
-
-		# changing value
-		json_emoji["symbol_emoji"] = new_emoji_name
-
-		# not asking for verification, would just have to reverse by another edit
-		# inform user
-		color = self.discord_success_rgb_code
-		embed = discord.Embed(description=f"{emoji_worked}  Emoji modifié de '{old_value}' à '{new_emoji_name}'", color=color)
+		Source de vérité : guild_config (par serveur). Le champ symbols
+		de la base est synchronisé pour compatibilité historique.
+		"""
+		updates, erreur = valider_monnaie(
+			nom=new_name, emoji=new_emoji_name, pluriel=new_plural)
+		if erreur:
+			return "error", f"{emoji_error}  {erreur}"
+		guild_id = _current_guild.get()
+		ancienne = get_config(guild_id) if guild_id else {}
+		if guild_id:
+			cfg = set_config(guild_id, **updates)
+		else:
+			cfg = dict(ancienne, **updates)
+		set_current_currency(cfg)
+		json_content = self._load_json()
+		if not json_content.get("symbols"):
+			json_content["symbols"] = [{}]
+		json_content["symbols"][0]["symbol_emoji"] = cfg["monnaie"]
+		json_content["symbols"][0]["currency_name"] = cfg["nom_monnaie"]
+		json_content["symbols"][0]["currency_plural"] = pluriel_monnaie(cfg)
+		self.overwrite_json(json_content)
+		embed = discord.Embed(
+			description=(f"{emoji_worked}  Monnaie du serveur : "
+				f"{cfg['monnaie']} **{cfg['nom_monnaie']}** "
+				f"(pluriel : {pluriel_monnaie(cfg)})"),
+			color=self.discord_success_rgb_code)
 		embed.set_author(name=username, icon_url=user_pfp)
 		embed.set_footer(text=f"{nom_bot} | {format_datetime(datetime.datetime.now(), format='d MMMM y à HH:mm', locale='fr_FR')}", icon_url=BOT_ICON)
-		await channel.send(embed=embed)
-
-		# overwrite, end
-		json_content["symbols"][0] = json_emoji
-		self.overwrite_json(json_content)
-
+		await channel.send(embed=harmoniser(embed))
 		return "success", "success"
 
 	#
@@ -1508,8 +1711,7 @@ class pythonboat_database_handler:
 
 	async def set_income_reset(self, user, channel, username, user_pfp, new_income_reset):
 		# load json
-		json_file = open(self.pathToJson, "r")
-		json_content = json.load(json_file)
+		json_content = self._load_json()
 
 		# info: we dont need to check anything
 		# because itll be either true/false
@@ -1524,7 +1726,7 @@ class pythonboat_database_handler:
 		embed = discord.Embed(description=f"{emoji_worked}  Revenu réinitialisé à　`{new_income_reset}`", color=color)
 		embed.set_author(name=username, icon_url=user_pfp)
 		embed.set_footer(text=f"{nom_bot} | {format_datetime(datetime.datetime.now(), format='d MMMM y à HH:mm', locale='fr_FR')} | info : si vrai (par défaut), le salaire quotidien est réinitialisé tous les jours et ne s’accumule pas.", icon_url=BOT_ICON)
-		await channel.send(embed=embed)
+		await channel.send(embed=harmoniser(embed))
 
 		# overwrite, end
 		self.overwrite_json(json_content)
@@ -1542,8 +1744,7 @@ class pythonboat_database_handler:
 	async def create_new_item(self, item_display_name, item_name, cost, description, duration, stock, max_amount, roles_id_required, roles_id_to_give,
 							  roles_id_to_remove, max_bal, reply_message, item_img_url, roles_id_excluded, vendeur):
 		# load json
-		json_file = open(self.pathToJson, "r")
-		json_content = json.load(json_file)
+		json_content = self._load_json()
 
 		json_items = json_content["items"]
 
@@ -1589,8 +1790,7 @@ class pythonboat_database_handler:
 
 	async def remove_item(self, item_name):
 		# load json
-		json_file = open(self.pathToJson, "r")
-		json_content = json.load(json_file)
+		json_content = self._load_json()
 
 		json_items = json_content["items"]
 		item_found = item_index = 0
@@ -1638,8 +1838,7 @@ class pythonboat_database_handler:
 
 	async def remove_user_item(self, user, channel, username, user_pfp, item_name, amount_removed, reception_user, recept_uname):
 		# load json
-		json_file = open(self.pathToJson, "r")
-		json_content = json.load(json_file)
+		json_content = self._load_json()
 		reception_user_index, new_data = self.find_index_in_db(json_content["userdata"], reception_user)
 
 		if new_data != "none":
@@ -1669,11 +1868,11 @@ class pythonboat_database_handler:
 		# inform user
 		color = self.discord_success_rgb_code
 		embed = discord.Embed(
-			description=f"{emoji_worked}  Vous avez retiré {'{:,}'.format(int(amount_removed))} {item_name} de {recept_uname.mention}.",
+			description=f"{emoji_worked}  Tu as retiré {'{:,}'.format(int(amount_removed))} {item_name} de {recept_uname.mention}.",
 			color=color)
 		embed.set_author(name=username, icon_url=user_pfp)
 		embed.set_footer(text=f"{nom_bot} | {format_datetime(datetime.datetime.now(), format='d MMMM y à HH:mm', locale='fr_FR')}", icon_url=BOT_ICON)
-		await channel.send(embed=embed)
+		await channel.send(embed=harmoniser(embed))
 
 		# overwrite, end
 		json_content["userdata"][reception_user_index] = json_recept_content
@@ -1688,8 +1887,7 @@ class pythonboat_database_handler:
 	async def buy_item(self, user, channel, username, user_pfp, item_name, amount, user_roles, server_object,
 					   user_object):
 		# load json
-		json_file = open(self.pathToJson, "r")
-		json_content = json.load(json_file)
+		json_content = self._load_json()
 
 		json_items = json_content["items"]
 		item_found = item_index = 0
@@ -1765,13 +1963,13 @@ class pythonboat_database_handler:
 		user_content = json_content["userdata"][user_index]
 		user_cash = user_content["cash"]
 		if user_cash < sum_price:
-			return "error", f"{emoji_error}  Pas assez d’argent en main pour acheter.\nPayez {sum_price} ; vous avez dans votre main {user_cash}"
+			return "error", f"{emoji_error}  Pas assez d’argent en main pour acheter.\nPayez {sum_price} ; tu as en cash {user_cash}"
 
 		# 5. check if not too much money
 		user_bank = user_content["bank"]
 		if max_bal != "none":
 			if (user_bank + user_cash) > max_bal:
-				return "error", f"{emoji_error}  Vous avez trop d’argent à acheter.\nValeur nette : {'{:,}'.format(int(user_bank + user_cash))} ; balance maximale : {max_bal}"
+				return "error", f"{emoji_error}  Tu as trop d’argent à acheter.\nValeur nette : {'{:,}'.format(int(user_bank + user_cash))} ; balance maximale : {max_bal}"
 
 		# 6. check if enough in stock or not
 		if remaining_stock != "unlimited":
@@ -1797,7 +1995,7 @@ class pythonboat_database_handler:
 		if max_amount != "unlimited":
 			if int(amount) >= int(max_amount) or int(user_item_amount + amount) >= int(max_amount) + 1:
 				available_to_buy = int(max_amount) - int(user_item_amount)
-				return "error", f"{emoji_error}  Vous avez trop d’articles ou en posséderiez trop.\nVous pouvez acheter **{'{:,}'.format(available_to_buy)}** {item_name}"
+				return "error", f"{emoji_error}  Tu as trop d’articles ou en posséderiez trop.\nVous pouvez acheter **{'{:,}'.format(available_to_buy)}** {item_name}"
 		
 		# 8. rem money, substract stock, add to inventory
 		user_content["cash"] -= sum_price
@@ -1850,11 +2048,11 @@ class pythonboat_database_handler:
 			return "error", f"{emoji_error}  Erreur inattendue"
 		color = self.discord_blue_rgb_code
 		embed = discord.Embed(
-			description=f"Vous avez acheté {amount} {item_display_name} pour {str(self.currency_symbol)} **{'{:,}'.format(int(sum_price))}**",
+			description=f"Tu as acheté {amount} {item_display_name} pour {str(self.currency_symbol)} **{'{:,}'.format(int(sum_price))}**",
 			color=color)
 		embed.set_author(name=username, icon_url=user_pfp)
 		embed.set_footer(text=f"{nom_bot} | {format_datetime(datetime.datetime.now(), format='d MMMM y à HH:mm', locale='fr_FR')} | {reply_message}", icon_url=BOT_ICON)
-		await channel.send(embed=embed)
+		await channel.send(embed=harmoniser(embed))
 
 		# overwrite, end
 		json_content["userdata"][user_index] = user_content
@@ -1870,8 +2068,7 @@ class pythonboat_database_handler:
 	async def give_item(self, user, channel, username, user_pfp, item_name, amount, reception_user, server_object,
 						user_object, recept_username, spawn_mode):
 		# load json
-		json_file = open(self.pathToJson, "r")
-		json_content = json.load(json_file)
+		json_content = self._load_json()
 		user_index, new_data = self.find_index_in_db(json_content["userdata"], user)
 		reception_user_index, new_data = self.find_index_in_db(json_content["userdata"], reception_user)
 		recept_uname = recept_username
@@ -1884,18 +2081,18 @@ class pythonboat_database_handler:
 		try:
 			if not spawn_mode:  # not doing this if an admin just spawns an item
 				if json_user_content["items"] == "none":
-					return "error", f"{emoji_error}  Vous n’avez pas d'items à donner"
+					return "error", f"{emoji_error}  Tu n'as pas d'items à donner"
 				else:
 					worked = False
 					for ii_i in range(len(json_user_content["items"])):
 						if json_user_content["items"][ii_i][0] == item_name:
 							if (json_user_content["items"][ii_i][1] - amount) < 0:
-								return "error", f"{emoji_error}  Vous n’avez pas assez d'articles de cet item à donner."
+								return "error", f"{emoji_error}  Tu n'as pas assez d'articles de cet item à donner."
 							json_user_content["items"][ii_i][1] -= amount
 							worked = True
 							break
 					if worked == False:
-						return "error", f"{emoji_error}  Vous n’avez pas cet item à donner"
+						return "error", f"{emoji_error}  Tu n'as pas cet item à donner"
 			else:
 				item_found = False
 				for i in range(len(json_content["items"])):
@@ -1924,7 +2121,7 @@ class pythonboat_database_handler:
 		color = self.discord_success_rgb_code
 		if not spawn_mode:
 			embed = discord.Embed(
-				description=f"{emoji_worked}  {recept_uname.mention} a reçu {'{:,}'.format(int(amount))} {item_name} de vous !",
+				description=f"{emoji_worked}  {recept_uname.mention} a reçu {'{:,}'.format(int(amount))} {item_name} de toi !",
 				color=color)
 		else:
 			embed = discord.Embed(
@@ -1932,7 +2129,7 @@ class pythonboat_database_handler:
 				color=color)
 		embed.set_author(name=username, icon_url=user_pfp)
 		embed.set_footer(text=f"{nom_bot} | {format_datetime(datetime.datetime.now(), format='d MMMM y à HH:mm', locale='fr_FR')}", icon_url=BOT_ICON)
-		await channel.send(embed=embed)
+		await channel.send(embed=harmoniser(embed))
 
 		# overwrite, end
 		json_content["userdata"][user_index] = json_user_content
@@ -1947,8 +2144,7 @@ class pythonboat_database_handler:
 
 	async def use_item(self, user, channel, username, user_pfp, item_name, amount):
 		# load json
-		json_file = open(self.pathToJson, "r")
-		json_content = json.load(json_file)
+		json_content = self._load_json()
 		user_index, new_data = self.find_index_in_db(json_content["userdata"], user)
 		if new_data != "none":
 			json_content["userdata"] = new_data
@@ -1957,13 +2153,13 @@ class pythonboat_database_handler:
 
 		try:
 			if json_user_content["items"] == "none":
-				return "error", f"{emoji_error}  Vous n’avez pas d'items"
+				return "error", f"{emoji_error}  Tu n'as pas d'items"
 			else:
 				worked = False
 				for ii_i in range(len(json_user_content["items"])):
 					if json_user_content["items"][ii_i][0] == item_name:
 						if (json_user_content["items"][ii_i][1] - amount) < 0:
-							return "error", f"{emoji_error}  Vous n’avez pas assez d’articles de cet item pour les utiliser."
+							return "error", f"{emoji_error}  Tu n'as pas assez d’articles de cet item pour les utiliser."
 						json_user_content["items"][ii_i][1] -= amount
 
 						# we will also add/append to a list for used items
@@ -1988,20 +2184,20 @@ class pythonboat_database_handler:
 						worked = True
 						break
 				if not worked:
-					return "error", f"{emoji_error}  Vous n’avez pas de cet item à donner"
+					return "error", f"{emoji_error}  Tu n'as pas de cet item à donner"
 		except Exception as e:
 			logger.info(e)
-			return "error", f"{emoji_error}  Erreur inconnue, demandez de l'aide à un membre du staff ou à @Bryan_Drouet."
+			return "error", f"{emoji_error}  Erreur inconnue, demande de l'aide à un membre du staff ou à @Bryan_Drouet."
 
 
 		# inform user
 		color = self.discord_success_rgb_code
 		embed = discord.Embed(
-			description=f"{emoji_worked}  Vous avez utilisés {'{:,}'.format(int(amount))} {item_name} !",
+			description=f"{emoji_worked}  Tu as utilisés {'{:,}'.format(int(amount))} {item_name} !",
 			color=color)
 		embed.set_author(name=username, icon_url=user_pfp)
 		embed.set_footer(text=f"{nom_bot} | {format_datetime(datetime.datetime.now(), format='d MMMM y à HH:mm', locale='fr_FR')}", icon_url=BOT_ICON)
-		await channel.send(embed=embed)
+		await channel.send(embed=harmoniser(embed))
 
 		# overwrite, end
 		json_content["userdata"][user_index] = json_user_content
@@ -2015,8 +2211,7 @@ class pythonboat_database_handler:
 
 	async def check_inventory(self, user, channel, username, user_pfp, user_to_check, user_to_check_uname, user_to_check_pfp, page_number):
 		# load json
-		json_file = open(self.pathToJson, "r")
-		json_content = json.load(json_file)
+		json_content = self._load_json()
 
 		if user_to_check == "self":
 			user_index, new_data = self.find_index_in_db(json_content["userdata"], user)
@@ -2088,7 +2283,7 @@ class pythonboat_database_handler:
 
 		embed.set_author(name=username, icon_url=user_pfp)
 		embed.set_footer(text=f"{nom_bot} | {format_datetime(datetime.datetime.now(), format='d MMMM y à HH:mm', locale='fr_FR')} | Page {page_number} sur {page_count}", icon_url=BOT_ICON)
-		sent_embed = await channel.send(embed=embed)
+		sent_embed = await channel.send(embed=harmoniser(embed))
 
 		# overwrite, end
 		# not needed
@@ -2101,8 +2296,7 @@ class pythonboat_database_handler:
 
 	async def catalog(self, user, channel, username, user_pfp, item_check, server_object):
 		# load json
-		json_file = open(self.pathToJson, "r")
-		json_content = json.load(json_file)
+		json_content = self._load_json()
 	
 		items = json_content["items"]
 		catalog_final, max_items, current, finished = [], 10, 0, False
@@ -2143,13 +2337,13 @@ class pythonboat_database_handler:
 	
 				except Exception as e:
 					logger.info(f"Erreur lors de la génération du catalogue: {e}")  # Pour déboguer
-					await channel.send("Erreur de compatibilité, demandez de l'aide à un membre du staff ou à @Bryan_Drouet.")
+					await channel.send("Erreur de compatibilité, demande de l'aide à un membre du staff ou à @Bryan_Drouet.")
 					return "success", "success"
 
 			#if current != 0:
-			#	catalog_report += "\n*For details about an item: use* `catalog <item short name>`"
+			#	catalog_report += "\n*For details about an item: use* `catalog <item>`"
 			#else:
-			catalog_report += "\n*Pour plus de détails sur un item: utilisez* `catalog <nom court>`"
+			catalog_report += "\n*Pour plus de détails sur un item: utilise* `/boutique catalogue` avec le nom court de l'item"
 			catalog_final.append(catalog_report)
 
 		else:
@@ -2231,7 +2425,7 @@ class pythonboat_database_handler:
 					embed.add_field(name=f"Nom court:", value=f"`{items[item_index]['name']}`", inline=True)
 					embed.add_field(name=f"Prix:", value=f"{items[item_index]['price']}", inline=True)
 					embed.add_field(name=f"En stock:", value=f"{items[item_index]['amount_in_stock']}", inline=True)
-					embed.add_field(name=f"Montant maximal que vous pouvez posséder:", value=f"{max_amount}", inline=False)
+					embed.add_field(name=f"Montant maximal que tu peux posséder :", value=f"{max_amount}", inline=False)
 					embed.add_field(name=f"Description:", value=f"{items[item_index]['description']}", inline=False)
 					embed.add_field(name=f"Temps restant:", value=f"expire dans {left_time}", inline=True)
 					embed.add_field(name=f"Solde maximal à acheter:", value=f"{self.currency_symbol} {items[item_index]['maximum_balance']}", inline=False)
@@ -2260,7 +2454,7 @@ class pythonboat_database_handler:
 									  f"Description: {items[item_index]['description']}\n" \
 									  f"Temps restant: item expires {left_time}\n" \
 									  f"En stock: {items[item_index]['amount_in_stock']} en stock\n" \
-									  f"Montant maximal que vous pouvez posséder: {items[item_index]['max_amount']}\n" \
+									  f"Montant maximal que tu peux posséder : {items[item_index]['max_amount']}\n" \
 									  f"Solde maximal à acheter: {self.currency_symbol} {items[item_index]['maximum_balance']}\n" \
 									  f"Rôles requis: {req_roles}\n" \
 									  f"Rôles a donner: {give_roles}\n" \
@@ -2270,8 +2464,8 @@ class pythonboat_database_handler:
 					return "success", "success"
 
 				# embed.set_author(name=username, icon_url=user_pfp)
-				embed.set_footer(text=f"{nom_bot} | {format_datetime(datetime.datetime.now(), format='d MMMM y à HH:mm', locale='fr_FR')} | AVERTISSEMENT : l’URL pour l'image n’a pas été trouvée. Celle-ci pourrait être déplacée\nVeuillez consulter le fichier json manuellement ou demandez de l'aide à un membre du staff ou à @Bryan_Drouet.", icon_url=BOT_ICON) if img_prob else embed.set_footer(text=f"{nom_bot} | {format_datetime(datetime.datetime.now(), format='d MMMM y à HH:mm', locale='fr_FR')} | Info : toujours utiliser le nom court pour les commandes.", icon_url=BOT_ICON)
-				sent_embed = await channel.send(embed=embed)
+				embed.set_footer(text=f"{nom_bot} | {format_datetime(datetime.datetime.now(), format='d MMMM y à HH:mm', locale='fr_FR')} | AVERTISSEMENT : l’URL pour l'image n’a pas été trouvée. Celle-ci pourrait être déplacée\nVeuillez consulter le fichier json manuellement ou demande de l'aide à un membre du staff ou à @Bryan_Drouet.", icon_url=BOT_ICON) if img_prob else embed.set_footer(text=f"{nom_bot} | {format_datetime(datetime.datetime.now(), format='d MMMM y à HH:mm', locale='fr_FR')} | Info : toujours utiliser le nom court pour les commandes.", icon_url=BOT_ICON)
+				sent_embed = await channel.send(embed=harmoniser(embed))
 				return "success", "success"
 		for i in range(len(catalog_final)):
 			await channel.send(catalog_final[i])
@@ -2287,8 +2481,7 @@ class pythonboat_database_handler:
 
 	async def new_income_role(self, user, channel, username, user_pfp, income_role_id, income):
 		# load json
-		json_file = open(self.pathToJson, "r")
-		json_content = json.load(json_file)
+		json_content = self._load_json()
 
 		json_income_roles = json_content["income_roles"]
 
@@ -2310,7 +2503,7 @@ class pythonboat_database_handler:
 			color=color)
 		embed.set_author(name=username, icon_url=user_pfp)
 		embed.set_footer(text=f"{nom_bot} | {format_datetime(datetime.datetime.now(), format='d MMMM y à HH:mm', locale='fr_FR')}", icon_url=BOT_ICON)
-		await channel.send(embed=embed)
+		await channel.send(embed=harmoniser(embed))
 
 		# overwrite, end
 		json_content["income_roles"] = json_income_roles
@@ -2324,8 +2517,7 @@ class pythonboat_database_handler:
 
 	async def remove_income_role(self, user, channel, username, user_pfp, income_role_id):
 		# load json
-		json_file = open(self.pathToJson, "r")
-		json_content = json.load(json_file)
+		json_content = self._load_json()
 
 		json_income_roles = json_content["income_roles"]
 		role_found = role_index = 0
@@ -2351,8 +2543,7 @@ class pythonboat_database_handler:
 
 	async def list_income_roles(self, user, channel, username, user_pfp, server_object):
 		# load json
-		json_file = open(self.pathToJson, "r")
-		json_content = json.load(json_file)
+		json_content = self._load_json()
 		json_income_roles = json_content["income_roles"]
 
 		role_list_report = f"## Liste des rôles avec salaire :\n\n"
@@ -2378,8 +2569,7 @@ class pythonboat_database_handler:
 
 	async def update_incomes(self, user, channel, username, user_pfp, server_object):
 		# load json
-		json_file = open(self.pathToJson, "r")
-		json_content = json.load(json_file)
+		json_content = self._load_json()
 
 		json_income_roles = json_content["income_roles"]
 		user_content = json_content["userdata"]
@@ -2427,7 +2617,7 @@ class pythonboat_database_handler:
 
 				except:
 					pass
-			await channel.send(f"{role.mention}, vous avez reçu votre salaire ({self.currency_symbol} {'{:,}'.format(int(income_total))}) !")
+			await channel.send(f"{role.mention}, tu as reçu ton salaire ({self.currency_symbol} {'{:,}'.format(int(income_total))}) !")
 
 
 		# overwrite, end
@@ -2445,8 +2635,7 @@ class pythonboat_database_handler:
 
 	async def update_incomes_solo(self, user, channel, username, user_pfp, server_object, user_roles):
 		# load json
-		json_file = open(self.pathToJson, "r")
-		json_content = json.load(json_file)
+		json_content = self._load_json()
 		user_index, new_data = self.find_index_in_db(json_content["userdata"], user)
 
 		json_income_roles = json_content["income_roles"]
@@ -2485,7 +2674,7 @@ class pythonboat_database_handler:
 							last_global_update_string = json_content["symbols"][0]["global_collect"]
 							last_global_update = datetime.datetime.strptime(last_global_update_string, '%Y-%m-%d %H:%M:%S.%f')
 
-							last_single_called = json_income_roles[role_index]["last_single_called"][str(user)]
+							last_single_called = json_income_roles[role_index]["last_single_called"][anonymisation.pseudonyme(user)]
 							last_single = int(datetime.datetime.strptime(last_single_called, '%Y-%m-%d %H:%M:%S.%f').strftime("%d"))
 
 							today_day, last_day = int(now.strftime("%d")), int(last_global_update.strftime("%d"))
@@ -2511,15 +2700,15 @@ class pythonboat_database_handler:
 						if income_reset and new_day:
 							# you only get it DAILY, other than that it resets !
 							income_total += json_income_roles[role_index]["role_income"]
-							json_income_roles[role_index]["last_single_called"][str(user)] = str(now)
+							json_income_roles[role_index]["last_single_called"][anonymisation.pseudonyme(user)] = str(now)
 							received_instances += 1
 							roles_received.append(discord.utils.get(server_object.roles, id=int(role_id)))  # Ajoute le rôle à la liste
 						json_content["symbols"][0]["global_collect"] = str(now)
 
 					except Exception as error_code:  # he didn't retrieve a salary yet
 						logger.info(error_code)
-						await channel.send("création de votre première entrée...")
-						json_income_roles[role_index]["last_single_called"][str(user)] = str(now)
+						await channel.send("Création de ta première entrée dans les registres du Boukistan…")
+						json_income_roles[role_index]["last_single_called"][anonymisation.pseudonyme(user)] = str(now)
 						income_total += json_income_roles[role_index]["role_income"]
 						received_instances += 1
 						roles_received.append(discord.utils.get(server_object.roles, id=int(role_id)))  # Ajoute le rôle à la liste
@@ -2532,19 +2721,19 @@ class pythonboat_database_handler:
 
 		color = self.discord_success_rgb_code
 		if no_money:
-			await channel.send("Vous n'avez pas de rôles a salaire !")
+			await channel.send("Tu n'as aucun rôle à salaire : demande au staff lesquels sont rémunérés.")
 		else:
 			if int(income_total) != 0:
 				role_names = "\n- **" + "**\n- **".join([role.name for role in roles_received]) + "**"
-				embed = discord.Embed(description=f"Vous avez reçu votre salaire de {self.currency_symbol} **{'{:,}'.format(int(income_total))}** de {received_instances} rôles différents :{role_names}", color=color)
+				embed = discord.Embed(description=f"Tu as reçu ton salaire de {self.currency_symbol} **{'{:,}'.format(int(income_total))}** de {received_instances} rôles différents :{role_names}", color=color)
 				embed.set_author(name=username, icon_url=user_pfp)
 				embed.set_footer(text=f"{nom_bot} | {format_datetime(datetime.datetime.now(), format='d MMMM y à HH:mm', locale='fr_FR')}", icon_url=BOT_ICON)
-				await channel.send(embed=embed)
+				await channel.send(embed=harmoniser(embed))
 			else:
-				embed = discord.Embed(description=f"**Vous avez déjà récolté votre salaire !**\nReset dans : **{hours_remaining}.**", color=color)
+				embed = discord.Embed(description=f"**Tu as déjà récolté ton salaire !**\nReset dans : **{hours_remaining}.**", color=color)
 				embed.set_author(name=username, icon_url=user_pfp)
 				embed.set_footer(text=f"{nom_bot} | {format_datetime(datetime.datetime.now(), format='d MMMM y à HH:mm', locale='fr_FR')}", icon_url=BOT_ICON)
-				await channel.send(embed=embed)
+				await channel.send(embed=harmoniser(embed))
 
 		# overwrite, end
 		self.overwrite_json(json_content)
@@ -2557,8 +2746,7 @@ class pythonboat_database_handler:
 
 	async def remove_money_role(self, user, channel, username, user_pfp, server_object, income_role, amount_removed):
 		# load json
-		json_file = open(self.pathToJson, "r")
-		json_content = json.load(json_file)
+		json_content = self._load_json()
 
 		json_income_roles = json_content["income_roles"]
 
@@ -2586,11 +2774,11 @@ class pythonboat_database_handler:
 		# inform user
 		color = self.discord_success_rgb_code
 		embed = discord.Embed(
-			description=f"{emoji_worked}  Vous avez retiré {self.currency_symbol} {'{:,}'.format(int(amount_removed))} d'un total de {'{:,}'.format(int(len(role.members)))} utilisateurs ayant ce rôle !",
+			description=f"{emoji_worked}  Tu as retiré {self.currency_symbol} {'{:,}'.format(int(amount_removed))} d'un total de {'{:,}'.format(int(len(role.members)))} membres ayant ce rôle !",
 			color=color)
 		embed.set_author(name=username, icon_url=user_pfp)
 		embed.set_footer(text=f"{nom_bot} | {format_datetime(datetime.datetime.now(), format='d MMMM y à HH:mm', locale='fr_FR')}", icon_url=BOT_ICON)
-		await channel.send(embed=embed)
+		await channel.send(embed=harmoniser(embed))
 
 		# overwrite, end
 		json_content["income_roles"] = json_income_roles
@@ -2604,8 +2792,7 @@ class pythonboat_database_handler:
 
 	async def economy_stats(self, user, channel, username, user_pfp, server_object):
 		# load json
-		json_file = open(self.pathToJson, "r")
-		json_content = json.load(json_file)
+		json_content = self._load_json()
 		
 		total_cash, total_bank, total_total = 0, 0, 0
 		
@@ -2623,6 +2810,6 @@ class pythonboat_database_handler:
 		embed.add_field(name=f"**Total**", value=f"{self.currency_symbol} {'{:,}'.format(int(total_total))}", inline=False)
 		embed.set_author(name="Statistiques économiques", icon_url="https://upload.wikimedia.org/wikipedia/commons/5/5e/Map_symbol_museum_02.png")
 		embed.set_footer(text=f"{nom_bot} | {format_datetime(datetime.datetime.now(), format='d MMMM y à HH:mm', locale='fr_FR')}", icon_url=BOT_ICON)
-		await channel.send(embed=embed)
+		await channel.send(embed=harmoniser(embed))
 
 		return "success", "success"
