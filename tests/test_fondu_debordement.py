@@ -9,7 +9,7 @@ import dashboard as d
 
 ZONES = (".liste-repli", ".rail-contenu", ".onglets-contenu",
          ".selecteur-liste",
-         ".liste-options", ".panneau-emojis", ".selecteur-boite",
+         ".liste-options", ".panneau-emojis", ".selecteur-contenu",
          ".tableau-conteneur", "#liste-items", "#liste-salaires")
 
 
@@ -42,6 +42,7 @@ class TestFonduDebordement(unittest.TestCase):
         # mères collantes rail/onglets (fond opaque conservé).
         self.assertNotIn('".rail,', d._JS_LANGUE)
         self.assertNotIn('".onglets,', d._JS_LANGUE)
+        self.assertNotIn('".selecteur-boite,', d._JS_LANGUE)
         self.assertIn('addEventListener("scroll"', d._JS_LANGUE)
         self.assertIn("MutationObserver", d._JS_LANGUE)
         self.assertIn("ResizeObserver", d._JS_LANGUE)
