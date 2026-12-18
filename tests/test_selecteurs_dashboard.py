@@ -247,9 +247,9 @@ class TestCompteEtBrouillon(unittest.TestCase):
         for marqueur in ("boukibot_brouillon_", "restaurerBrouillon",
                          "effacerBrouillon", "ouvrirCompte",
                          "afficherUtilisateur", "avatar_url",
-                         "Brouillon restauré", "Draft restored",
                          "/compte"):
             self.assertIn(marqueur, js)
+        self.assertNotIn("Brouillon restauré", js)
         self.assertIn(".chip-utilisateur", d._CSS)
         self.assertIn(".sous-titre { display:none; }", d._CSS)
 

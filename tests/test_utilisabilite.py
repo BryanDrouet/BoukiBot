@@ -64,8 +64,8 @@ class TestUtilisabilite(unittest.TestCase):
         self.assertIn("etat.serveurs.length <= 6", d._JS)
 
     def test_retours_chargement_et_erreur(self):
-        self.assertIn('message(T("Chargement du serveur…", '
-                      '"Loading server…"));', d._JS)
+        # Pas de toast de routine au chargement : erreurs seulement.
+        self.assertNotIn("Chargement du serveur…", d._JS)
         self.assertIn("e.statut !== 401", d._JS)
 
 

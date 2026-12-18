@@ -6859,10 +6859,8 @@ function restaurerBrouillon(module) {
       $("barre-enregistrer-config").hidden = false;
     }
     majApercuAnnonce();
-    message(T("Brouillon restauré : tes modifications non " +
-              "enregistrées sont de retour.",
-              "Draft restored: your unsaved edits are back."),
-            "succes");
+    // Pas de toast : la barre « Non enregistré » signale déjà le
+    // brouillon restauré, sans info de routine à fermer.
   }
   return restaure;
 }
@@ -6922,7 +6920,7 @@ function ouvrirCompte(pousser) {
 // titre principal, texte secondaire sur une ligne, barre de
 // progression, pause au survol/focus, fermeture auto et manuelle.
 const ICONES_TOAST = { succes: "✓", erreur: "✕",
-  attention: "!", info: "i" };
+  attention: "!" };
 function fermerToast(toast) {
   if (!toast || toast.dataset.fermeture === "1") return;
   toast.dataset.fermeture = "1";
@@ -6936,8 +6934,10 @@ function message(texte, type) {
     conteneur.querySelectorAll(".toast").forEach(fermerToast);
     return;
   }
+  // Pas de toast « info » de routine : erreurs, warnings et
+  // succès d'action utilisateur seulement.
   const genre = ["succes", "erreur", "attention"].includes(type)
-    ? type : "info";
+    ? type : "attention";
   const propre = String(texte)
     .replace(/^(Erreur|Succès|Error|Success)\s*:\s*/i, "");
   // Doublon identique déjà visible : ne pas empiler.
@@ -6946,7 +6946,7 @@ function message(texte, type) {
   }
   const titres = {
     succes: T("Succès", "Success"), erreur: T("Erreur", "Error"),
-    attention: T("Attention", "Warning"), info: T("Info", "Info") };
+    attention: T("Attention", "Warning") };
   const toast = el("div", null, "toast " + genre);
   toast.dataset.texte = propre;
   toast.setAttribute("role", genre === "erreur" ? "alert" : "status");
@@ -7059,7 +7059,7 @@ async function api(chemin, options) {
       }
     }
     message(T("Serveur en cours de redémarrage, reconnexion…",
-              "Server restarting, reconnecting…"));
+              "Server restarting, reconnecting…"), "attention");
     await new Promise((resoudre) =>
       setTimeout(resoudre, delais[tentative]));
   }
@@ -7300,7 +7300,6 @@ function baseMesDonnees() {
 
 async function ouvrirServeur(serveurId, module, pousser) {
   module = MODULES.includes(module) ? module : "configuration";
-  message(T("Chargement du serveur…", "Loading server…"));
   try {
     const donnees = await api("/api/guilds/" + encodeURIComponent(serveurId));
     etat.serveurId = serveurId;
@@ -7318,8 +7317,8 @@ async function ouvrirServeur(serveurId, module, pousser) {
     montrer("vue-dashboard");
     activerOnglet(module);
     if (pousser !== false) pousserUrl(serveurId, module);
-    const structureOk = await chargerStructure();
-    if (!restaurerBrouillon(module) && structureOk) message("");
+    await chargerStructure();
+    restaurerBrouillon(module);
   } catch (e) { message(e.message, "erreur"); }
 }
 
@@ -7389,7 +7388,7 @@ function activerOnglet(nom, depuisUtilisateur) {
     if (depuisUtilisateur && !$("coquille").hidden) {
       montrer("vue-serveurs");
       message(T("Choisis un serveur pour ouvrir ce module.",
-                "Pick a server to open this module."));
+                "Pick a server to open this module."), "attention");
     }
     return;
   }
@@ -8107,7 +8106,6 @@ function brancherFormulaires() {
     $("coquille").hidden = true;
     pousserUrl(null);
     montrer("vue-login");
-    message(T("Tu es déconnecté.", "You are signed out."), "succes");
   });
 
   for (const evenement of ["input", "change"]) {
