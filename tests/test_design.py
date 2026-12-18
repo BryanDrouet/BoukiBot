@@ -318,7 +318,10 @@ class TestPagesServies(unittest.IsolatedAsyncioTestCase):
         self.assertNotIn("perso-", js)
         self.assertIn("textContent", js)
         self.assertNotRegex(js, r"\.innerHTML\s*=")
-        self.assertNotIn("fetch(", js)
+        # Seuls appels réseau publics : état de session et
+        # déconnexion auprès de l'hôte admin, rien d'autre.
+        self.assertEqual(js.count("fetch("), 2)
+        self.assertIn("/api/session", js)
         reponse = await self.client.get(
             "/static/public.js",
             headers={"Host": "admin-boukibot.example.com"},
