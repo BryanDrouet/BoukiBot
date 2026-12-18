@@ -1,4 +1,4 @@
-"""Config par serveur : mode RP/générique et modules activables."""
+"""Config par serveur : générique pour tous, modules activables."""
 import os
 import sys
 import tempfile
@@ -26,12 +26,43 @@ class TestGuildConfig(unittest.TestCase):
         self.tmp.cleanup()
 
     def test_mode_par_defaut(self):
+        # Générique pour tous, serveur historique compris.
         with patch.dict(os.environ, {"GUILD_ID": "111"}):
-            self.assertEqual(g.get_config(111)["mode"], "rp")
+            self.assertEqual(g.get_config(111)["mode"], "generique")
             self.assertEqual(g.get_config(222)["mode"], "generique")
-            self.assertEqual(g.get_config(None)["mode"], "rp")
+            self.assertEqual(g.get_config(None)["mode"], "generique")
         with patch.dict(os.environ, {}, clear=True):
-            self.assertEqual(g.get_config(222)["mode"], "rp")
+            self.assertEqual(g.get_config(222)["mode"], "generique")
+
+    def test_ancien_mode_stocke_ignore_sans_reecriture(self):
+        # Données préservées : l'ancienne valeur reste dans le fichier,
+        # elle est simplement ignorée à la lecture.
+        import json
+        with open(g._PATH, "w", encoding="utf-8") as f:
+            json.dump({"111": {"mode": "rp", "nom_monnaie": "Bouken"}}, f)
+        cfg = g.get_config(111)
+        self.assertEqual(cfg["mode"], "generique")
+        self.assertEqual(cfg["nom_monnaie"], "Bouken")
+        with open(g._PATH, encoding="utf-8") as f:
+            self.assertEqual(json.load(f)["111"]["mode"], "rp")
+
+    def test_defauts_nouveau_serveur(self):
+        with patch.dict(os.environ, {"GUILD_ID": "111"}):
+            cfg = g.get_config(222)
+            self.assertEqual(cfg["prefix"], "!")
+            self.assertEqual(cfg["nom_monnaie"], "Pièce")
+            self.assertEqual(cfg["monnaie"], "🪙")
+            self.assertEqual(g.pluriel_monnaie(cfg), "Pièces")
+            for champ in ("role_gerant", "role_mafieux", "role_banque",
+                          "role_jos", "salon_annonces", "salon_logs",
+                          "salon_posts", "role_ping_annonces",
+                          "emoji_worked", "emoji_error"):
+                self.assertEqual(cfg[champ], "", champ)
+            # Historique : valeurs d'origine préservées.
+            home = g.get_config(111)
+            self.assertEqual(home["nom_monnaie"], "Bouken")
+            self.assertTrue(home["role_gerant"])
+            self.assertIn(home["salon_logs"], ("", 0))  # CHANNEL_LOGS_ID non défini en public
 
     def test_modules_defaut_actifs(self):
         cfg = g.get_config(222)
@@ -41,8 +72,9 @@ class TestGuildConfig(unittest.TestCase):
 
     def test_set_mode_et_modules_fusion(self):
         with patch.dict(os.environ, {"GUILD_ID": "111"}):
+            # mode envoyé par un ancien client : ignoré, pas d'erreur.
             cfg = g.set_config(222, mode="rp", modules={"crime": False})
-            self.assertEqual(cfg["mode"], "rp")
+            self.assertEqual(cfg["mode"], "generique")
             self.assertFalse(cfg["modules"]["crime"])
             self.assertTrue(cfg["modules"]["jeux"])
             # Fusion clé par clé : crime reste désactivé.
@@ -51,12 +83,12 @@ class TestGuildConfig(unittest.TestCase):
             self.assertFalse(cfg["modules"]["jeux"])
             # Relecture depuis le disque.
             relu = g.get_config(222)
-            self.assertEqual(relu["mode"], "rp")
+            self.assertEqual(relu["mode"], "generique")
             self.assertFalse(g.module_actif(relu, "crime"))
 
-    def test_mode_invalide_refuse(self):
-        with self.assertRaises(ValueError):
-            g.set_config(222, mode="micronation")
+    def test_mode_invalide_ignore(self):
+        cfg = g.set_config(222, mode="micronation")
+        self.assertEqual(cfg["mode"], "generique")
 
     def test_module_inconnu_ignore(self):
         cfg = g.set_config(222, modules={"inconnu": False, "crime": False})

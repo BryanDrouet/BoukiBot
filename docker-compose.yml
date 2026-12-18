@@ -19,8 +19,8 @@ services:
       - PUBLIC_BASE_URL=${PUBLIC_BASE_URL:-}
       - DASHBOARD_PORT=${DASHBOARD_PORT:-8080}
       - SESSION_SECRET=${SESSION_SECRET:-}
-    # Site public + dashboard : port expose pour le routage du reverse proxy
-    # (boukibot.example.com et admin.boukibot.example.com),
+    # Site public + dashboard : port expose pour le routage Coolify
+    # (boukibot.example.com et admin-boukibot.example.com),
     # sans publication sur l'hote (conflit lors des redeploiements).
     # Sans les variables dashboard, rien n'ecoute dessus.
     expose:

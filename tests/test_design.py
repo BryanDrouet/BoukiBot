@@ -62,16 +62,16 @@ class TestPagesServies(unittest.IsolatedAsyncioTestCase):
     ENV = {
         "DISCORD_CLIENT_ID": "123456789012345678",
         "DISCORD_CLIENT_SECRET": "secret-oauth-de-test",
-        "DASHBOARD_BASE_URL": "https://admin.boukibot.example.com",
+        "DASHBOARD_BASE_URL": "https://admin-boukibot.example.com",
         "PUBLIC_BASE_URL": "https://boukibot.example.com",
         "SESSION_SECRET": "secret-de-session-de-test-32-caracteres",
     }
     PAGES = (
         ("/", "boukibot.example.com"),                 # public
-        ("/", "admin.boukibot.example.com"),           # dashboard
+        ("/", "admin-boukibot.example.com"),           # dashboard
         ("/confidentialite", "boukibot.example.com"),
         ("/mentions-legales", "boukibot.example.com"),
-        ("/conditions", "admin.boukibot.example.com"),
+        ("/conditions", "admin-boukibot.example.com"),
     )
 
     async def asyncSetUp(self):
@@ -97,7 +97,7 @@ class TestPagesServies(unittest.IsolatedAsyncioTestCase):
                 self.assertIn('class="lien-evitement" href="#contenu"',
                               texte)
                 self.assertIn('<main id="contenu"', texte)
-                self.assertIn('class="pied-de-page"', texte)
+                self.assertIn('class="bouton-info"', texte)
                 for lien in ("/confidentialite", "/mentions-legales",
                              "/conditions"):
                     self.assertIn(f'href="{lien}"', texte)
@@ -106,10 +106,11 @@ class TestPagesServies(unittest.IsolatedAsyncioTestCase):
                 self.assertNotIn("Sons :", texte)
                 self.assertNotIn("son.js", texte)
                 # Même footer partout.
-                self.assertIn('class="pied-grille"', texte)
-                self.assertIn('class="pied-marque"', texte)
-                self.assertIn("Bryan_Drouet", texte)
-                self.assertIn("OVHcloud", texte)
+                self.assertIn('class="bouton-info-panneau"', texte)
+                self.assertIn('aria-label="Informations', texte)
+                # Footer minimal : marque, liens légaux, statut.
+                self.assertIn('href="/statut', texte)
+                self.assertIn('href="/statut"', texte)
                 self.assertNotIn("À COMPLÉTER", texte)
                 self.assertNotIn("Point à valider", texte)
                 # Aucune ressource externe (CDN, police, script tiers).
@@ -138,21 +139,21 @@ class TestPagesServies(unittest.IsolatedAsyncioTestCase):
         self.assertNotIn("@", mentions)
 
         conditions = await self.get("/conditions",
-                                    "admin.boukibot.example.com")
+                                    "admin-boukibot.example.com")
         self.assertIn("Bryan_Drouet", conditions)
         self.assertIn("HMAC", conditions)
         self.assertNotIn("@", conditions)
 
     async def test_dashboard_aria_et_labels(self):
-        texte = await self.get("/", "admin.boukibot.example.com")
+        texte = await self.get("/", "admin-boukibot.example.com")
         self.assertIn('role="tablist"', texte)
         self.assertIn('role="tab"', texte)
         self.assertIn('aria-selected="true"', texte)
         self.assertIn('aria-controls="onglet-configuration"', texte)
         self.assertIn('role="tabpanel"', texte)
         self.assertIn('aria-labelledby="onglet-btn-configuration"', texte)
-        self.assertIn('<label for="cfg-mode">', texte)
-        self.assertIn('<label for="mes-donnees-serveur">', texte)
+        self.assertNotIn('id="cfg-mode-etiquette"', texte)
+        self.assertIn('id="mes-donnees-serveur-etiquette"', texte)
         self.assertIn('<label for="annonce-message">', texte)
         self.assertIn('scope="col"', texte)
         self.assertIn("<caption", texte)
@@ -164,10 +165,10 @@ class TestPagesServies(unittest.IsolatedAsyncioTestCase):
     async def test_css_partage_motion_et_accessibilite(self):
         feuilles = (
             await self.get("/static/public.css", "boukibot.example.com"),
-            await self.get("/static/app.css", "admin.boukibot.example.com"),
+            await self.get("/static/app.css", "admin-boukibot.example.com"),
             await self.get("/static/legal.css", "boukibot.example.com"),
             await self.get("/static/legal.css",
-                           "admin.boukibot.example.com"),
+                           "admin-boukibot.example.com"),
         )
         for css in feuilles:
             # Même base de design system dans les trois feuilles.
@@ -192,14 +193,16 @@ class TestPagesServies(unittest.IsolatedAsyncioTestCase):
             self.assertNotIn("url(", css)  # aucun asset externe
 
     async def test_js_dashboard_retours(self):
-        js = await self.get("/static/app.js", "admin.boukibot.example.com")
+        js = await self.get("/static/app.js", "admin-boukibot.example.com")
         self.assertNotIn("AudioContext", js)
         self.assertNotIn("SonsBoukiBot", js)
         self.assertIn('"alert"', js)       # erreurs annoncées
         self.assertIn("ArrowRight", js)    # onglets au clavier
         self.assertIn("ArrowDown", js)     # sidebar verticale
         self.assertIn("aria-invalid", js)  # erreurs de formulaire
-        self.assertIn("confirm(", js)      # actions destructrices
+        self.assertIn("confirmer(", js)    # confirmation maison
+        self.assertNotRegex(js, r"(?<![\w.])confirm\(")
+        self.assertNotRegex(js, r"(?<![\w.])alert\(")
         # textContent partout : aucune injection HTML possible.
         self.assertNotRegex(js, r"\.innerHTML\s*=")
 
@@ -219,8 +222,12 @@ class TestPagesServies(unittest.IsolatedAsyncioTestCase):
                       "Jeux et crime", "À ta façon",
                       "Tout se règle depuis le panel"):
             self.assertIn(titre, texte)
-        self.assertIn('href="#fonctionnalites"', texte)
-        self.assertIn('href="#panel"', texte)
+        # En-tête simple : pas d'ancres de navigation, bouton
+        # « Connexion » accueillant en haut à droite.
+        self.assertNotIn('href="#fonctionnalites"', texte)
+        self.assertNotIn('href="#panel"', texte)
+        self.assertIn('class="bouton secondaire bouton-gerants"',
+                      texte)
         # Vraies commandes et vrai lien d'invitation.
         for commande in ("/banque solde", "/boutique catalogue", "/work",
                          "/crime", "/blackjack", "/roulette",
@@ -262,16 +269,18 @@ class TestPagesServies(unittest.IsolatedAsyncioTestCase):
         self.assertNotIn("fetch(", js)
         reponse = await self.client.get(
             "/static/public.js",
-            headers={"Host": "admin.boukibot.example.com"},
+            headers={"Host": "admin-boukibot.example.com"},
             allow_redirects=False)
         self.assertEqual(reponse.status, 404)
 
     async def test_dashboard_sidebar(self):
-        texte = await self.get("/", "admin.boukibot.example.com")
+        texte = await self.get("/", "admin-boukibot.example.com")
         self.assertIn('class="disposition"', texte)
-        self.assertIn('aria-orientation="vertical"', texte)
+        # Nav modules persistante, sans burger, hors vue serveur.
+        self.assertIn('id="barre-modules"', texte)
+        self.assertNotIn('id="btn-menu-modules"', texte)
         self.assertIn('class="panneaux"', texte)
-        css = await self.get("/static/app.css", "admin.boukibot.example.com")
+        css = await self.get("/static/app.css", "admin-boukibot.example.com")
         self.assertIn(".disposition", css)
         self.assertIn("flex-direction:column", css)
         self.assertIn("label.case input:checked", css)  # interrupteurs

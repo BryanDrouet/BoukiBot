@@ -1,5 +1,6 @@
 import discord, json, locale, database, datetime, logging, sys, os, requests, datetime, asyncio, tempfile, io
 import rgpd
+import apercu as apercu_demo
 import anonymisation
 import statut as statut_bot
 from chemins_donnees import chemin_donnees, dossier_donnees
@@ -18,7 +19,7 @@ from presentation import (harmoniser, creer_embed, embed_erreur,
                           embed_aide, categories_aide, set_contexte_serveur,
                           textes_presence, pages_log_demarrage, VuePagesLog,
                           texte_localise, langue_contexte,
-                          TraducteurCommandes)
+                          TraducteurCommandes, pseudo_discord)
 from i18n import LANGUES
 from discord import app_commands
 from synchronisation import synchroniser_commandes
@@ -533,7 +534,7 @@ class PostModal(discord.ui.Modal, title="Créer un post"):
             )
             embed.set_footer(text=f"ID : {self.message.id}")
             embed.set_author(
-				name=f"{interaction.user.display_name} • AuthorID : {anonymisation.pseudonyme(interaction.user.id)}",
+				name=f"{pseudo_discord(interaction.user)} • AuthorID : {anonymisation.pseudonyme(interaction.user.id)}",
 				icon_url=interaction.user.display_avatar.url
 			)
             if self.image_url_input.value:
@@ -549,7 +550,7 @@ class PostModal(discord.ui.Modal, title="Créer un post"):
                 color=discord.Color.blue()
             )
             temp_embed.set_author(
-                name=interaction.user.display_name,
+                name=pseudo_discord(interaction.user),
                 icon_url=interaction.user.display_avatar.url
             )
             message = await channel.send(embed=harmoniser(temp_embed))
@@ -557,7 +558,7 @@ class PostModal(discord.ui.Modal, title="Créer un post"):
             embed = temp_embed
             embed.set_footer(text=f"ID : {message.id}")
             embed.set_author(
-                name=f"{interaction.user.display_name} • AuthorID : {anonymisation.pseudonyme(interaction.user.id)}",
+                name=f"{pseudo_discord(interaction.user)} • AuthorID : {anonymisation.pseudonyme(interaction.user.id)}",
                 icon_url=interaction.user.display_avatar.url
             )
             if self.image_url_input.value:
@@ -804,8 +805,8 @@ async def executer_commande(command, param, message):
     user = message.author.id
     user_mention = message.author.mention
     user_pfp = message.author.display_avatar.url
-    username = str(message.author)
-    nickname = str(message.author.display_name)
+    username = pseudo_discord(message.author)
+    nickname = username
     user_roles = [randomvar.id for randomvar in message.author.roles]
     roles = [role.name for role in message.author.roles]  # Liste des rôles sous forme de texte
     matched_roles = [r for r in [Gerant, Mafieux, cfg["role_banque"], cfg["role_jos"]] if r in roles]  # Liste des rôles trouvés
@@ -1130,7 +1131,7 @@ async def executer_commande(command, param, message):
             userbal_to_check = await get_user_id(param)
             try:
                 user_fetch = bot.get_user(int(userbal_to_check))
-                username_to_check = user_fetch
+                username_to_check = pseudo_discord(user_fetch)
                 userpfp_to_check = user_fetch.avatar
             except:
                 color = discord_error_rgb_code
@@ -1270,7 +1271,7 @@ async def executer_commande(command, param, message):
         try:
             user_fetch = bot.get_user(int(reception_user))
             logger.info(user_fetch)
-            reception_user_name = user_fetch
+            reception_user_name = pseudo_discord(user_fetch)
 
             if int(reception_user) == user:
                 color = discord_error_rgb_code
@@ -1474,7 +1475,7 @@ async def executer_commande(command, param, message):
         try:
             user_fetch = bot.get_user(int(reception_user))
             logger.info(user_fetch)
-            reception_user_name = user_fetch
+            reception_user_name = pseudo_discord(user_fetch)
 
         except:
             color = discord_error_rgb_code
@@ -1552,7 +1553,7 @@ async def executer_commande(command, param, message):
         try:
             user_fetch = bot.get_user(int(reception_user))
             logger.info(user_fetch)
-            reception_user_name = user_fetch
+            reception_user_name = pseudo_discord(user_fetch)
 
         except:
             color = discord_error_rgb_code
@@ -2256,7 +2257,7 @@ async def executer_commande(command, param, message):
         try:
             user_fetch = bot.get_user(int(player_ping))
             logger.info(user_fetch)
-            reception_user_name = user_fetch
+            reception_user_name = pseudo_discord(user_fetch)
         except:
             color = discord_error_rgb_code
             embed = discord.Embed(description=f"{emoji_error}  Argument non valide `<membre>`.\n\nUsage:"
@@ -2438,7 +2439,7 @@ async def executer_commande(command, param, message):
             else:
                 try:
                     vendeur = await server.fetch_member(int(vendeur_id))
-                    vendeur_name = vendeur.name if vendeur else "Inconnu"
+                    vendeur_name = pseudo_discord(vendeur, "Inconnu")
     
                     if vendeur:
                         await vendeur.send(_t(
@@ -2491,7 +2492,7 @@ async def executer_commande(command, param, message):
         try:
             user_fetch = bot.get_user(int(player_ping))
             logger.info(user_fetch)
-            reception_user_name = user_fetch
+            reception_user_name = pseudo_discord(user_fetch)
             logger.info(reception_user_name)
 
             if int(player_ping) == user:
@@ -2584,7 +2585,7 @@ async def executer_commande(command, param, message):
         try:
             user_fetch = bot.get_user(int(player_ping))
             logger.info(user_fetch)
-            reception_user_name = user_fetch
+            reception_user_name = pseudo_discord(user_fetch)
             logger.info(reception_user_name)
 
         except:
@@ -2742,7 +2743,7 @@ async def executer_commande(command, param, message):
 
             try:
                 user_to_check_uname_b = bot.get_user(int(user_to_check))
-                user_to_check_uname = user_to_check_uname_b.name 
+                user_to_check_uname = pseudo_discord(user_to_check_uname_b)
                 user_to_check_pfp = user_to_check_uname_b.display_avatar
                 if int(user_to_check) == user:
                     user_to_check, user_to_check_uname, user_to_check_pfp = "self", "self", "self"
@@ -3673,6 +3674,38 @@ async def slash_clean_leaderboard(interaction: discord.Interaction):
     await _slash(interaction, "clean-leaderboard")
 
 
+@groupe_admin.command(
+    name="apercu",
+    description="🛡️ Aperçu de démonstration générique, sans données réelles (gérants)")
+@app_commands.describe(type="Aperçu à générer : solde, leaderboard ou boutique")
+@app_commands.choices(type=[
+    app_commands.Choice(name="solde", value="solde"),
+    app_commands.Choice(name="leaderboard", value="leaderboard"),
+    app_commands.Choice(name="boutique", value="boutique"),
+])
+async def slash_apercu(interaction: discord.Interaction,
+                       type: app_commands.Choice[str]):
+    """Aperçu fictif public, pour screens : aucun effet, aucune donnée."""
+    cfg = get_config(interaction.guild.id) if interaction.guild else {}
+    set_contexte_serveur(
+        cfg,
+        interaction.guild.name if interaction.guild else None,
+        locale=str(getattr(interaction, "locale", "") or "") or None)
+    if interaction.guild is None or not apercu_demo.peut_gerer(
+            interaction.user, cfg):
+        await interaction.response.send_message(
+            embed=embed_erreur(texte_localise(
+                "Cette commande est réservée aux administrateurs "
+                "et gérants du serveur.",
+                cle="core.apercu.admin_requis")),
+            ephemeral=True)
+        return
+    embed = apercu_demo.embed_apercu(
+        type.value, cfg,
+        locale=str(getattr(interaction, "locale", "") or "") or None)
+    await interaction.response.send_message(embed=embed)
+
+
 # --- Nouveau serveur --------------------------------------------------------
 
 @bot.event
@@ -3701,14 +3734,15 @@ async def on_guild_join(guild):
                 "base marchent tout de suite : `/help`, `/banque solde`, "
                 "`/work`, `/blackjack`…\n\n"
                 "**Administrateurs, deux réglages rapides :**\n"
-                "• `/config serveur` — mode RP ou générique, nom et emoji "
-                "de la monnaie, salons, noms des rôles staff\n"
+                "• `/config serveur` — nom et emoji de la monnaie, salons, "
+                "noms des rôles staff\n"
                 "• `/config modules` — activer ou désactiver crime, jeux, "
                 "boutique, salaires et posts\n"
                 "• `/config personnaliser` — le nom, la photo et la "
                 "description du bot sur **votre** serveur uniquement\n\n"
-                "Crée aussi des rôles portant les noms staff par défaut, ou "
-                "renomme-les via `/config serveur`, pour débloquer les "
+                "Par défaut : préfixe `!`, monnaie Pièce 🪙. Rôles, "
+                "salons et emojis sont vides : complète-les dans le "
+                "dashboard ou via `/config serveur` pour débloquer les "
                 "commandes réservées."
             ),
             miniature=True)
@@ -3737,9 +3771,8 @@ async def on_guild_remove(guild):
 
 @groupe_config.command(
     name="serveur",
-    description="⚙️ Mode, monnaie, salons et rôles du bot sur ce serveur (administrateurs)")
+    description="⚙️ Monnaie, salons et rôles du bot sur ce serveur (administrateurs)")
 @app_commands.describe(
-    mode="rp : âme Boukistan ; generique : serveur classique non-RP",
     nom_monnaie="Nom de la monnaie du serveur (ex. Pièce, Crédit…)",
     emoji_monnaie="Emoji unicode (🪙) ou personnalisé (<:Piece:id>)",
     pluriel_monnaie="Pluriel de la monnaie si différent du nom + s",
@@ -3755,12 +3788,7 @@ async def on_guild_remove(guild):
     emoji_erreur="Emoji des messages d'erreur du serveur",
     prefixe="Préfixe des anciennes commandes texte",
 )
-@app_commands.choices(mode=[
-    app_commands.Choice(name="rp (Boukistan)", value="rp"),
-    app_commands.Choice(name="generique (serveur classique)", value="generique"),
-])
 async def slash_setup(interaction: discord.Interaction,
-                      mode: app_commands.Choice[str] = None,
                       nom_monnaie: str = None,
                       emoji_monnaie: str = None,
                       pluriel_monnaie: str = None,
@@ -3792,7 +3820,6 @@ async def slash_setup(interaction: discord.Interaction,
     try:
         cfg = set_config(
             interaction.guild.id,
-            mode=mode.value if mode else None,
             nom_serveur=interaction.guild.name,
             salon_annonces=salon_annonces.id if salon_annonces else None,
             salon_logs=salon_logs.id if salon_logs else None,
@@ -3822,7 +3849,6 @@ async def slash_setup(interaction: discord.Interaction,
                     "`/config personnaliser` pour donner au bot le nom et "
                     "la photo de ton serveur.",
         miniature=True)
-    embed.add_field(name="Mode", value=cfg["mode"], inline=True)
     embed.add_field(
         name=_t("Langue"),
         value=(f"{LANGUES[cfg['langue']][0]} (`{cfg['langue']}`)"
@@ -3834,17 +3860,36 @@ async def slash_setup(interaction: discord.Interaction,
                            f"(pluriel : {pluriel_monnaie(cfg)})"),
                     inline=True)
     embed.add_field(name="Préfixe texte", value=f"`{cfg['prefix']}`", inline=True)
-    embed.add_field(name="Rôle gérant", value=cfg["role_gerant"], inline=True)
-    embed.add_field(name="Rôle mafieux", value=cfg["role_mafieux"], inline=True)
-    embed.add_field(name="Salon annonces", value=f"<#{cfg['salon_annonces']}>", inline=True)
-    embed.add_field(name="Salon logs", value=f"<#{cfg['salon_logs']}>", inline=True)
-    embed.add_field(name="Salon posts", value=f"<#{cfg['salon_posts']}>", inline=True)
-    embed.add_field(name="Rôle banque", value=cfg["role_banque"], inline=True)
-    embed.add_field(name="Rôle JOs", value=cfg["role_jos"], inline=True)
+    # Rôles/salons/emojis vides par défaut : « à compléter » plutôt
+    # que des mentions cassées.
+    def _ou_a_completer(valeur, mention=None):
+        if not valeur:
+            return _t("à compléter")
+        return mention.format(valeur) if mention else str(valeur)
+    embed.add_field(name="Rôle gérant",
+                    value=_ou_a_completer(cfg["role_gerant"]), inline=True)
+    embed.add_field(name="Rôle mafieux",
+                    value=_ou_a_completer(cfg["role_mafieux"]), inline=True)
+    embed.add_field(name="Salon annonces",
+                    value=_ou_a_completer(cfg["salon_annonces"], "<#{}>"),
+                    inline=True)
+    embed.add_field(name="Salon logs",
+                    value=_ou_a_completer(cfg["salon_logs"], "<#{}>"),
+                    inline=True)
+    embed.add_field(name="Salon posts",
+                    value=_ou_a_completer(cfg["salon_posts"], "<#{}>"),
+                    inline=True)
+    embed.add_field(name="Rôle banque",
+                    value=_ou_a_completer(cfg["role_banque"]), inline=True)
+    embed.add_field(name="Rôle JOs",
+                    value=_ou_a_completer(cfg["role_jos"]), inline=True)
     embed.add_field(name="Ping annonces",
-                    value=f"<@&{cfg['role_ping_annonces']}>", inline=True)
+                    value=_ou_a_completer(cfg["role_ping_annonces"],
+                                          "<@&{}>"),
+                    inline=True)
     embed.add_field(name="Emojis succès / erreur",
-                    value=f"{cfg['emoji_worked']} / {cfg['emoji_error']}",
+                    value=(f"{cfg['emoji_worked'] or '—'} / "
+                           f"{cfg['emoji_error'] or '—'}"),
                     inline=True)
     await interaction.response.send_message(embed=harmoniser(embed), ephemeral=True)
 

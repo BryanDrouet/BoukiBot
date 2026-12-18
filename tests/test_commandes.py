@@ -4,6 +4,7 @@
 = 48 endpoints. + /donnees exporter/supprimer (RGPD) = 18 de premier
 niveau, 50 endpoints. + /statuts (panel statut)
 = 19 de premier niveau, 52 endpoints (+ /config langue, i18n).
++ /admin apercu (démonstration générique, gérants) = 53 endpoints.
 L'inventaire ne doit pas bouger sans le vouloir.
 """
 import ast
@@ -18,7 +19,7 @@ DIRECTES = {
 }
 
 GROUPES = {
-    'admin': {'argent-ajouter', 'argent-retirer', 'argent-role',
+    'admin': {'apercu', 'argent-ajouter', 'argent-retirer', 'argent-role',
               'classement', 'item-attribuer', 'item-creer', 'item-retirer',
               'item-supprimer', 'module-regler', 'module-voir', 'monnaie',
               'salaire-role-ajouter', 'salaire-role-retirer',
@@ -82,11 +83,11 @@ class TestInventaire(unittest.TestCase):
         _, groupes = commandes_declarees()
         self.assertEqual(groupes, GROUPES)
 
-    def test_19_top_level_52_endpoints(self):
+    def test_19_top_level_53_endpoints(self):
         directes, groupes = commandes_declarees()
         self.assertEqual(len(directes) + len(groupes), 19)
         endpoints = len(directes) + sum(len(v) for v in groupes.values())
-        self.assertEqual(endpoints, 52)
+        self.assertEqual(endpoints, 53)
 
 
 if __name__ == "__main__":

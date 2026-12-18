@@ -1,10 +1,11 @@
 """Internationalisation web du dashboard : FR/EN, sélecteur, RTL.
 
-Couvre la résolution de langue (?lang= > cookie > Accept-Language >
-français), les textes web.* (catalogue prioritaire, repli intégré
-FR/EN puis français), le sélecteur visible sur toutes les pages, la
-langue du serveur dans Configuration et l'absence de régression
-design/CSP.
+Couvre la résolution de langue (public/statut/légal automatique :
+?lang= > Accept-Language > français, sans sélecteur ni cookie ; admin :
+?lang= > cookie > Accept-Language > français, sélecteur dans
+Mon compte), les textes web.* (catalogue prioritaire, repli intégré
+FR/EN puis français), la langue du serveur dans Configuration et
+l'absence de régression design/CSP.
 """
 import os
 import sys
@@ -18,12 +19,12 @@ import dashboard as d
 ENV = {
     "DISCORD_CLIENT_ID": "123456789012345678",
     "DISCORD_CLIENT_SECRET": "secret-oauth-de-test",
-    "DASHBOARD_BASE_URL": "https://admin.boukibot.example.com",
+    "DASHBOARD_BASE_URL": "https://admin-boukibot.example.com",
     "PUBLIC_BASE_URL": "https://boukibot.example.com",
     "SESSION_SECRET": "secret-de-session-de-test-32-caracteres",
 }
 PUBLIC = "boukibot.example.com"
-ADMIN = "admin.boukibot.example.com"
+ADMIN = "admin-boukibot.example.com"
 
 
 def _requete(query=None, cookies=None, accept_language=None):
@@ -64,6 +65,26 @@ class TestResolutionLangue(unittest.TestCase):
         self.assertEqual(d._langue_requete(_requete()), "fr")
         self.assertEqual(d._langue_requete(_requete(
             {}, {}, "en;q=0, fr;q=0.5")), "fr")
+
+    def test_priorites_automatique_public(self):
+        # ?lang= régional prioritaire sur Accept-Language et cookie.
+        self.assertEqual(d._langue_requete(_requete(
+            {"lang": "fr-FR"}, {"boukibot_langue": "en"},
+            "en-US,en;q=0.9"), automatique=True), "fr")
+        self.assertEqual(d._langue_requete(_requete(
+            {"lang": "en-US"}, {}, "fr-FR"), automatique=True), "en")
+        # Sans paramètre : navigateur, cookie admin ignoré.
+        self.assertEqual(d._langue_requete(_requete(
+            {}, {"boukibot_langue": "fr"}, "en-GB,en;q=0.9"),
+            automatique=True), "en")
+        self.assertEqual(d._langue_requete(_requete(
+            {}, {"boukibot_langue": "en"}, "fr-FR,fr;q=0.9"),
+            automatique=True), "fr")
+        # Paramètre invalide : repli navigateur puis français.
+        self.assertEqual(d._langue_requete(_requete(
+            {"lang": "xx-YY"}, {}, "de-DE"), automatique=True), "de")
+        self.assertEqual(d._langue_requete(_requete(
+            {}, {"boukibot_langue": "en"}), automatique=True), "fr")
 
     def test_sens_ecriture(self):
         self.assertEqual(d._attributs_html("fr"), 'lang="fr"')
@@ -161,11 +182,13 @@ class TestConfigLangueServeur(unittest.TestCase):
 
     def test_champ_dashboard_et_js(self):
         page = d._page_html("BoukiBot", "", "en", "/")
-        self.assertIn('<label for="cfg-langue">Server language', page)
-        self.assertIn('<option value="">Automatic', page)
-        self.assertIn('<option value="ar" lang="ar">', page)
-        self.assertIn('$("cfg-langue").value = config.langue || "";',
-                      d._JS)
+        self.assertIn('id="cfg-langue-etiquette">Server language', page)
+        self.assertIn('data-valeur="" aria-selected="true">', page)
+        self.assertIn("Automatic", page)
+        self.assertIn('data-valeur="ar" aria-selected="false" lang="ar">', page)
+        self.assertIn(
+            'BoukiListes.definir("cfg-langue", config.langue || "");',
+            d._JS)
         self.assertIn('langue: $("cfg-langue").value,', d._JS)
 
 
@@ -187,24 +210,30 @@ class TestPagesI18n(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(reponse.status, 200, (chemin, hote))
         return reponse, await reponse.text()
 
-    async def test_public_en_param_pose_cookie(self):
-        reponse, texte = await self.get("/?lang=en")
+    async def test_public_en_param_sans_cookie_ni_selecteur(self):
+        reponse, texte = await self.get("/?lang=en-US")
         self.assertIn('<html lang="en">', texte)
         self.assertIn("An economy for your", texte)
-        self.assertIn('id="selecteur-langue"', texte)
-        self.assertIn('<option value="en" lang="en" selected>', texte)
-        self.assertIn("boukibot_langue=en",
-                      reponse.headers.get("Set-Cookie", ""))
+        self.assertNotIn("selecteur-langue", texte)
+        self.assertNotIn("<select", texte)
+        self.assertNotIn("boukibot_langue",
+                         reponse.headers.get("Set-Cookie", ""))
         self.assertIn("Content-Security-Policy", reponse.headers)
         self.assertIn("script-src 'self'",
                       reponse.headers["Content-Security-Policy"])
         self.assertNotIn("<script>", texte)  # aucun JS inline (CSP)
         self.assertIn("/statut?lang=en", texte)
-        self.assertIn("https://admin.boukibot.example.com/?lang=en", texte)
+        self.assertIn("https://admin-boukibot.example.com/?lang=en", texte)
 
-    async def test_public_cookie_et_accept_language(self):
+    async def test_public_cookie_ignore_et_accept_language(self):
+        # Cookie de préférence admin : ignoré côté public.
         _r, texte = await self.get("/", Cookie="boukibot_langue=en")
-        self.assertIn('<html lang="en">', texte)
+        self.assertIn('<html lang="fr">', texte)
+        # ?lang=fr-FR prioritaire sur un navigateur anglais.
+        _r, texte = await self.get(
+            "/?lang=fr-FR", **{"Accept-Language": "en-US,en;q=0.9"})
+        self.assertIn('<html lang="fr">', texte)
+        self.assertIn("/statut?lang=fr", texte)
         _r, texte = await self.get(
             "/", **{"Accept-Language": "en-GB,en;q=0.9,fr;q=0.5"})
         self.assertIn('<html lang="en">', texte)
@@ -216,7 +245,7 @@ class TestPagesI18n(unittest.IsolatedAsyncioTestCase):
     async def test_arabe_rtl(self):
         _r, texte = await self.get("/?lang=ar")
         self.assertIn('<html lang="ar" dir="rtl">', texte)
-        self.assertIn('<option value="ar" lang="ar" selected>', texte)
+        self.assertNotIn("selecteur-langue", texte)
 
     async def test_admin_en(self):
         _r, texte = await self.get("/?lang=en", ADMIN)
@@ -231,7 +260,7 @@ class TestPagesI18n(unittest.IsolatedAsyncioTestCase):
         self.assertIn('<html lang="en">', texte)
         self.assertIn("<title>Status —", texte)
         self.assertIn("Last checked:", texte)
-        self.assertIn('id="selecteur-langue"', texte)
+        self.assertNotIn("selecteur-langue", texte)
 
     async def test_legales_en(self):
         attendus = {
@@ -244,7 +273,7 @@ class TestPagesI18n(unittest.IsolatedAsyncioTestCase):
         for chemin, marqueurs in attendus.items():
             _r, texte = await self.get(chemin)
             self.assertIn('<html lang="en">', texte, chemin)
-            self.assertIn('id="selecteur-langue"', texte, chemin)
+            self.assertNotIn("selecteur-langue", texte, chemin)
             for marqueur in marqueurs:
                 self.assertIn(marqueur, texte, (chemin, marqueur))
             self.assertNotIn("@", texte, chemin)

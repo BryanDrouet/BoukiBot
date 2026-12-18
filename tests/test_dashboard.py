@@ -72,7 +72,7 @@ class TestDashboardActive(unittest.TestCase):
     COMPLET = {
         "DISCORD_CLIENT_ID": "123456789012345678",
         "DISCORD_CLIENT_SECRET": "secret-oauth-de-test",
-        "DASHBOARD_BASE_URL": "https://admin.boukibot.example.com",
+        "DASHBOARD_BASE_URL": "https://admin-boukibot.example.com",
         "SESSION_SECRET": "secret-de-session-de-test-32-caracteres",
     }
 
@@ -95,7 +95,7 @@ class TestDashboardActive(unittest.TestCase):
         self.assertTrue(d.dashboard_active(env))
 
     def test_url_invalide(self):
-        env = dict(self.COMPLET, DASHBOARD_BASE_URL="admin.boukibot.example.com")
+        env = dict(self.COMPLET, DASHBOARD_BASE_URL="admin-boukibot.example.com")
         self.assertFalse(d.dashboard_active(env))
 
 
@@ -114,17 +114,13 @@ class TestCsrf(unittest.TestCase):
 
 
 class TestValidationConfig(unittest.TestCase):
-    def test_mode_valide(self):
-        for mode in ("rp", "generique"):
+    def test_mode_ignore(self):
+        # Plus d'option RP/générique : accepté d'un ancien client,
+        # jamais appliqué.
+        for mode in ("rp", "generique", "RP", "", None, 42):
             updates, erreur = d.valider_config({"mode": mode})
-            self.assertIsNone(erreur)
-            self.assertEqual(updates, {"mode": mode})
-
-    def test_mode_invalide(self):
-        for mode in ("RP", "générique", "", "admin", None, 42, True):
-            updates, erreur = d.valider_config({"mode": mode})
-            self.assertIsNone(updates, mode)
-            self.assertIsNotNone(erreur, mode)
+            self.assertIsNone(erreur, mode)
+            self.assertEqual(updates, {}, mode)
 
     def test_champ_inconnu_rejete(self):
         updates, erreur = d.valider_config({"token": "x"})
@@ -147,7 +143,6 @@ class TestValidationConfig(unittest.TestCase):
     def test_longueurs_et_types(self):
         for invalide in ({"prefix": "beaucoup-trop-long"},
                          {"prefix": "a b"},
-                         {"nom_monnaie": ""},
                          {"role_gerant": "x" * 101},
                          {"monnaie": 42},
                          {}):
@@ -175,7 +170,7 @@ class TestRoutageHotes(unittest.TestCase):
     ENV = {
         "DISCORD_CLIENT_ID": "123456789012345678",
         "DISCORD_CLIENT_SECRET": "secret-oauth-de-test",
-        "DASHBOARD_BASE_URL": "https://admin.boukibot.example.com",
+        "DASHBOARD_BASE_URL": "https://admin-boukibot.example.com",
         "PUBLIC_BASE_URL": "https://boukibot.example.com",
         "SESSION_SECRET": "secret-de-session-de-test-32-caracteres",
     }
@@ -186,7 +181,7 @@ class TestRoutageHotes(unittest.TestCase):
         self.assertEqual(
             d.type_hote("BOUKIBOT.EXAMPLE.COM:443", self.ENV), "public")
         self.assertEqual(
-            d.type_hote("admin.boukibot.example.com", self.ENV), "admin")
+            d.type_hote("admin-boukibot.example.com", self.ENV), "admin")
         self.assertEqual(d.type_hote("localhost:8080", self.ENV), "local")
         self.assertEqual(d.type_hote("127.0.0.1:8080", self.ENV), "local")
         self.assertEqual(d.type_hote("", self.ENV), "local")
@@ -228,7 +223,7 @@ class TestSitePublicAdmin(unittest.IsolatedAsyncioTestCase):
         self.assertIn("Ajouter à mon serveur", texte)
         self.assertIn("client_id=123456789012345678", texte)
         self.assertIn("permissions=309506165824", texte)
-        self.assertIn("https://admin.boukibot.example.com/", texte)
+        self.assertIn("https://admin-boukibot.example.com/", texte)
         self.assertIn("/banque", texte)
         self.assertNotIn("/api/", texte)
 
@@ -252,34 +247,34 @@ class TestSitePublicAdmin(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(reponse.status, 302)
         self.assertEqual(
             reponse.headers["Location"],
-            "https://admin.boukibot.example.com/login")
+            "https://admin-boukibot.example.com/login")
         reponse = await self.get("/admin", "boukibot.example.com")
         self.assertEqual(reponse.status, 302)
         self.assertEqual(
             reponse.headers["Location"],
-            "https://admin.boukibot.example.com/")
+            "https://admin-boukibot.example.com/")
 
     async def test_dashboard_sur_hote_admin(self):
-        reponse = await self.get("/", "admin.boukibot.example.com")
+        reponse = await self.get("/", "admin-boukibot.example.com")
         self.assertEqual(reponse.status, 200)
         self.assertIn("Dashboard", await reponse.text())
-        reponse = await self.get("/admin", "admin.boukibot.example.com")
+        reponse = await self.get("/admin", "admin-boukibot.example.com")
         self.assertEqual(reponse.status, 302)
         self.assertEqual(reponse.headers["Location"], "/")
         reponse = await self.get(
-            "/static/public.css", "admin.boukibot.example.com")
+            "/static/public.css", "admin-boukibot.example.com")
         self.assertEqual(reponse.status, 404)
         # API joignable sur admin (401 sans session, pas 404).
-        reponse = await self.get("/api/me", "admin.boukibot.example.com")
+        reponse = await self.get("/api/me", "admin-boukibot.example.com")
         self.assertEqual(reponse.status, 401)
 
     async def test_login_oauth_redirect_admin(self):
-        reponse = await self.get("/login", "admin.boukibot.example.com")
+        reponse = await self.get("/login", "admin-boukibot.example.com")
         self.assertEqual(reponse.status, 302)
         self.assertIn("discord.com/oauth2/authorize",
                       reponse.headers["Location"])
         self.assertIn(
-            "redirect_uri=https://admin.boukibot.example.com/auth/callback",
+            "redirect_uri=https://admin-boukibot.example.com/auth/callback",
             reponse.headers["Location"])
 
     async def test_local_public_et_admin(self):
@@ -300,7 +295,7 @@ class TestSitePublicAdmin(unittest.IsolatedAsyncioTestCase):
 class TestCookieSecure(unittest.TestCase):
     def test_secure_selon_https(self):
         self.assertTrue(d._cookie_secure(
-            {"DASHBOARD_BASE_URL": "https://admin.boukibot.example.com"}))
+            {"DASHBOARD_BASE_URL": "https://admin-boukibot.example.com"}))
         self.assertFalse(d._cookie_secure(
             {"DASHBOARD_BASE_URL": "http://localhost:8080"}))
 
@@ -367,7 +362,7 @@ class TestLegalEtMesDonnees(unittest.IsolatedAsyncioTestCase):
     async def asyncTearDown(self):
         await self.client.close()
 
-    def entetes(self, hote="admin.boukibot.example.com", session=False,
+    def entetes(self, hote="admin-boukibot.example.com", session=False,
                 csrf=False):
         entetes = {"Host": hote}
         if session:
@@ -407,7 +402,7 @@ class TestLegalEtMesDonnees(unittest.IsolatedAsyncioTestCase):
                             "aucun remboursement", "droit français",
                             "sans garantie de"],
         }
-        for hote in ("boukibot.example.com", "admin.boukibot.example.com",
+        for hote in ("boukibot.example.com", "admin-boukibot.example.com",
                      "localhost:8080"):
             for chemin, marqueurs in attendus.items():
                 reponse = await self.client.get(
@@ -428,7 +423,7 @@ class TestLegalEtMesDonnees(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(reponse.status, 200, hote)
 
     async def test_liens_legaux_pieds_de_page(self):
-        for hote in ("boukibot.example.com", "admin.boukibot.example.com"):
+        for hote in ("boukibot.example.com", "admin-boukibot.example.com"):
             reponse = await self.client.get(
                 "/", headers=self.entetes(hote), allow_redirects=False)
             self.assertEqual(reponse.status, 200, hote)
@@ -438,7 +433,7 @@ class TestLegalEtMesDonnees(unittest.IsolatedAsyncioTestCase):
                 self.assertIn(f'href="{lien}"', texte, (hote, lien))
 
     async def test_entetes_securite_https(self):
-        for hote in ("boukibot.example.com", "admin.boukibot.example.com"):
+        for hote in ("boukibot.example.com", "admin-boukibot.example.com"):
             reponse = await self.client.get(
                 "/confidentialite", headers=self.entetes(hote),
                 allow_redirects=False)

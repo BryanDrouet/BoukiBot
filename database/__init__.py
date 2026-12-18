@@ -4,7 +4,8 @@ from game_libs.blackjack import blackjack_discord_implementation
 from game_libs.roulette import roulette_discord_implementation
 from babel.dates import format_datetime
 from config import *
-from presentation import harmoniser, creer_embed, montant, nombre, duree, timestamp_dans
+from presentation import (harmoniser, creer_embed, montant, nombre, duree,
+                          timestamp_dans, pseudo_discord)
 from guild_config import get_config, set_config, pluriel_monnaie, valider_monnaie
 import anonymisation
 from chemins_donnees import chemin_donnees
@@ -1436,7 +1437,7 @@ class pythonboat_database_handler:
 				if user_obj is None:
 					raise LookupError("membre introuvable")
 				# Get the username
-				actual_name = user_obj.name
+				actual_name = pseudo_discord(user_obj)
 				# Check if the user has the role "M・Mafieux"
 				member = user_obj  # deja un Member (mapping pseudonyme)
 				if any(role.name == "M・Mafieux" for role in member.roles):
@@ -1508,7 +1509,7 @@ class pythonboat_database_handler:
 		embed = discord.Embed(description=f"\n\n{leaderboard_formatted}", color=color)
 		# same pfp as unbelievaboat uses
 		embed.set_author(name=full_name,
-						 icon_url="")
+						 icon_url="https://media.discordapp.net/attachments/506838906872922145/506899959816126493/h5D6Ei0.png")
 		if user_lb_position == 1:
 			pos_name = "st"
 		elif user_lb_position == 2:
@@ -2316,7 +2317,7 @@ class pythonboat_database_handler:
 						# Récupérer l'objet utilisateur (vendeur) via son ID
 						try:
 							vendeur = await server_object.fetch_member(int(vendeur_id))  # Recherche du membre par ID
-							vendeur_name = vendeur.name  # Récupérer le pseudo de l'utilisateur
+							vendeur_name = pseudo_discord(vendeur)  # pseudo Discord global
 							item_line += f" | Vendeur: {vendeur_name}"  # Ajouter le pseudo du vendeur
 						except Exception as e:
 							logger.info(f"Erreur lors de la récupération du vendeur: {e}")

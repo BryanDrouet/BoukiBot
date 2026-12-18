@@ -32,6 +32,7 @@ CATALOGUES = {
         "phrase.Bienvenue !": "Welcome!",
         "phrase.Tu as gagné {montant} Bouken.": "You won {montant} Bouken.",
         "phrase.République du Boukistan": "Republic of Boukistan",
+        "phrase.Économie du serveur": "Server economy",
         "phrase.Commandes": "Commands",
         "phrase.💰 Économie et banque": "💰 Economy and banking",
         "phrase.ton solde : cash, banque et total":
@@ -185,7 +186,7 @@ class TestPresentation(BaseCatalogues):
             footer_extra="Commandes")
         self.assertIn("Welcome!", embed.title)
         self.assertEqual(embed.description, "You won 500 Bouken.")
-        self.assertIn("Republic of Boukistan", embed.footer.text)
+        self.assertIn("Server economy", embed.footer.text)
         self.assertIn("Commands", embed.footer.text)
 
     def test_harmoniser_traduit_et_idempotent(self):
@@ -201,7 +202,7 @@ class TestPresentation(BaseCatalogues):
         self.assertEqual(embed.fields[0].name, "Commands")
         self.assertEqual(embed.fields[0].value, "You won 500 Bouken.")
         footer = embed.footer.text
-        self.assertIn("Republic of Boukistan", footer)
+        self.assertIn("Server economy", footer)
         self.assertIn("Page 1/2", footer)
         p.harmoniser(embed)
         self.assertEqual(embed.footer.text, footer)

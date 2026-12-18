@@ -1,12 +1,10 @@
 """Présentation partagée de BoukiBot : embeds, couleurs et formats.
 
 Un seul endroit pour l'identité visuelle du bot, afin que toutes les
-commandes (slash comme préfixe) parlent avec la même voix. Deux modes
-par serveur (voir guild_config.py) :
-
-- « rp » : la voix de la République du Boukistan, inchangée.
-- « generique » : voix neutre pour les serveurs non-RP — footer au nom
-  du serveur, monnaie du serveur, mentions RP neutralisées à l'envoi.
+commandes (slash comme préfixe) parlent avec la même voix. Un seul
+mode, « generique », pour tous les serveurs : footer au nom du
+serveur et monnaie du serveur. Les phrases existantes en base sont
+affichées telles quelles, jamais neutralisées ni réécrites.
 
 La logique métier ne vit pas ici, uniquement la mise en forme.
 """
@@ -47,6 +45,27 @@ _MOIS = ["janvier", "février", "mars", "avril", "mai", "juin", "juillet",
 _PARIS = ZoneInfo("Europe/Paris")
 
 
+def pseudo_discord(utilisateur, defaut=None):
+    """Pseudo Discord global du compte, jamais le pseudo de serveur.
+
+    ``Member.display_name`` vaut le nick du serveur quand il existe :
+    on prend donc ``global_name`` (nom d'affichage du compte), sinon
+    ``name`` (username). ``display_name`` n'est utilisé qu'en dernier
+    recours et seulement sans nick (objet User ou mock minimal).
+    """
+    if utilisateur is None:
+        return defaut
+    for attribut in ("global_name", "name"):
+        valeur = getattr(utilisateur, attribut, None)
+        if isinstance(valeur, str) and valeur.strip():
+            return valeur
+    if getattr(utilisateur, "nick", None) is None:
+        valeur = getattr(utilisateur, "display_name", None)
+        if isinstance(valeur, str) and valeur.strip():
+            return valeur
+    return defaut
+
+
 def date_fr(moment=None):
     """« 18 décembre 2026 à 11:26 », heure Europe/Paris.
 
@@ -62,8 +81,8 @@ def date_fr(moment=None):
 
 
 # Contexte du serveur de la commande en cours, posé par main.py avant
-# chaque commande (comme database.set_current_guild). Défaut : RP, le
-# comportement historique.
+# chaque commande (comme database.set_current_guild). Mode unique :
+# générique pour tous les serveurs.
 _contexte = contextvars.ContextVar("boukibot_presentation", default=None)
 
 
@@ -77,7 +96,7 @@ def set_contexte_serveur(cfg=None, nom_serveur=None, locale=None):
     cfg = cfg or {}
     _contexte.set({
         "langue": langue_serveur(cfg, locale),
-        "mode": cfg.get("mode", "rp"),
+        "mode": "generique",
         "nom_serveur": (cfg.get("nom_serveur") or nom_serveur or "").strip(),
         "monnaie": cfg.get("monnaie") or monnaie,
         "nom_monnaie": cfg.get("nom_monnaie") or nom_monnaie,
@@ -90,7 +109,7 @@ def set_contexte_serveur(cfg=None, nom_serveur=None, locale=None):
 def contexte():
     return _contexte.get() or {
         "langue": "fr",
-        "mode": "rp", "nom_serveur": "", "monnaie": monnaie,
+        "mode": "generique", "nom_serveur": "", "monnaie": monnaie,
         "nom_monnaie": nom_monnaie,
         "nom_monnaie_pluriel": pluriel_monnaie({}),
         "emoji_worked": emoji_worked, "emoji_error": emoji_error}
@@ -120,10 +139,8 @@ def texte_localise(texte_fr, cle=None, langue=None, **valeurs):
 
 def _lieu_signature():
     ctx = contexte()
-    if ctx["mode"] == "generique":
-        return ctx["nom_serveur"] or traduire_texte(
-            "Économie du serveur", langue_contexte())
-    return traduire_texte("République du Boukistan", langue_contexte())
+    return ctx["nom_serveur"] or traduire_texte(
+        "Économie du serveur", langue_contexte())
 
 
 def footer_texte(extra=None):
@@ -310,29 +327,6 @@ _RETOUCHES = [
 _MONTANT_COMMA = re.compile(r"(\d),(\d{3})(?!\d)")
 
 
-def _neutraliser_rp(texte):
-    """Mode générique : retire les mentions RP codées en dur.
-
-    Ne touche pas aux phrases RP des modules de la base Boukistan
-    (elles ne sont servies qu'en mode rp) : uniquement le vocabulaire
-    micronation des messages génériques du code.
-    """
-    ctx = contexte()
-    lieu = ctx["nom_serveur"] or "le serveur"
-    remplacements = [
-        (r"République du Boukistan", lieu),
-        (r"la République", "le serveur"),
-        (r"La République", "Le serveur"),
-        (r"du Boukistan", "du serveur"),
-        (r"au Boukistan", "sur le serveur"),
-        (r"Boukistan", lieu),
-        (r"Citoyens", "Membres"),
-        (r"citoyens", "membres"),
-        (r"citoyen", "membre"),
-    ]
-    for motif, remplacement in remplacements:
-        texte = re.sub(motif, remplacement, texte)
-    return texte
 
 
 def _appliquer_monnaie(texte):
@@ -346,8 +340,6 @@ def _appliquer_monnaie(texte):
     ctx = contexte()
     if ctx["monnaie"] != monnaie:
         texte = texte.replace(monnaie, ctx["monnaie"])
-    # Ancien emoji personnalisé Bouken (tout ID) -> emoji configuré.
-    texte = re.sub(r"<a?:Bouken:\d{17,19}>", ctx["monnaie"], texte)
     if ctx["emoji_worked"] != emoji_worked:
         texte = texte.replace(emoji_worked, ctx["emoji_worked"])
     if ctx["emoji_error"] != emoji_error:
@@ -405,14 +397,10 @@ def retoucher_texte(texte):
                     break
         if traduit != texte:
             traduit = _appliquer_monnaie(traduit)
-            if contexte()["mode"] == "generique":
-                traduit = _neutraliser_rp(traduit)
             return _formater_montants_texte(traduit)
     for motif, remplacement in _RETOUCHES:
         texte = re.sub(motif, remplacement, texte)
     texte = _appliquer_monnaie(texte)
-    if contexte()["mode"] == "generique":
-        texte = _neutraliser_rp(texte)
     return _formater_montants_texte(texte)
 
 
@@ -770,6 +758,7 @@ AIDE = {
         ("/admin salaire-role-ajouter · salaire-role-retirer", "rôles à salaire"),
         ("/admin salaires-distribuer · salaires-reset", "distribuer les salaires, réinitialisation"),
         ("/admin classement", "rafraîchir le classement"),
+        ("/admin apercu <type>", "aperçu de démonstration générique (gérants)"),
         ("/annonce depart · retour · maintenance · arret", "annonces du bot (gérants)"),
         ("/config serveur", "mode, monnaie, salons, rôles (admins)"),
         ("/config modules", "activer/désactiver les modules"),
@@ -790,7 +779,7 @@ def categories_aide(modules=None):
 def embed_aide(categorie=None, cfg=None, nom_serveur=None, locale=None):
     """Embed d'aide : vue d'ensemble, ou une catégorie précise.
 
-    Respecte le mode du serveur (RP/générique), ses modules activés,
+    Respecte les modules activés du serveur,
     le nom de sa monnaie et sa langue (serveur > locale utilisateur).
     """
     cfg = cfg or {}
@@ -835,20 +824,12 @@ def embed_aide(categorie=None, cfg=None, nom_serveur=None, locale=None):
                       else texte_localise("Commandes (suite)")),
                 value=bloc, inline=False)
         return embed
-    if ctx["mode"] == "generique":
-        lieu = ctx["nom_serveur"] or texte_localise("ton serveur")
-        titre = texte_localise("Bienvenue sur {lieu} !", lieu=lieu)
-        intro = texte_localise(
-            "Je suis **{nom}**, je gère l'économie du serveur : ton "
-            "cash, ta banque, tes salaires et tes achats en {monnaie}.",
-            nom=nom_bot, monnaie=ctx["nom_monnaie"])
-    else:
-        titre = texte_localise("Bienvenue au Boukistan, citoyen !")
-        intro = texte_localise(
-            "Je suis **{nom}**, je gère l'économie de la République : "
-            "ton cash, ta banque, tes salaires et tes folies en "
-            "{monnaie}.",
-            nom=nom_bot, monnaie=ctx["nom_monnaie_pluriel"])
+    lieu = ctx["nom_serveur"] or texte_localise("ton serveur")
+    titre = texte_localise("Bienvenue sur {lieu} !", lieu=lieu)
+    intro = texte_localise(
+        "Je suis **{nom}**, je gère l'économie du serveur : ton "
+        "cash, ta banque, tes salaires et tes achats en {monnaie}.",
+        nom=nom_bot, monnaie=ctx["nom_monnaie"])
     embed = creer_embed(
         "aide", titre=titre,
         description=(

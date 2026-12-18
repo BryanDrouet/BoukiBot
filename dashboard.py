@@ -3,7 +3,7 @@
 Serveur aiohttp intégré au processus du bot, routé par hôte :
 - ``boukibot.example.com`` : site public de présentation, sans donnée de
   serveur ni de joueur et sans accès aux routes du dashboard ;
-- ``admin.boukibot.example.com`` : dashboard réservé aux gérants/admins
+- ``admin-boukibot.example.com`` : dashboard réservé aux gérants/admins
   de chaque serveur Discord (configuration, économie, boutique,
   salaires, modules et annonces) ;
 - hôte inconnu/local : page publique sur ``/`` et dashboard sur
@@ -93,7 +93,7 @@ _DISCORD_OAUTH = "https://discord.com/oauth2/authorize"
 _CLIENT_ID_DEFAUT = "000000000000000000"
 _PERMISSIONS_INVITATION = "309506165824"
 _PUBLIC_BASE_URL_DEFAUT = "https://boukibot.example.com"
-_ADMIN_BASE_URL_DEFAUT = "https://admin.boukibot.example.com"
+_ADMIN_BASE_URL_DEFAUT = "https://admin-boukibot.example.com"
 
 _PERM_ADMINISTRATEUR = 0x8
 _PERM_GERER_SERVEUR = 0x20
@@ -109,7 +109,7 @@ _HEBERGEUR = ("OVHcloud, 2 rue Kellermann, 59100 Roubaix, France, "
               "tél. 1007 (OVHcloud SAS)")
 # Liens légaux : générés par _liens_legaux(langue) (section i18n).
 
-_MODES = ("rp", "generique")
+_MODES = ("generique",)
 _MODULES_CONFIG = ("crime", "posts", "boutique", "salaires", "jeux")
 # Modules « variables » de la base (database.variable_dict) : slut=0, crime=1,
 # work=2, rob=3, adventure=4.
@@ -119,13 +119,15 @@ _MODULES_VARIABLES = ("slut", "crime", "work", "rob", "adventure")
 # Internationalisation web (FR/EN au minimum, autres langues du catalogue
 # dès qu'elles existent, ar en RTL).
 #
-# Résolution de la langue d'une page, dans l'ordre : paramètre ?lang=,
-# cookie boukibot_langue, en-tête Accept-Language, français. Le sélecteur
-# visible (formulaire GET, utilisable sans JS) pose ?lang= ; le serveur
-# répond alors avec le cookie de préférence (1 an, SameSite=Lax, pas
-# HttpOnly : le JS le relit pour synchroniser localStorage). Le JS
-# (/static/langue.js) mémorise aussi le choix en localStorage et
-# réapplique ?lang= si le cookie a disparu.
+# Résolution de la langue d'une page. Public/statut/légal (automatique) :
+# paramètre ?lang= (formes régionales acceptées, fr-FR, en-US…), en-tête
+# Accept-Language du navigateur, français — aucun sélecteur, aucun cookie
+# lu ni déposé ; un ?lang= explicite est porté par les liens internes
+# pour garder le choix d'une page à l'autre sans cookie.
+# Admin (inchangé) : ?lang=, cookie boukibot_langue, Accept-Language,
+# français ; le sélecteur de Mon compte pose ?lang=, le serveur répond
+# alors avec le cookie de préférence (1 an, SameSite=Lax, pas HttpOnly :
+# le JS le relit pour synchroniser localStorage).
 #
 # Textes : clés web.* cherchées d'abord dans les catalogues locales/*.json
 # via i18n.traduire ; si la clé y est absente (catalogue en cours
@@ -192,7 +194,7 @@ _TEXTES_WEB = {
     "web.commun.commandes": ("Commandes", "Commands"),
     "web.commun.panel": ("Panel", "Panel"),
     "web.commun.statut": ("Statut", "Status"),
-    "web.commun.espace_gerants": ("Espace gérants", "Managers' area"),
+    "web.commun.espace_gerants": ("Connexion", "Login"),
     "web.commun.pages_legales": ("Pages légales", "Legal pages"),
     "web.commun.confidentialite": ("Confidentialité", "Privacy"),
     "web.commun.mentions_legales": ("Mentions légales", "Legal notice"),
@@ -304,8 +306,7 @@ _TEXTES_WEB = {
         "currency, economy, shop, salaries, modules and announcements. "
         "Or stay in Discord with <code>/config</code> — it is the same "
         "configuration."),
-    "web.public.ouvrir_gerants": ("Ouvrir l'espace gérants",
-                                  "Open the managers' area"),
+    "web.public.ouvrir_gerants": ("Se connecter", "Log in"),
     "web.public.ajouter_nom": ("Ajouter {nom} à mon serveur",
                                "Add {nom} to my server"),
     "web.statut.meta_description": (
@@ -324,13 +325,16 @@ _TEXTES_WEB = {
     "web.statut.version": ("Version", "Version"),
     "web.statut.latence": ("Latence", "Latency"),
     "web.statut.etat": ("État", "State"),
-    "web.statut.verifie": (
-        "Dernière vérification : {date}. Un shard est une connexion "
-        "Discord qui gère une partie des serveurs ; il en faut "
-        "plusieurs à partir de 2&nbsp;500 serveurs.",
-        "Last checked: {date}. A shard is a Discord connection that "
-        "handles part of the servers; several are needed from 2,500 "
-        "servers onwards."),
+    "web.statut.verifie": ("Dernière vérification : {date}.",
+                           "Last checked: {date}."),
+    "web.erreur.retour": ("Retour", "Back"),
+    "web.erreur.introuvable": ("Page introuvable.", "Page not found."),
+    "web.erreur.interne": ("Erreur interne.", "Internal error."),
+    "web.erreur.indisponible": (
+        "Temporairement indisponible, réessaie dans un instant.",
+        "Temporarily unavailable, try again in a moment."),
+    "web.erreur.generique": ("Une erreur est survenue.",
+                             "Something went wrong."),
     "web.legal.titre_confidentialite": ("Politique de confidentialité",
                                         "Privacy policy"),
     "web.legal.titre_mentions": ("Mentions légales", "Legal notice"),
@@ -347,16 +351,8 @@ _TEXTES_WEB = {
                              "Loading the dashboard…"),
     "web.admin.connexion_titre": ("Connexion", "Sign in"),
     "web.admin.connexion_texte": (
-        "Connecte-toi avec Discord. Tu verras les serveurs où le bot "
-        "est présent et où tu es administrateur, « Gérer le serveur » "
-        "ou gérant, plus la section « Mes données » pour exporter ou "
-        "supprimer tes propres données sur chaque serveur où le bot "
-        "est présent.",
-        "Sign in with Discord. You will see the servers where the bot "
-        "is present and where you are an administrator, have “Manage "
-        "server”, or are a manager, plus the “My data” section to "
-        "export or delete your own data on each server where the bot "
-        "is present."),
+        "Connecte-toi avec Discord pour gérer tes serveurs.",
+        "Sign in with Discord to manage your servers."),
     "web.admin.connexion_bouton": ("Se connecter avec Discord",
                                    "Sign in with Discord"),
     "web.admin.serveurs_titre": ("Tes serveurs gérables",
@@ -427,9 +423,7 @@ _TEXTES_WEB = {
     "web.config.mode": ("Mode", "Mode"),
     "web.config.mode_generique": ("Générique", "Generic"),
     "web.config.langue_serveur": ("Langue du serveur", "Server language"),
-    "web.config.langue_auto": (
-        "Automatique (locale Discord de chacun)",
-        "Automatic (each member's Discord locale)"),
+    "web.config.langue_auto": ("Automatique", "Automatic"),
     "web.config.nom_serveur": ("Nom du serveur", "Server name"),
     "web.config.nom_monnaie": ("Nom de la monnaie", "Currency name"),
     "web.config.pluriel_monnaie": ("Pluriel de la monnaie (vide = nom + s)",
@@ -561,11 +555,7 @@ _TEXTES_WEB = {
                                 "Add BoukiBot to a server"),
     "web.admin.sans_bot": ("Sans BoukiBot", "Without BoukiBot"),
     "web.admin.ajouter": ("Ajouter", "Add"),
-    "web.admin.recherche_modules": ("Rechercher un module",
-                                     "Search modules"),
     "web.admin.recherche_placeholder": ("Rechercher…", "Search…"),
-    "web.admin.aucun_module": ("Aucun module ne correspond.",
-                                "No module matches."),
     "web.admin.cat_serveur": ("Serveur", "Server"),
     "web.admin.cat_economie": ("Économie", "Economy"),
     "web.admin.cat_animation": ("Animation", "Engagement"),
@@ -573,28 +563,23 @@ _TEXTES_WEB = {
     "web.admin.menu_modules": ("Modules", "Modules"),
     "web.admin.fermer_menu": ("Fermer le menu", "Close menu"),
     "web.admin.accroche_configuration": (
-        "L'identité, la monnaie, les rôles et les salons de ton serveur.",
-        "Your server's identity, currency, roles and channels."),
+        "Réglages de ton serveur.", "Your server settings."),
     "web.admin.accroche_economie": (
-        "Les soldes des membres et les ajustements manuels.",
-        "Member balances and manual adjustments."),
+        "Soldes des membres.", "Member balances."),
     "web.admin.accroche_boutique": (
-        "Les items que tes membres peuvent acheter avec la monnaie du serveur.",
-        "Items your members can buy with the server currency."),
+        "Items à acheter.", "Items to buy."),
     "web.admin.accroche_salaires": (
-        "Un revenu régulier pour les rôles de ton choix.",
-        "A regular income for the roles you choose."),
+        "Revenus par rôle.", "Income by role."),
     "web.admin.accroche_modules": (
-        "Les variables fines des mini-jeux et des activités.",
-        "Fine-grained variables for mini-games and activities."),
+        "Réglages des activités.", "Activity settings."),
     "web.admin.accroche_annonce": (
-        "Un message propre dans ton salon d'annonces, avec aperçu en direct.",
-        "A clean message in your announcements channel, with live preview."),
+        "Message dans ton salon d'annonces.",
+        "Message in your announcements channel."),
     "web.admin.accroche_presence": (
-        "Ce que BoukiBot affiche sous son nom, avec aperçu en direct.",
-        "What BoukiBot shows under its name, with live preview."),
+        "Statut du bot.", "Bot status."),
     "web.admin.module_actif": ("Module actif", "Module enabled"),
-    "web.admin.toujours_actif": ("Toujours actif", "Always on"),
+    "web.admin.toujours_actif": ("Non désactivable",
+                                 "Can't be turned off"),
     "web.admin.apercu": ("Aperçu", "Preview"),
     "web.admin.apercu_vide": ("Ton aperçu apparaîtra ici.",
                                "Your preview will appear here."),
@@ -606,12 +591,6 @@ _TEXTES_WEB = {
                                   "Example announcement"),
     "web.admin.modele_presence": ("Présences d'exemple",
                                    "Example presences"),
-    "web.admin.raccourcis": ("Raccourcis clavier", "Keyboard shortcuts"),
-    "web.admin.raccourcis_texte": (
-        "Ctrl/⌘ + K : rechercher un module · Alt + 1 à 7 : ouvrir un "
-        "module · ? : afficher ces raccourcis · Échap : fermer le menu.",
-        "Ctrl/⌘ + K: search modules · Alt + 1 to 7: open a module · "
-        "?: show these shortcuts · Esc: close the menu."),
     "web.admin.section_identite": ("Identité", "Identity"),
     "web.admin.section_monnaie": ("Monnaie", "Currency"),
     "web.admin.section_roles": ("Rôles", "Roles"),
@@ -671,19 +650,114 @@ def _t_html(cle, langue="fr", defaut=None, **valeurs):
                        quote=True)
 
 
-def _suffixe_langue(langue):
-    return "" if langue == "fr" else f"?lang={langue}"
+def _suffixe_langue(langue, toujours=False):
+    # toujours : ?lang= explicite sur page publique sans cookie, le
+    # paramètre porte le choix même pour le français (sinon
+    # Accept-Language reprendrait la main à la page suivante).
+    return f"?lang={langue}" if toujours or langue != "fr" else ""
 
 
-def _avec_langue(url, langue):
-    """URL + ?lang= si non-français (cookie non partagé entre hôtes)."""
-    if langue == "fr":
+def _avec_langue(url, langue, toujours=False):
+    """URL + ?lang= (cookie non partagé entre hôtes)."""
+    if langue == "fr" and not toujours:
         return url
     return url + ("&" if "?" in url else "?") + f"lang={langue}"
 
 
-def _liens_legaux(langue="fr"):
-    suffixe = _suffixe_langue(langue)
+# Page d'erreur autonome : CSS/JS inline (elle doit s'afficher même
+# quand le reste du site ne répond pas, ex. 503 de déploiement côté
+# proxy). Aucune navbar, aucun footer, aucun bouton info : juste une
+# carte centrée façon modal, le code, un texte court, deux boutons.
+# Tokens repris du système de design (_CSS_BASE).
+_CSS_ERREUR = """
+:root { color-scheme:dark; --fond:#0a100b; --panneau:#111a12;
+  --vert:#35c759; --rouge:#ff6b5e; --texte:#f0f4ee; --muet:#aebfae;
+  --sombre:#071008; --bord:#2a3d2c; --bord-fort:#6f9a72;
+  --rayon-l:16px; --rayon-rond:999px; --cible:44px; }
+* { box-sizing:border-box; }
+body { margin:0; min-height:100dvh; display:grid; place-items:center;
+  padding:1rem; background:var(--fond); color:var(--texte);
+  font-family:system-ui,-apple-system,"Segoe UI",Roboto,
+    "Helvetica Neue",Arial,sans-serif; line-height:1.55; }
+.carte-erreur { width:min(100%,26rem); background:var(--panneau);
+  border:1px solid var(--bord); border-radius:var(--rayon-l);
+  padding:2rem 1.5rem; display:flex; flex-direction:column;
+  gap:1rem; text-align:center; }
+.code-erreur { margin:0; color:var(--rouge); font-weight:800;
+  font-size:clamp(3.5rem,18vw,5rem); line-height:1; }
+.texte-erreur { margin:0; color:var(--muet); }
+.actions-erreur { display:flex; flex-direction:column; gap:.75rem; }
+.actions-erreur a { display:inline-flex; align-items:center;
+  justify-content:center; min-height:var(--cible);
+  padding:.75rem 1rem; border-radius:var(--rayon-rond);
+  font-weight:700; text-decoration:none; }
+.bouton-retour { border:1px solid var(--bord-fort); color:var(--texte); }
+.bouton-accueil { background:var(--vert); color:var(--sombre); }
+.actions-erreur a:focus-visible { outline:3px solid var(--vert);
+  outline-offset:2px; }
+@media (min-width:561px) {
+  .actions-erreur { flex-direction:row; }
+  .actions-erreur a { flex:1; }
+}
+"""
+
+# CSP de la page erreur : tout est inline, rien d'externe.
+_CSP_ERREUR = ("default-src 'none'; style-src 'unsafe-inline'; "
+               "script-src 'unsafe-inline'; base-uri 'none'; "
+               "form-action 'none'; frame-ancestors 'none'")
+
+
+def _page_erreur_html(status, langue="fr", url_accueil="/",
+                      nom_bot="BoukiBot"):
+    """Page d'erreur épurée : carte centrée, code, texte, 2 boutons."""
+    status = int(status)
+    if status == 404:
+        cle = "web.erreur.introuvable"
+    elif status == 500:
+        cle = "web.erreur.interne"
+    elif status in (502, 503, 504):
+        cle = "web.erreur.indisponible"
+    else:
+        cle = "web.erreur.generique"
+    accueil = html.escape(url_accueil, quote=True)
+    return f"""<!doctype html>
+<html {_attributs_html(langue)}>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#0a100b">
+<meta name="robots" content="noindex">
+<title>{status} — {html.escape(nom_bot)}</title>
+<style>{_CSS_ERREUR}</style>
+</head>
+<body>
+<main class="carte-erreur">
+  <p class="code-erreur">{status}</p>
+  <p class="texte-erreur">{_t_html(cle, langue)}</p>
+  <div class="actions-erreur">
+    <a class="bouton-retour" id="bouton-retour" href="{accueil}">{
+        _t_html("web.erreur.retour", langue)}</a>
+    <a class="bouton-accueil" href="{accueil}">{
+        _t_html("web.commun.retour_accueil", langue)}</a>
+  </div>
+</main>
+<script>
+document.getElementById("bouton-retour")
+  .addEventListener("click", function (e) {{
+    if (window.history.length > 1) {{
+      e.preventDefault();
+      window.history.back();
+    }}
+  }});
+</script>
+</body>
+</html>
+"""
+
+
+def _liens_legaux(langue="fr", toujours=False):
+    suffixe = _suffixe_langue(langue, toujours)
     return (
         f'<nav class="liens-legaux" '
         f'aria-label="{_t_html("web.commun.pages_legales", langue)}">'
@@ -697,36 +771,164 @@ def _liens_legaux(langue="fr"):
         f'{_t_html("web.commun.conditions", langue)}</a></nav>')
 
 
-def _selecteur_langue(langue="fr", chemin="/"):
-    """Sélecteur de langue visible, utilisable sans JS (GET ?lang=).
+_DRAPEAUX_LANGUES = {
+    # Drapeaux SVG intégrés : aucun emoji drapeau, donc aucun rendu
+    # cassé sur les PC sans police emoji couleur. Formes simplifiées,
+    # lisibles en 24×16 px, aucune ressource externe.
+    "": ('<circle cx="12" cy="8" r="6.5" fill="none" '
+         'stroke="currentColor" stroke-width="1.6"/>'
+         '<path d="M5.5 8h13M12 1.5c-4 4.3-4 8.7 0 13'
+         'M12 1.5c4 4.3 4 8.7 0 13" fill="none" '
+         'stroke="currentColor" stroke-width="1.3"/>'),
+    "fr": ('<rect width="8" height="16" fill="#0055a4"/>'
+           '<rect x="8" width="8" height="16" fill="#fff"/>'
+           '<rect x="16" width="8" height="16" fill="#ef4135"/>'),
+    "en": ('<rect width="24" height="16" fill="#fff"/>'
+           '<path d="M0 1.2h24M0 3.7h24M0 6.2h24M0 8.7h24'
+           'M0 11.2h24M0 13.7h24" stroke="#b22234" '
+           'stroke-width="1.25"/>'
+           '<rect width="11" height="8.6" fill="#3c3b6e"/>'
+           '<g fill="#fff"><circle cx="2" cy="2" r=".7"/>'
+           '<circle cx="5.5" cy="2" r=".7"/>'
+           '<circle cx="9" cy="2" r=".7"/>'
+           '<circle cx="3.7" cy="4.3" r=".7"/>'
+           '<circle cx="7.3" cy="4.3" r=".7"/>'
+           '<circle cx="2" cy="6.6" r=".7"/>'
+           '<circle cx="5.5" cy="6.6" r=".7"/>'
+           '<circle cx="9" cy="6.6" r=".7"/></g>'),
+    "es": ('<rect width="24" height="16" fill="#aa151b"/>'
+           '<rect y="4" width="24" height="8" fill="#f1bf00"/>'),
+    "de": ('<rect width="24" height="5.34" fill="#000"/>'
+           '<rect y="5.33" width="24" height="5.34" fill="#dd0000"/>'
+           '<rect y="10.66" width="24" height="5.34" fill="#ffce00"/>'),
+    "pt": ('<rect width="9.6" height="16" fill="#046a38"/>'
+           '<rect x="9.6" width="14.4" height="16" fill="#da291c"/>'
+           '<circle cx="9.6" cy="8" r="3.2" fill="#ffe900"/>'),
+    "it": ('<rect width="8" height="16" fill="#009246"/>'
+           '<rect x="8" width="8" height="16" fill="#fff"/>'
+           '<rect x="16" width="8" height="16" fill="#ce2b37"/>'),
+    "nl": ('<rect width="24" height="5.34" fill="#ae1c28"/>'
+           '<rect y="5.33" width="24" height="5.34" fill="#fff"/>'
+           '<rect y="10.66" width="24" height="5.34" fill="#21468b"/>'),
+    "pl": ('<rect width="24" height="8" fill="#fff"/>'
+           '<rect y="8" width="24" height="8" fill="#dc143c"/>'),
+    "ru": ('<rect width="24" height="5.34" fill="#fff"/>'
+           '<rect y="5.33" width="24" height="5.34" fill="#0039a6"/>'
+           '<rect y="10.66" width="24" height="5.34" fill="#d52b1e"/>'),
+    "ja": ('<rect width="24" height="16" fill="#fff"/>'
+           '<circle cx="12" cy="8" r="4" fill="#bc002d"/>'),
+    "ko": ('<rect width="24" height="16" fill="#fff"/>'
+           '<path d="M7.5 8a4.5 4.5 0 0 1 9 0 2.25 2.25 0 0 1-4.5 0'
+           'A2.25 2.25 0 0 0 7.5 8Z" fill="#cd2e3a"/>'
+           '<path d="M16.5 8a4.5 4.5 0 0 1-9 0 2.25 2.25 0 0 1 4.5 0'
+           'A2.25 2.25 0 0 0 16.5 8Z" fill="#0047a0"/>'
+           '<path d="M3 3l2 1.3M3.7 2l2 1.3M19 12.7l2 1.3'
+           'M19.7 11.7l2 1.3" stroke="#000" stroke-width="1.1"/>'),
+    "zh": ('<rect width="24" height="16" fill="#de2910"/>'
+           '<g fill="#ffde00"><circle cx="4" cy="4" r="1.7"/>'
+           '<circle cx="8.5" cy="2" r=".8"/>'
+           '<circle cx="10" cy="4.5" r=".8"/>'
+           '<circle cx="10" cy="7.5" r=".8"/>'
+           '<circle cx="8.5" cy="9.5" r=".8"/></g>'),
+    "ar": ('<rect width="24" height="5.34" fill="#000"/>'
+           '<rect y="5.33" width="24" height="5.34" fill="#fff"/>'
+           '<rect y="10.66" width="24" height="5.34" fill="#007a3d"/>'
+           '<path d="M0 0l9 8-9 8Z" fill="#ce1126"/>'),
+}
 
-    /static/langue.js l'améliore : envoi dès le changement, choix
-    mémorisé en localStorage + cookie.
+
+def _drapeau_langue(code):
+    """Drapeau SVG décoratif d'une langue (``""`` = automatique)."""
+    formes = _DRAPEAUX_LANGUES.get(code)
+    if formes is None:
+        return ""
+    return ('<span class="drapeau-langue" aria-hidden="true">'
+            '<svg viewBox="0 0 24 16" focusable="false">'
+            f'{formes}</svg></span>')
+
+
+def _liste_deroulante(identifiant, options, valeur="",
+                      etiquette_id=None, brouillon=False):
+    """Liste déroulante maison (aucun <select> natif visible).
+
+    ``options`` : liste de (valeur, libellé), (valeur, libellé, lang)
+    ou (valeur, libellé, lang, préfixe HTML interne de confiance).
+    La valeur vit dans un champ caché portant ``identifiant`` ; le bouton
+    et les options sont rendus dans le thème, /static/langue.js branche
+    l'ouverture, le clavier et la sélection (événement change émis).
     """
-    options = "".join(
-        f'<option value="{code}" lang="{code}"'
-        f'{" selected" if code == langue else ""}>'
-        f'{html.escape(infos[0])}</option>'
-        for code, infos in _langues_web().items())
+    libelle_actuel = ""
+    prefixe_actuel = ""
+    boutons = []
+    for option in options:
+        code, libelle = option[0], option[1]
+        lang = option[2] if len(option) > 2 else None
+        prefixe = option[3] if len(option) > 3 else ""
+        choisi = code == valeur
+        if choisi:
+            libelle_actuel = libelle
+            prefixe_actuel = prefixe
+        boutons.append(
+            f'<button type="button" class="liste-option" role="option" '
+            f'data-valeur="{html.escape(code, quote=True)}" '
+            f'aria-selected="{"true" if choisi else "false"}"'
+            + (f' lang="{html.escape(lang, quote=True)}"' if lang else "")
+            + f'><span class="liste-option-texte">{prefixe}'
+              f'<span>{html.escape(libelle)}</span></span>'
+              f'<span class="liste-coche" aria-hidden="true">✓</span>'
+              '</button>')
+    aria = (f' aria-labelledby="{html.escape(etiquette_id, quote=True)}"'
+            if etiquette_id else "")
     return (
-        f'<form class="langue" method="get" '
-        f'action="{html.escape(chemin, quote=True)}">'
-        f'<label for="selecteur-langue">'
-        f'{_t_html("web.commun.langue", langue)}</label>'
-        f'<select id="selecteur-langue" name="lang">{options}</select>'
-        f'<button type="submit" aria-label="'
-        f'{_t_html("web.commun.langue_appliquer", langue)}">OK</button>'
-        '</form>')
+        f'<div class="liste-deroulante" data-liste-deroulante>'
+        f'<input type="hidden" id="{html.escape(identifiant, quote=True)}" '
+        f'value="{html.escape(valeur, quote=True)}"'
+        + (' data-brouillon="1"' if brouillon else "") + '>'
+        f'<button type="button" class="liste-bouton" '
+        f'id="{html.escape(identifiant, quote=True)}-bouton" '
+        f'aria-haspopup="listbox" aria-expanded="false" '
+        f'aria-controls="{html.escape(identifiant, quote=True)}-options"'
+        f'{aria}>'
+        f'<span class="liste-valeur">{prefixe_actuel}'
+        f'<span>{html.escape(libelle_actuel)}</span></span>'
+        '<span class="liste-fleche" aria-hidden="true">▾</span></button>'
+        f'<div class="liste-options" '
+        f'id="{html.escape(identifiant, quote=True)}-options" '
+        f'role="listbox"{aria} hidden>' + "".join(boutons) + '</div></div>')
 
 
-def _langue_requete(request):
-    """Langue de la page : ?lang=, cookie, Accept-Language, français."""
+def _selecteur_langue(langue="fr", chemin="/"):
+    """Sélecteur de langue maison, appliqué immédiatement au choix.
+
+    Aucun bouton de validation : /static/langue.js navigue dès la
+    sélection (?lang=), choix mémorisé en localStorage + cookie.
+    """
+    options = [(code, infos[0], code, _drapeau_langue(code))
+               for code, infos in _langues_web().items()]
+    return (
+        '<div class="langue">'
+        f'<span class="langue-etiquette" id="selecteur-langue-etiquette">'
+        f'{_t_html("web.commun.langue", langue)}</span>'
+        + _liste_deroulante("selecteur-langue", options, langue,
+                            "selecteur-langue-etiquette")
+        + '</div>')
+
+
+def _langue_requete(request, automatique=False):
+    """Langue de la page.
+
+    automatique (public/statut/légal) : ?lang= prioritaire, sinon
+    Accept-Language du navigateur, sinon français ; le cookie de
+    préférence de l'admin est ignoré. Sinon (admin) : ?lang=, cookie,
+    Accept-Language, français.
+    """
     code = _code_langue_valide(request.query.get("lang"))
     if code:
         return code
-    code = _code_langue_valide(request.cookies.get(_COOKIE_LANGUE))
-    if code:
-        return code
+    if not automatique:
+        code = _code_langue_valide(request.cookies.get(_COOKIE_LANGUE))
+        if code:
+            return code
     candidates = []
     for morceau in request.headers.get("Accept-Language", "").split(","):
         etiquette, _, parametres = morceau.strip().partition(";")
@@ -746,13 +948,19 @@ def _langue_requete(request):
     return "fr"
 
 
-def _reponse_html(request, texte):
-    """Réponse page HTML + cookie de préférence si ?lang= explicite."""
+def _reponse_html(request, texte, memoriser=True):
+    """Réponse page HTML + cookie de préférence si ?lang= explicite.
+
+    memoriser=False (public/statut/légal) : aucun cookie déposé, la
+    langue vient du paramètre ou du navigateur à chaque visite.
+    """
     reponse = web.Response(
         text=texte, content_type="text/html", charset="utf-8",
         headers={"Cache-Control": "no-cache",
-                 "Vary": "Accept-Language, Cookie"})
-    code = _code_langue_valide(request.query.get("lang"))
+                 "Vary": "Accept-Language, Cookie" if memoriser
+                 else "Accept-Language"})
+    code = _code_langue_valide(request.query.get("lang")) if memoriser \
+        else None
     if code:
         reponse.set_cookie(
             _COOKIE_LANGUE, code, max_age=_DUREE_COOKIE_LANGUE, path="/",
@@ -812,7 +1020,7 @@ def _public_base_url(env):
 
 
 def _admin_base_url(env):
-    """URL du dashboard ; DASHBOARD_BASE_URL doit pointer sur admin.*."""
+    """URL du dashboard ; DASHBOARD_BASE_URL doit pointer sur admin-boukibot.*."""
     valeur = (env.get("DASHBOARD_BASE_URL") or "").strip().rstrip("/")
     if valeur.startswith("https://") or valeur.startswith("http://"):
         return valeur
@@ -855,7 +1063,7 @@ def type_hote(hote, env):
 
     Les hôtes exacts dérivent de PUBLIC_BASE_URL (défaut
     boukibot.example.com) et DASHBOARD_BASE_URL (attendu :
-    admin.boukibot.example.com). Tout autre hôte est traité comme local/dev.
+    admin-boukibot.example.com). Tout autre hôte est traité comme local/dev.
     Si les deux URL désignent le même hôte, l'admin gagne pour ne pas
     casser une ancienne configuration dashboard seule.
     """
@@ -885,7 +1093,7 @@ def lien_invitation(env, guild_id=None):
 
 
 def _url_admin(request):
-    """Lien vers l'espace gérants depuis la page publique."""
+    """Lien de connexion (dashboard) depuis la page publique."""
     env = request.app["env"]
     if type_hote(request.host, env) == "local":
         return "/admin"
@@ -983,10 +1191,8 @@ def valider_config(payload):
     if inconnus:
         return None, f"Champ(s) inconnu(s) : {', '.join(sorted(inconnus))}."
     updates = {}
-    if "mode" in payload:
-        if payload["mode"] not in _MODES:
-            return None, "« mode » doit valoir « rp » ou « generique »."
-        updates["mode"] = payload["mode"]
+    # « mode » n'est plus réglable (générique pour tous) : accepté pour
+    # compatibilité avec un ancien client, mais ignoré.
     if "langue" in payload:
         # "" = automatique (locale Discord de chacun) ; sinon un code
         # de i18n.LANGUES imposé au serveur (voir guild_config).
@@ -1004,15 +1210,28 @@ def valider_config(payload):
     if any(k in payload for k in
            ("nom_monnaie", "nom_monnaie_pluriel", "monnaie")):
         from guild_config import valider_monnaie
+        # Non rempli = défaut du serveur (Pièce 🪙, ou historique) :
+        # les champs vides sont simplement omis.
+        def _rempli(cle):
+            valeur = payload.get(cle)
+            return valeur if isinstance(valeur, str) and valeur.strip() \
+                else None
         monnaie_updates, erreur = valider_monnaie(
-            nom=payload.get("nom_monnaie"),
-            emoji=payload.get("monnaie"),
+            nom=_rempli("nom_monnaie"),
+            emoji=_rempli("monnaie"),
             pluriel=payload.get("nom_monnaie_pluriel"))
-        if erreur:
+        if erreur and monnaie_updates is None and any(
+                payload.get(k) not in (None, "")
+                for k in ("nom_monnaie", "monnaie")):
             return None, erreur
-        updates.update(monnaie_updates)
+        if monnaie_updates:
+            updates.update(monnaie_updates)
     for champ in ("emoji_worked", "emoji_error"):
         if champ in payload:
+            if isinstance(payload[champ], str) and \
+                    not payload[champ].strip():
+                updates[champ] = ""  # vide par défaut, à compléter
+                continue
             from guild_config import valider_emoji_monnaie
             valeur, erreur = valider_emoji_monnaie(payload[champ])
             if erreur:
@@ -1036,7 +1255,9 @@ def valider_config(payload):
             if erreur:
                 return None, erreur
             updates[champ] = valeur
-    if "prefix" in payload:
+    if "prefix" in payload and not (
+            isinstance(payload["prefix"], str)
+            and not payload["prefix"].strip()):
         valeur, erreur = _texte(payload["prefix"], 1, 5, "prefix")
         if erreur:
             return None, erreur
@@ -1144,7 +1365,7 @@ def _verifier_routage_hote(request):
 
     Sur l'hôte public, l'API et les routes d'authentification du
     dashboard répondent 404 ; seuls /login et /admin redirigent vers
-    l'espace gérants. Sur l'hôte admin, la page publique et son CSS
+    la connexion. Sur l'hôte admin, la page publique et son CSS
     ne sont pas servis. En local, / est public et /admin ouvre le
     dashboard (les appels /api et /login restent sur le même hôte).
     """
@@ -1156,27 +1377,49 @@ def _verifier_routage_hote(request):
             raise ErreurApi(404, "Introuvable.")
         if chemin == "/login" and request.method == "GET":
             raise web.HTTPFound(_avec_langue(
-                _admin_base_url(env) + "/login", _langue_requete(request)))
+                _admin_base_url(env) + "/login",
+                _langue_requete(request, automatique=True),
+                toujours=bool(_code_langue_valide(
+                    request.query.get("lang")))))
         if chemin == "/admin" or chemin.startswith("/admin/"):
             suffixe = chemin[len("/admin"):] or "/"
             raise web.HTTPFound(_avec_langue(
-                _admin_base_url(env) + suffixe, _langue_requete(request)))
+                _admin_base_url(env) + suffixe,
+                _langue_requete(request, automatique=True),
+                toujours=bool(_code_langue_valide(
+                    request.query.get("lang")))))
         if chemin.startswith("/serveurs/"):
             raise web.HTTPFound(_avec_langue(
-                _admin_base_url(env) + chemin, _langue_requete(request)))
+                _admin_base_url(env) + chemin,
+                _langue_requete(request, automatique=True),
+                toujours=bool(_code_langue_valide(
+                    request.query.get("lang")))))
         if chemin in _CHEMINS_ADMIN:
             raise web.HTTPNotFound()
     elif hote == "admin":
         if chemin == "/statut":
             raise web.HTTPFound(_avec_langue(
                 _public_base_url(env) + "/statut",
-                _langue_requete(request)))
+                _langue_requete(request, automatique=True),
+                toujours=bool(_code_langue_valide(
+                    request.query.get("lang")))))
         if chemin == "/admin" or chemin.startswith("/admin/"):
             suffixe = chemin[len("/admin"):] or "/"
             raise web.HTTPFound(
                 suffixe + _suffixe_langue(_langue_requete(request)))
         if chemin in ("/static/public.css", "/static/public.js"):
             raise web.HTTPNotFound()
+
+
+def _reponse_erreur(request, status):
+    """Réponse page d'erreur stylée (non-API), CSP inline dédiée."""
+    langue = _langue_requete(request)
+    return web.Response(
+        text=_page_erreur_html(
+            status, langue,
+            url_accueil="/" + _suffixe_langue(langue)),
+        content_type="text/html", charset="utf-8", status=status,
+        headers={"Content-Security-Policy": _CSP_ERREUR})
 
 
 @web.middleware
@@ -1198,27 +1441,14 @@ async def _middleware(request, handler):
             reponse = _json({"error": erreur.reason or "Erreur."},
                             erreur.status)
         else:
-            langue = _langue_requete(request)
-            raison = erreur.reason or _texte_web(
-                "web.commun.erreur", langue)
-            reponse = web.Response(
-                text=f"<!doctype html><html {_attributs_html(langue)}>"
-                     f"<meta charset=\"utf-8\">"
-                     f"<title>{erreur.status}</title>"
-                     f"<p>{html.escape(raison)}</p>"
-                     f"<p><a href=\"/{_suffixe_langue(langue)}\">"
-                     f"{_t_html('web.commun.retour_accueil', langue)}"
-                     f"</a></p>",
-                content_type="text/html", charset="utf-8",
-                status=erreur.status)
+            reponse = _reponse_erreur(request, erreur.status)
     except Exception:
         logger.exception("Dashboard : erreur interne sur %s %s",
                          request.method, request.path)
         if request.path.startswith("/api/"):
             reponse = _json({"error": "Erreur interne du dashboard."}, 500)
         else:
-            reponse = web.Response(
-                text="Erreur interne du dashboard.", status=500)
+            reponse = _reponse_erreur(request, 500)
     _renouveler_session(request, reponse)
     for nom, valeur in _en_tetes_securite(request).items():
         reponse.headers.setdefault(nom, valeur)
@@ -1582,7 +1812,7 @@ def _config_publique(config, guild):
     mode = config.get("mode")
     langue_cfg = config.get("langue")
     publique = {
-        "mode": mode if mode in _MODES else "rp",
+        "mode": "generique",
         "langue": langue_cfg if langue_cfg in _langues_web() else "",
         "modules": modules,
         "nom_serveur": config.get("nom_serveur") or getattr(guild, "name", ""),
@@ -1596,7 +1826,28 @@ def _config_publique(config, guild):
     for cle in ("salon_annonces", "salon_logs", "salon_posts",
                 "role_ping_annonces"):
         valeur = config.get(cle)
-        publique[cle] = str(valeur) if valeur is not None else None
+        # Normalise mentions (<#id>, <@&id>) et entiers en ID chaîne.
+        texte = str(valeur).strip() if valeur is not None else ""
+        for prefixe in ("<#", "<@&", "<@"):
+            if texte.startswith(prefixe) and texte.endswith(">"):
+                texte = texte[len(prefixe):-1]
+        publique[cle] = texte or None
+        # Nom résolu côté serveur : l'interface affiche le nom même si
+        # la liste structure n'est pas encore chargée.
+        objet = None
+        if texte.isdigit() and guild is not None:
+            if cle == "role_ping_annonces":
+                getter = getattr(guild, "get_role", None)
+            else:
+                getter = (getattr(guild, "get_channel_or_thread", None)
+                          or getattr(guild, "get_channel", None))
+            if getter is not None:
+                try:
+                    objet = getter(int(texte))
+                except Exception:
+                    objet = None
+        publique[cle + "_nom"] = (
+            str(getattr(objet, "name", "") or "") or None)
     return publique
 
 
@@ -1656,6 +1907,21 @@ def _income_roles_valides(content):
 # API : identité, serveurs, configuration, économie
 # ---------------------------------------------------------------------------
 
+def _pseudo_discord_global(membre):
+    """Pseudo Discord global (global_name/username), jamais le nick serveur."""
+    if membre is None:
+        return None
+    for attribut in ("global_name", "name"):
+        valeur = getattr(membre, attribut, None)
+        if isinstance(valeur, str) and valeur.strip():
+            return valeur
+    if getattr(membre, "nick", None) is None:
+        valeur = getattr(membre, "display_name", None)
+        if isinstance(valeur, str) and valeur.strip():
+            return valeur
+    return None
+
+
 async def api_me(request):
     session = _exiger_session(request)
     user = session["user"]
@@ -1666,7 +1932,7 @@ async def api_me(request):
         membre = guild.get_member(int(user["id"]))
         if membre is not None:
             username = getattr(membre, "name", None)
-            global_name = getattr(membre, "display_name", None)
+            global_name = _pseudo_discord_global(membre)
             avatar = getattr(getattr(membre, "display_avatar", None) or getattr(membre, "avatar", None), "url", None)
             avatar_url = avatar if isinstance(avatar, str) and \
                 avatar.startswith("https://cdn.discordapp.com/") else None
@@ -1858,8 +2124,7 @@ async def api_guilds(request):
             "can_manage": True,
             "invite_url": None,
             "nom_serveur": config.get("nom_serveur") or None,
-            "mode": config.get("mode") if config.get("mode") in _MODES
-                    else "rp",
+            "mode": "generique",
         })
     resultat.sort(key=lambda g: (g["nom_serveur"] or g["name"]
                                  or "").lower())
@@ -1904,7 +2169,7 @@ def _membre_bot(request, guild):
     return None
 
 
-def structure_serveur(request, guild):
+def structure_serveur(request, guild, emojis_api=None):
     """Rôles et salons du serveur pour les sélecteurs, sans données membre.
 
     Chaque rôle porte sa position et ``applicable`` : le bot ne peut
@@ -1973,9 +2238,24 @@ def structure_serveur(request, guild):
     positions = [r["position"] for r in roles if not r["everyone"]]
     tout_en_haut = bool(position_bot is not None and positions
                         and position_bot >= max(positions))
+    emojis = []
+    for emoji in (emojis_api if emojis_api is not None
+                  else getattr(guild, "emojis", []) or []):
+        if not _id_valide(getattr(emoji, "id", None)):
+            continue
+        anime = bool(getattr(emoji, "animated", False))
+        emojis.append({
+            "id": str(emoji.id),
+            "name": str(getattr(emoji, "name", "") or ""),
+            "animated": anime,
+            "url": ("https://cdn.discordapp.com/emojis/"
+                    f"{emoji.id}.{'gif' if anime else 'png'}?size=64"),
+        })
+    emojis.sort(key=lambda e: e["name"].lower())
     return {
         "roles": roles,
         "channels": salons,
+        "emojis": emojis,
         "bot": {
             "top_role_id": (str(role_bot.id) if role_bot is not None
                             and _id_valide(getattr(role_bot, "id", None))
@@ -1992,7 +2272,14 @@ def structure_serveur(request, guild):
 async def api_structure(request):
     """GET structure : réservé aux gérants (même autorisation que config)."""
     _s, _guild_id, guild, _c = await _autoriser(request)
-    return _json(structure_serveur(request, guild))
+    emojis_api = None
+    fetch = getattr(guild, "fetch_emojis", None)
+    if fetch is not None:
+        try:
+            emojis_api = await fetch()
+        except Exception:
+            emojis_api = None  # repli sur le cache du bot
+    return _json(structure_serveur(request, guild, emojis_api))
 
 
 def _valider_choix_structure(guild, updates):
@@ -2135,8 +2422,7 @@ async def api_users(request):
     for ligne in users:
         membre = membres.get(ligne["user_id"])
         ligne["username"] = getattr(membre, "name", None) if membre else None
-        ligne["display_name"] = (getattr(membre, "display_name", None)
-                                 if membre else None)
+        ligne["display_name"] = _pseudo_discord_global(membre)
         avatar = getattr(getattr(membre, "display_avatar", None) or getattr(membre, "avatar", None), "url", None) \
             if membre else None
         ligne["avatar_url"] = avatar if isinstance(avatar, str) and \
@@ -2733,7 +3019,10 @@ async def page_publique(request):
     env = request.app["env"]
     return _reponse_html(request, _page_publique_html(
         nom_bot, icone, lien_invitation(env), _url_admin(request),
-        _langue_requete(request), request.path))
+        _langue_requete(request, automatique=True), request.path,
+        langue_explicite=bool(_code_langue_valide(
+            request.query.get("lang")))),
+        memoriser=False)
 
 
 async def page_statut(request):
@@ -2745,7 +3034,10 @@ async def page_statut(request):
     etat = statut_bot.etat_bot(request.app.get("bot"))
     return _reponse_html(request, _page_statut_html(
         nom_bot, icone, etat, _url_admin(request),
-        _langue_requete(request), request.path))
+        _langue_requete(request, automatique=True), request.path,
+        langue_explicite=bool(_code_langue_valide(
+            request.query.get("lang")))),
+        memoriser=False)
 
 
 async def static_public_css(request):
@@ -2889,34 +3181,57 @@ async def logout(request):
 # Aucun CDN, aucune police externe : typographie système, CSP 'self'.
 # ---------------------------------------------------------------------------
 
-def _pied_de_page_html(nom_echappe, texte, supplement="", langue="fr"):
-    """Pied de page commun riche : présentation, légal, contact."""
-    return f"""<footer class="pied-de-page">
-  <div class="pied-grille">
-    <div>
-      <p class="pied-marque">{nom_echappe}</p>
-      <p>{nom_echappe} — {texte}</p>
-      {supplement}
-    </div>
-    <div>
-      <h2>{_t_html("web.commun.pages_legales", langue)}</h2>
-      {_liens_legaux(langue)}
-    </div>
-    <div>
-      <h2>{_t_html("web.commun.contact_hebergement", langue)}</h2>
-      <p>{_t_html("web.commun.contact", langue)}</p>
-      <p>{_t_html("web.commun.hebergement", langue)}</p>
-      <p><a href="/statut{_suffixe_langue(langue)}">{_t_html("web.commun.statut_bot", langue)}</a></p>
-    </div>
+def _bouton_gerants(admin, langue="fr"):
+    """Bouton « Connexion » de l'en-tête public/statut.
+
+    Style connexion, accueillant : icône utilisateur Lucide
+    (circle-user-round) en SVG inline, bordure verte du thème,
+    jamais rouge (le rouge évoque une zone de danger). Secondaire
+    face au bouton principal « Ajouter à Discord » du héros.
+    """
+    return (
+        f'<a class="bouton secondaire bouton-gerants" href="{admin}">'
+        '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" '
+        'stroke="currentColor" stroke-width="2" stroke-linecap="round" '
+        'stroke-linejoin="round" aria-hidden="true">'
+        '<path d="M18 20a6 6 0 0 0-12 0"/><circle cx="12" cy="10" r="4"/>'
+        '<circle cx="12" cy="12" r="10"/></svg>'
+        f'<span>{_t_html("web.commun.espace_gerants", langue)}</span></a>')
+
+
+def _pied_de_page_html(nom_echappe, langue="fr", chemin=None,
+                       langue_explicite=False):
+    """Petit bouton rond info en bas à droite : liens légaux et statut.
+
+    ``chemin`` donné = public/statut/légal : langue automatique
+    (navigateur ou ?lang=), pas de sélecteur. L'admin garde son
+    sélecteur dans Mon compte.
+    """
+    toujours = chemin is not None and langue_explicite
+    return f"""<details class="bouton-info">
+  <summary aria-label="Informations et liens légaux"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg></summary>
+  <div class="bouton-info-panneau">
+    {_liens_legaux(langue, toujours)}
+    <a href="/statut{_suffixe_langue(langue, toujours)}">{_t_html("web.commun.statut_bot", langue)}</a>
   </div>
-</footer>"""
+</details>"""
 
 
-def _page_legale_html(titre, corps, nom_bot, langue="fr", chemin="/"):
+def _page_legale_html(titre, corps, nom_bot, langue="fr", chemin="/",
+                      langue_explicite=False):
     nom = html.escape(nom_bot)
     titre_echappe = html.escape(titre)
-    pied = _pied_de_page_html(
-        nom, _t_html("web.commun.pied_legal", langue), langue=langue)
+    # Liens internes des textes légaux : garder la langue courante
+    # (pas de cookie côté public pour la porter d'une page à l'autre).
+    if langue_explicite:
+        for chemin_legal in ("/confidentialite", "/conditions",
+                             "/mentions-legales"):
+            corps = corps.replace(f'href="{chemin_legal}"',
+                                  f'href="{chemin_legal}?lang={langue}"')
+            corps = corps.replace(f'href="{chemin_legal}?lang=en"',
+                                  f'href="{chemin_legal}?lang={langue}"')
+    pied = _pied_de_page_html(nom, langue=langue, chemin=chemin,
+                              langue_explicite=langue_explicite)
     return f"""<!doctype html>
 <html {_attributs_html(langue)}>
 <head>
@@ -2931,9 +3246,7 @@ def _page_legale_html(titre, corps, nom_bot, langue="fr", chemin="/"):
 <body>
 <a class="lien-evitement" href="#contenu">{_t_html("web.commun.aller_contenu", langue)}</a>
 <header class="barre">
-  <a class="marque" href="/{_suffixe_langue(langue)}">{nom}</a>
-  {_liens_legaux(langue)}
-  {_selecteur_langue(langue, chemin)}
+  <a class="marque" href="/{_suffixe_langue(langue, langue_explicite)}">{nom}</a>
 </header>
 <main id="contenu" tabindex="-1">
 <article aria-labelledby="titre-page">
@@ -3127,12 +3440,13 @@ respectés, tu peux introduire une réclamation auprès de la
 libertés), via son site cnil.fr.</p>
 
 <h2>8. Cookies</h2>
-<p>Le site public ne dépose aucun cookie tant que tu ne choisis pas de
-langue avec le sélecteur de langue : il dépose alors un seul cookie de
-préférence, <code>boukibot_langue</code> (ta langue choisie uniquement,
-<code>SameSite=Lax</code>, attribut <code>Secure</code> quand le site
-est en https, 1 an), et la même préférence dans le stockage local de
-ton navigateur. Le dashboard dépose en plus un cookie de session,
+<p>Le site public ne dépose aucun cookie : sa langue suit celle de ton
+navigateur, ou le paramètre <code>?lang=</code> de l'adresse si tu en
+utilises un. Le dashboard dépose un cookie de préférence,
+<code>boukibot_langue</code> (ta langue choisie dans Mon compte
+uniquement, <code>SameSite=Lax</code>, attribut <code>Secure</code>
+quand le site est en https, 1 an), la même préférence dans le stockage
+local de ton navigateur, et un cookie de session,
 <code>boukibot_session</code>, strictement nécessaire à ta
 connexion : il contient un identifiant de session signé, est en
 <code>HttpOnly</code> et <code>SameSite=Lax</code>, avec l'attribut
@@ -3538,12 +3852,13 @@ respected, you may lodge a complaint with the <strong>CNIL</strong>
 website cnil.fr.</p>
 
 <h2>8. Cookies</h2>
-<p>The public website sets no cookie unless you choose a language
-with the language selector: it then stores a single preference cookie,
-<code>boukibot_langue</code> (your chosen language only,
+<p>The public website sets no cookie: its language follows your
+browser's, or the <code>?lang=</code> parameter in the address if you
+use one. The dashboard sets a preference cookie,
+<code>boukibot_langue</code> (your language chosen in My account only,
 <code>SameSite=Lax</code>, <code>Secure</code> when the site is on
-https, 1 year), and the same preference in your browser's local
-storage. The dashboard also sets a session cookie,
+https, 1 year), the same preference in your browser's local storage,
+and a session cookie,
 <code>boukibot_session</code>, strictly necessary for sign-in: it
 contains a signed session ID, is <code>HttpOnly</code> and
 <code>SameSite=Lax</code>, with the <code>Secure</code> attribute when
@@ -3732,26 +4047,35 @@ French courts under the applicable rules may be seized.</p>
 
 async def page_confidentialite(request):
     nom_bot, _icone = _nom_bot_et_icone()
-    langue = _langue_requete(request)
+    langue = _langue_requete(request, automatique=True)
     return _reponse_html(request, _page_legale_html(
         _texte_web("web.legal.titre_confidentialite", langue),
-        _corps_confidentialite(langue), nom_bot, langue, request.path))
+        _corps_confidentialite(langue), nom_bot, langue, request.path,
+        langue_explicite=bool(_code_langue_valide(
+            request.query.get("lang")))),
+        memoriser=False)
 
 
 async def page_mentions_legales(request):
     nom_bot, _icone = _nom_bot_et_icone()
-    langue = _langue_requete(request)
+    langue = _langue_requete(request, automatique=True)
     return _reponse_html(request, _page_legale_html(
         _texte_web("web.legal.titre_mentions", langue),
-        _corps_mentions_legales(langue), nom_bot, langue, request.path))
+        _corps_mentions_legales(langue), nom_bot, langue, request.path,
+        langue_explicite=bool(_code_langue_valide(
+            request.query.get("lang")))),
+        memoriser=False)
 
 
 async def page_conditions(request):
     nom_bot, _icone = _nom_bot_et_icone()
-    langue = _langue_requete(request)
+    langue = _langue_requete(request, automatique=True)
     return _reponse_html(request, _page_legale_html(
         _texte_web("web.legal.titre_conditions", langue),
-        _corps_conditions(langue), nom_bot, langue, request.path))
+        _corps_conditions(langue), nom_bot, langue, request.path,
+        langue_explicite=bool(_code_langue_valide(
+            request.query.get("lang")))),
+        memoriser=False)
 
 
 async def static_legal_css(request):
@@ -3792,6 +4116,10 @@ _CSS_BASE = r"""
   --panneau-voile:color-mix(in srgb,var(--panneau2) 50%,transparent);
   --ombre:0 10px 30px rgba(0,0,0,.35);
   --transition:160ms ease;
+  --scrollbar-epaisseur:.55rem; --menu-z:45;
+  --menu-hauteur:min(18rem,60dvh);
+  --scrollbar-pouce:color-mix(in srgb,var(--vert-fonce) 75%,transparent);
+  --scrollbar-pouce-survol:var(--vert);
 }
 * { box-sizing:border-box; }
 h1, h2, h3, h4, p, ul, ol, figure { margin:0; }
@@ -3822,54 +4150,73 @@ code { background:var(--panneau2); border:1px solid var(--bord);
 .barre { position:sticky; top:0; z-index:10; display:flex;
   align-items:center; gap:var(--espace-3) var(--espace-6); flex-wrap:wrap;
   padding:var(--espace-2) var(--espace-4); background:var(--panneau);
-  justify-content:center;
+  justify-content:flex-start;
   border-bottom:1px solid var(--bord-vert); }
 .marque { display:inline-flex; align-items:center; gap:var(--espace-3);
   min-height:var(--cible); color:var(--vert-clair); font-weight:700; font-size:var(--texte-l);
   text-decoration:none; }
 .marque:hover { color:var(--vert-survol); }
 .logo { width:42px; height:42px; border-radius:50%; flex:none; }
-.barre nav { display:flex; gap:var(--espace-1) var(--espace-4); flex-wrap:wrap; min-width:0;
-  justify-content:center; align-items:center; }
+.barre nav { display:flex; gap:var(--espace-1) var(--espace-2); flex-wrap:wrap; min-width:0;
+  justify-content:flex-start; align-items:center; }
 .barre nav a { display:inline-flex; align-items:center; min-height:var(--cible);
-  padding:var(--espace-1) var(--espace-2); color:var(--texte); text-decoration:none;
-  border-radius:var(--rayon-s);
+  padding:0 var(--espace-4); color:var(--texte); text-decoration:none;
+  border-radius:var(--rayon-rond); white-space:nowrap;
   transition:color var(--transition), background-color var(--transition); }
-.barre nav a:hover { color:var(--vert); }
+.barre nav a:hover { color:var(--vert-clair); background:var(--panneau2); }
+.barre nav a[aria-current="page"] { background:var(--vert);
+  color:var(--sombre); font-weight:700; }
 .liens-legaux { display:flex; flex-wrap:wrap; align-items:center;
   gap:var(--espace-1); }
 .liens-legaux a { display:inline-flex; align-items:center;
-  min-height:var(--cible); padding:var(--espace-1) var(--espace-2); border-radius:var(--rayon-s); }
+  min-height:var(--cible); padding:0 var(--espace-4);
+  border-radius:var(--rayon-rond); white-space:nowrap;
+  color:var(--texte); text-decoration:none; }
+.liens-legaux a:hover { background:var(--panneau2);
+  color:var(--vert-clair); }
+.liens-legaux a[aria-current="page"] { background:var(--vert);
+  color:var(--sombre); font-weight:700; }
 .langue { display:flex; align-items:center; gap:var(--espace-2);
-  flex-wrap:wrap; }
-.langue label { color:var(--muet); font-weight:600; }
-.langue select { min-height:var(--cible); max-width:11rem; }
-.langue button { min-height:var(--cible); padding:var(--espace-1) var(--espace-3); }
+  width:100%; }
+.langue-etiquette { color:var(--muet); font-weight:600; flex:none; }
+.langue .liste-deroulante { flex:1; min-width:0; }
+@media (min-width:721px) {
+  .langue { width:auto; margin-left:auto; }
+  [dir="rtl"] .langue { margin-left:0; margin-right:auto; }
+  .langue .liste-deroulante { flex:none; min-width:12rem; }
+}
 [dir="rtl"] .barre nav, [dir="rtl"] .barre .liens-legaux {
   margin-left:0; margin-right:auto; }
 [dir="rtl"] .lien-evitement { left:auto; right:var(--espace-4); }
 [dir="rtl"] .toast { right:auto; left:var(--espace-4); }
 [dir="rtl"] th, [dir="rtl"] td, [dir="rtl"] caption { text-align:right; }
-.pied-de-page { color:var(--muet);
-  padding:var(--espace-8) var(--espace-4);
-  border-top:1px solid var(--bord-vert-doux);
-  background:var(--panneau); }
-.pied-grille { max-width:var(--largeur); margin:0 auto; display:grid;
-  gap:var(--espace-4) var(--espace-8); align-items:start;
-  grid-template-columns:1fr; }
-.pied-grille > div { display:flex; flex-direction:column;
-  gap:var(--espace-2); align-items:flex-start; }
-.pied-grille h2 { color:var(--vert-clair); font-size:1rem;
-  line-height:1.4; margin:0; }
-.pied-marque { color:var(--vert-clair); font-weight:700;
-  font-size:var(--texte-m); line-height:1.4; margin:0; }
-.pied-de-page .liens-legaux { flex-direction:column;
-  align-items:flex-start; gap:var(--espace-1); }
-.pied-de-page .liens-legaux a { min-height:var(--cible); padding:var(--espace-1) var(--espace-2); }
-.pied-de-page .liens-legaux span { display:none; }
-.pied-de-page p { margin:0; max-width:34rem; }
-.pied-de-page a { display:inline-flex; align-items:center;
-  min-height:var(--cible); }
+.bouton-info { position:fixed; right:var(--espace-4);
+  bottom:var(--espace-4); z-index:48; }
+[dir="rtl"] .bouton-info { right:auto; left:var(--espace-4); }
+.bouton-info summary { width:var(--cible); height:var(--cible);
+  display:grid; place-items:center; border-radius:50%;
+  background:var(--panneau2); color:var(--vert-clair);
+  border:1px solid var(--bord-fort); cursor:pointer;
+  list-style:none; box-shadow:var(--ombre); }
+.bouton-info summary::-webkit-details-marker { display:none; }
+.bouton-info summary:hover {
+  border-color:var(--vert); }
+.bouton-info-panneau { position:absolute; right:0;
+  bottom:calc(var(--cible) + var(--espace-2));
+  display:flex; flex-direction:column; gap:var(--espace-1);
+  min-width:12rem; padding:var(--espace-2);
+  background:var(--panneau); border:1px solid var(--bord-fort);
+  border-radius:var(--rayon-m); box-shadow:var(--ombre); }
+[dir="rtl"] .bouton-info-panneau {
+  right:auto; left:0; }
+.bouton-info-panneau .liens-legaux { flex-direction:column;
+  align-items:stretch; }
+.bouton-info-panneau a { display:flex; align-items:center;
+  min-height:var(--cible); padding:0 var(--espace-3);
+  border-radius:var(--rayon-s); color:var(--texte);
+  text-decoration:none; white-space:nowrap; }
+.bouton-info-panneau a:hover { background:var(--panneau2);
+  color:var(--vert-clair); }
 main { flex:1; width:100%; max-width:var(--largeur); margin:0 auto;
   padding:var(--espace-6) var(--espace-4) var(--espace-9); overflow-wrap:break-word; }
 main:focus { outline:none; }
@@ -3907,21 +4254,35 @@ button.danger:hover { background:var(--erreur-fond); color:var(--erreur); }
 button:disabled, .bouton[aria-disabled="true"] { cursor:not-allowed;
   opacity:.6; transform:none; }
 button[aria-busy="true"] { cursor:progress; }
+/* Boutons d'action : empilés pleine largeur sur mobile, côte à côte
+   sur PC tant que le texte tient, sinon passage à la ligne propre. */
+.actions, .actions-ligne, .modeles { display:flex; flex-direction:column;
+  align-items:stretch; gap:var(--espace-3); width:100%; margin:0; }
+.actions > *, .actions-ligne > *, .modeles > button { width:100%; }
+form > button, form > .bouton { width:100%; }
+@media (min-width:721px) {
+  .actions, .actions-ligne, .modeles { flex-direction:row;
+    flex-wrap:wrap; align-items:center; width:auto; }
+  .actions > *, .actions-ligne > *, .modeles > button {
+    width:auto; flex:0 1 auto; max-width:100%; }
+  form > button, form > .bouton { width:auto; align-self:flex-start;
+    justify-self:start; }
+}
 form { display:flex; flex-direction:column; gap:var(--espace-4); }
 form label { display:flex; flex-direction:column; gap:var(--espace-1); margin:0; color:var(--muet);
   font-weight:600; }
-input, select, textarea { font:inherit; font-size:1rem; color:var(--texte);
+input, textarea { font:inherit; font-size:1rem; color:var(--texte);
   background:var(--fond); border:1px solid var(--bord-fort);
   border-radius:var(--rayon-s); padding:var(--espace-2) var(--espace-3); max-width:100%;
   transition:border-color var(--transition); }
-input, select { min-height:var(--cible); }
-form input, form select, form textarea { display:block; width:100%;
+input { min-height:var(--cible); }
+form input, form textarea { display:block; width:100%;
   margin:0; font-weight:400; }
 textarea { line-height:1.5; resize:vertical; }
 ::placeholder { color:var(--muet); opacity:1; }
-input:hover, select:hover, textarea:hover { border-color:var(--muet); }
-input:focus, select:focus, textarea:focus { border-color:var(--vert); }
-input:user-invalid, textarea:user-invalid, select:user-invalid,
+input:hover, textarea:hover { border-color:var(--muet); }
+input:focus, textarea:focus { border-color:var(--vert); }
+input:user-invalid, textarea:user-invalid,
 [aria-invalid="true"] { border-color:var(--erreur);
   box-shadow:inset 0 0 0 1px var(--erreur); }
 fieldset { border:1px solid var(--bord); border-radius:var(--rayon-s);
@@ -3944,7 +4305,9 @@ label.case input:checked { background:var(--vert);
   border-color:var(--vert); }
 label.case input:checked::after { transform:translateX(1.25rem);
   background:var(--sombre); }
-.tableau-conteneur { overflow-x:auto; -webkit-overflow-scrolling:touch; }
+.tableau-conteneur { overflow-x:auto; -webkit-overflow-scrolling:touch;
+  border-radius:var(--rayon-m); padding-bottom:var(--espace-2);
+  scroll-padding-inline:var(--espace-3); }
 .tableau-conteneur table { min-width:520px; }
 table { width:100%; border-collapse:collapse; }
 caption { text-align:left; }
@@ -3955,8 +4318,14 @@ tbody tr { transition:background-color var(--transition); }
 tbody tr:hover { background:var(--panneau2); }
 .liste { list-style:none; padding:0; margin:0; display:flex;
   flex-direction:column; gap:var(--espace-1); }
-.liste li { display:flex; gap:var(--espace-3); align-items:center; flex-wrap:wrap;
-  padding:var(--espace-2) 0; border-bottom:1px solid var(--bord); }
+.liste li { display:flex; flex-direction:column; gap:var(--espace-3);
+  align-items:stretch; padding:var(--espace-2) 0;
+  border-bottom:1px solid var(--bord); }
+.liste li > button { width:100%; }
+@media (min-width:721px) {
+  .liste li { flex-direction:row; align-items:center; flex-wrap:wrap; }
+  .liste li > button { width:auto; flex:0 1 auto; }
+}
 .liste .grandit { flex:1; min-width:min(220px,100%); }
 .etat-vide, .etat-chargement { color:var(--muet); padding:var(--espace-4);
   border:1px dashed var(--bord-fort); border-radius:var(--rayon-m);
@@ -3985,48 +4354,143 @@ tbody tr:hover { background:var(--panneau2); }
   to { opacity:1; transform:translateY(0); }
 }
 
+
+/* Barres de défilement : invisibles au tactile (le geste suffit,
+   aucun encombrement permanent sur mobile), fines et dans le thème
+   à la souris. Le pouce est arrondi et détaché des bords par une
+   bordure transparente ; la piste s'arrête avant les coins arrondis
+   des panneaux pour ne jamais les traverser. */
+html, textarea, .tableau-conteneur, .selecteur-liste,
+.liste-options, .panneau-emojis, .sim-liste, .onglets, .rail {
+  scrollbar-width:none; -ms-overflow-style:none;
+  overscroll-behavior:contain; }
+html::-webkit-scrollbar, textarea::-webkit-scrollbar,
+.tableau-conteneur::-webkit-scrollbar,
+.selecteur-liste::-webkit-scrollbar,
+.liste-options::-webkit-scrollbar,
+.panneau-emojis::-webkit-scrollbar, .sim-liste::-webkit-scrollbar,
+.onglets::-webkit-scrollbar, .rail::-webkit-scrollbar {
+  width:0; height:0; display:none; }
+@media (hover:hover) and (pointer:fine) {
+  html, textarea, .tableau-conteneur, .selecteur-liste,
+  .liste-options, .panneau-emojis, .sim-liste, .onglets, .rail {
+    scrollbar-width:thin;
+    scrollbar-color:var(--scrollbar-pouce) transparent; }
+  /* Gouttière réservée : le contenu ne saute pas quand la barre
+     apparaît, et reste espacé d'elle. */
+  textarea, .selecteur-liste, .liste-options, .panneau-emojis,
+  .sim-liste, .onglets { scrollbar-gutter:stable; }
+  html::-webkit-scrollbar, textarea::-webkit-scrollbar,
+  .tableau-conteneur::-webkit-scrollbar,
+  .selecteur-liste::-webkit-scrollbar,
+  .liste-options::-webkit-scrollbar,
+  .panneau-emojis::-webkit-scrollbar, .sim-liste::-webkit-scrollbar,
+  .onglets::-webkit-scrollbar, .rail::-webkit-scrollbar {
+    width:var(--scrollbar-epaisseur);
+    height:var(--scrollbar-epaisseur); display:block; }
+  html::-webkit-scrollbar-track, textarea::-webkit-scrollbar-track,
+  .tableau-conteneur::-webkit-scrollbar-track,
+  .selecteur-liste::-webkit-scrollbar-track,
+  .liste-options::-webkit-scrollbar-track,
+  .panneau-emojis::-webkit-scrollbar-track,
+  .sim-liste::-webkit-scrollbar-track,
+  .onglets::-webkit-scrollbar-track, .rail::-webkit-scrollbar-track {
+    background:transparent; border-radius:var(--rayon-rond); }
+  /* Piste verticale : marge haute/basse = rayon du panneau. */
+  textarea::-webkit-scrollbar-track,
+  .selecteur-liste::-webkit-scrollbar-track,
+  .liste-options::-webkit-scrollbar-track,
+  .panneau-emojis::-webkit-scrollbar-track,
+  .sim-liste::-webkit-scrollbar-track,
+  .onglets::-webkit-scrollbar-track {
+    margin-block:var(--rayon-m); }
+  /* Piste horizontale : marge gauche/droite = rayon du panneau. */
+  .tableau-conteneur::-webkit-scrollbar-track,
+  .rail::-webkit-scrollbar-track { margin-inline:var(--rayon-l); }
+  html::-webkit-scrollbar-thumb, textarea::-webkit-scrollbar-thumb,
+  .tableau-conteneur::-webkit-scrollbar-thumb,
+  .selecteur-liste::-webkit-scrollbar-thumb,
+  .liste-options::-webkit-scrollbar-thumb,
+  .panneau-emojis::-webkit-scrollbar-thumb,
+  .sim-liste::-webkit-scrollbar-thumb,
+  .onglets::-webkit-scrollbar-thumb, .rail::-webkit-scrollbar-thumb {
+    background:var(--scrollbar-pouce);
+    border:2px solid transparent; background-clip:padding-box;
+    border-radius:var(--rayon-rond); min-height:2.5rem; min-width:2.5rem; }
+  html::-webkit-scrollbar-thumb:hover,
+  textarea::-webkit-scrollbar-thumb:hover,
+  .tableau-conteneur::-webkit-scrollbar-thumb:hover,
+  .selecteur-liste::-webkit-scrollbar-thumb:hover,
+  .liste-options::-webkit-scrollbar-thumb:hover,
+  .panneau-emojis::-webkit-scrollbar-thumb:hover,
+  .sim-liste::-webkit-scrollbar-thumb:hover,
+  .onglets::-webkit-scrollbar-thumb:hover,
+  .rail::-webkit-scrollbar-thumb:hover {
+    background:var(--scrollbar-pouce-survol);
+    background-clip:padding-box; }
+  html::-webkit-scrollbar-corner, textarea::-webkit-scrollbar-corner,
+  .tableau-conteneur::-webkit-scrollbar-corner,
+  .selecteur-liste::-webkit-scrollbar-corner,
+  .liste-options::-webkit-scrollbar-corner,
+  .panneau-emojis::-webkit-scrollbar-corner,
+  .sim-liste::-webkit-scrollbar-corner,
+  .onglets::-webkit-scrollbar-corner, .rail::-webkit-scrollbar-corner {
+    background:transparent; }
+}
+
 /* Sélecteurs rôles/salons façon panel : recherche, chips, couleurs. */
-.champ-selecteur { display:flex; flex-direction:column; gap:var(--espace-1);
-  min-width:0; }
+.champ-selecteur { position:relative; display:flex;
+  flex-direction:column; gap:var(--espace-1); min-width:0; }
+.champ-selecteur:focus-within, .champ-liste:focus-within { z-index:46; }
 .etiquette-selecteur { color:var(--muet); font-weight:600; }
 .selecteur { position:relative; display:flex; flex-direction:column;
   gap:var(--espace-1); min-width:0; }
-.selecteur-boite { display:flex; flex-wrap:wrap; gap:var(--espace-2);
-  align-items:center; min-height:var(--cible);
-  padding:var(--espace-1) var(--espace-2);
+.selecteur-boite { display:flex; flex-wrap:nowrap; gap:var(--espace-2);
+  align-items:center; height:calc(var(--cible) + var(--espace-4));
+  overflow-x:auto; overflow-y:hidden; scrollbar-width:none;
+  scroll-padding-inline:var(--espace-2);
+  padding:var(--espace-2);
   background:var(--fond); border:1px solid var(--bord-fort);
   border-radius:var(--rayon-s); }
+.selecteur-boite::-webkit-scrollbar { display:none; }
 .selecteur-boite:focus-within { outline:3px solid var(--vert);
   outline-offset:2px; }
-.selecteur-recherche { flex:1 1 8rem; min-width:0; border:0 !important;
+.selecteur-recherche { flex:1 0 8rem; min-width:8rem; border:0 !important;
   background:transparent !important; padding:var(--espace-1) !important;
   min-height:calc(var(--cible) - var(--espace-2)) !important; }
 .selecteur-recherche:focus-visible { outline:none; }
 .chip { display:inline-flex; align-items:center; gap:var(--espace-2);
-  max-width:100%; padding:var(--espace-1) var(--espace-2);
+  flex:none; height:var(--cible); white-space:nowrap;
+  padding:0 var(--espace-2) 0 var(--espace-3);
   background:var(--panneau2); border:1px solid var(--bord-vert);
   border-radius:var(--rayon-rond); color:var(--texte);
-  font-size:var(--texte-s); font-weight:600; overflow-wrap:anywhere; }
+  font-size:var(--texte-s); font-weight:600; }
 .chip.introuvable { border-color:var(--rouge); color:var(--erreur); }
-.chip-retirer { min-height:32px; min-width:32px; padding:0;
+.chip-retirer { min-height:var(--cible); min-width:var(--cible);
+  height:var(--cible); width:var(--cible); flex:none; padding:0;
   border:0; background:transparent; color:var(--muet);
   border-radius:var(--rayon-rond); font-weight:800; }
 .chip-retirer:hover { color:var(--rouge); }
 .pastille-role { width:.8rem; height:.8rem; border-radius:50%; flex:none;
   background:var(--muet); border:1px solid var(--bord-fort); }
 .icone-salon { flex:none; color:var(--vert-clair); font-weight:700; }
-.selecteur-liste { position:absolute; z-index:30; top:calc(100% + var(--espace-1));
-  left:0; right:0; max-height:16rem; overflow-y:auto; margin:0;
-  padding:var(--espace-1); list-style:none; background:var(--panneau);
+.selecteur-liste { position:absolute; z-index:var(--menu-z);
+  top:calc(100% + var(--espace-1)); left:0; right:0;
+  max-height:var(--menu-hauteur); overflow-y:auto; margin:0;
+  padding:var(--espace-2); list-style:none; background:var(--panneau);
   border:1px solid var(--bord-fort); border-radius:var(--rayon-m);
-  box-shadow:var(--ombre); scrollbar-width:thin; }
+  box-shadow:var(--ombre); }
 .selecteur-liste[hidden] { display:none; }
 .selecteur-option { display:flex; align-items:center; gap:var(--espace-2);
-  min-height:var(--cible); padding:var(--espace-2);
-  border-radius:var(--rayon-s); cursor:pointer; overflow-wrap:anywhere; }
+  height:var(--cible); min-height:var(--cible);
+  padding:0 var(--espace-3); border-radius:var(--rayon-s);
+  cursor:pointer; white-space:nowrap; overflow-wrap:anywhere; }
 .selecteur-option[aria-selected="true"] { background:var(--panneau2);
   color:var(--vert-clair); }
-.selecteur-option .muet { font-size:var(--texte-xs); }
+.selecteur-option > span { min-width:0; overflow:hidden;
+  text-overflow:ellipsis; white-space:nowrap; }
+.selecteur-option .muet { font-size:var(--texte-xs); flex:0 1 auto; }
+.selecteur-option .avertissement { flex:none; }
 .selecteur-option .avertissement { color:var(--erreur);
   font-size:var(--texte-xs); font-weight:700; }
 .selecteur-vide { padding:var(--espace-3); color:var(--muet); }
@@ -4036,13 +4500,103 @@ tbody tr:hover { background:var(--panneau2); }
   background:var(--erreur-fond); border:1px solid var(--rouge);
   border-radius:var(--rayon-m); color:var(--texte); }
 .alerte-hierarchie[hidden] { display:none; }
+/* Listes déroulantes maison : bouton + options dans le thème,
+   aucun contrôle natif. */
+.champ-liste { position:relative; display:flex;
+  flex-direction:column; gap:var(--espace-1); min-width:0; }
+.liste-deroulante { position:relative; min-width:0; }
+.liste-bouton { width:100%; height:var(--cible);
+  justify-content:space-between; padding:0 var(--espace-3);
+  border-radius:var(--rayon-s); background:var(--fond);
+  border-color:var(--bord-fort); font-weight:400; text-align:left; }
+.liste-bouton:hover { color:var(--texte); border-color:var(--muet); }
+.liste-bouton[aria-expanded="true"] { border-color:var(--vert); }
+.liste-bouton:disabled { opacity:.6; }
+.liste-valeur { display:flex; align-items:center; gap:var(--espace-2);
+  min-width:0; overflow:hidden; text-overflow:ellipsis;
+  white-space:nowrap; }
+.liste-valeur > span:last-child { overflow:hidden;
+  text-overflow:ellipsis; }
+.drapeau-langue { flex:none; width:24px; height:16px;
+  border-radius:3px; overflow:hidden; color:var(--vert-clair);
+  box-shadow:inset 0 0 0 1px rgba(255,255,255,.28); }
+.drapeau-langue svg { display:block; width:100%; height:100%; }
+.liste-fleche { flex:none; color:var(--vert-clair);
+  transition:transform var(--transition); }
+.liste-bouton[aria-expanded="true"] .liste-fleche {
+  transform:rotate(180deg); }
+.liste-options { position:absolute; z-index:var(--menu-z);
+  top:calc(100% + var(--espace-1)); left:0; right:0;
+  max-height:var(--menu-hauteur); overflow-y:auto;
+  display:flex; flex-direction:column; gap:var(--espace-1);
+  padding:var(--espace-2);
+  background:var(--panneau); border:1px solid var(--bord-fort);
+  border-radius:var(--rayon-m); box-shadow:var(--ombre); }
+.liste-options[hidden] { display:none; }
+.liste-options.vers-haut, .selecteur-liste.vers-haut {
+  top:auto; bottom:calc(100% + var(--espace-1)); }
+.liste-option { width:100%; height:var(--cible); min-height:var(--cible);
+  padding:0 var(--espace-3); justify-content:space-between;
+  border:0; background:transparent; border-radius:var(--rayon-s);
+  font-weight:400; text-align:left; }
+.liste-option:hover, .liste-option:focus-visible {
+  background:var(--panneau2); color:var(--vert-clair); }
+.liste-option[aria-selected="true"] { background:var(--panneau2);
+  color:var(--vert-clair); font-weight:700; }
+.liste-option .liste-coche { visibility:hidden; color:var(--vert);
+  font-weight:800; flex:none; }
+.liste-option[aria-selected="true"] .liste-coche { visibility:visible; }
+.liste-option-texte { display:flex; align-items:center;
+  gap:var(--espace-2); min-width:0; overflow-wrap:anywhere; }
+/* Sélecteur d'emojis : natifs Discord + personnalisés du serveur. */
+.champ-emoji { display:flex; gap:var(--espace-2); align-items:stretch;
+  height:var(--cible); }
+.champ-emoji input { flex:1; min-width:0; height:var(--cible); }
+.bouton-emoji svg { display:block; }
+.bouton-emoji { flex:none; width:var(--cible); height:var(--cible);
+  padding:0;
+  font-size:var(--texte-l); border-radius:var(--rayon-s); }
+.apercu-emoji { display:inline-flex; align-items:center;
+  justify-content:center; flex:none; width:var(--cible);
+  height:var(--cible);
+  font-size:var(--texte-l); }
+.apercu-emoji img { width:28px; height:28px; object-fit:contain; }
+.panneau-emojis { position:fixed; z-index:47;
+  width:min(22rem,calc(100vw - 2rem)); max-height:var(--menu-hauteur);
+  overflow-y:auto; display:flex; flex-direction:column;
+  gap:var(--espace-3); padding:var(--espace-3);
+  background:var(--panneau); border:1px solid var(--bord-fort);
+  border-radius:var(--rayon-m); box-shadow:var(--ombre); }
+.panneau-emojis[hidden] { display:none; }
+.panneau-emojis h3 { color:var(--muet); font-size:var(--texte-xs);
+  text-transform:uppercase; letter-spacing:.04em; }
+.grille-emojis { display:grid; gap:var(--espace-1);
+  grid-template-columns:repeat(auto-fill,minmax(var(--cible),1fr)); }
+.grille-emojis button { height:var(--cible); min-height:var(--cible);
+  padding:var(--espace-1); border:0;
+  background:transparent; border-radius:var(--rayon-s);
+  font-size:1.4rem; }
+.grille-emojis button:hover, .grille-emojis button:focus-visible {
+  background:var(--panneau2); }
+.grille-emojis img { width:28px; height:28px; object-fit:contain;
+  display:block; margin:auto; }
+/* Confirmation maison (remplace confirm natif). */
+.voile-confirmation { position:fixed; inset:0; z-index:50;
+  display:flex; align-items:center; justify-content:center;
+  padding:var(--espace-4); background:rgba(0,0,0,.6); }
+.voile-confirmation[hidden] { display:none; }
+.modale-confirmation { width:100%; max-width:28rem;
+  display:flex; flex-direction:column; gap:var(--espace-4);
+  padding:var(--espace-5); background:var(--panneau);
+  border:1px solid var(--bord-fort); border-radius:var(--rayon-l);
+  box-shadow:var(--ombre); animation:apparition 200ms ease both; }
+.modale-confirmation h2 { color:var(--vert-clair);
+  font-size:var(--texte-l); }
 @media (min-width:721px) {
   .barre { padding:var(--espace-2) var(--espace-6);
     justify-content:flex-start; }
   .barre nav { margin-left:auto; justify-content:flex-start; }
   [dir="rtl"] .barre nav { margin-left:0; margin-right:auto; }
-  .pied-grille {
-    grid-template-columns:minmax(0,2fr) minmax(0,1fr) minmax(0,1fr); }
   .grille {
     grid-template-columns:repeat(auto-fit,minmax(min(280px,100%),1fr)); }
   .toast { left:auto; max-width:min(30rem,calc(100vw - 2rem)); }
@@ -4054,7 +4608,7 @@ tbody tr:hover { background:var(--panneau2); }
     transition:none !important; }
 }
 @media (forced-colors: active) {
-  button, .bouton, input, select, textarea, .carte, .toast {
+  button, .bouton, input, textarea, .carte, .toast {
     border:1px solid ButtonText; }
   :focus-visible { outline:3px solid Highlight; }
 }
@@ -4064,7 +4618,9 @@ _CSS_LEGAL_SPECIFIQUE = r"""
 article { max-width:var(--largeur-texte); margin-inline:auto;
   display:flex; flex-direction:column; gap:var(--espace-4); }
 article > * { margin:0; }
-.barre .liens-legaux { justify-content:center; }
+.barre { flex-wrap:wrap; gap:var(--espace-2) var(--espace-3);
+  padding:var(--espace-2) var(--espace-3); }
+main { padding:var(--espace-4) var(--espace-3) var(--espace-8); }
 article { background:var(--panneau); border:1px solid var(--bord);
   border-radius:var(--rayon-l); padding:var(--espace-5); }
 h1 { color:var(--vert); line-height:1.2; }
@@ -4072,13 +4628,13 @@ h2 { color:var(--vert); margin-top:var(--espace-3); line-height:1.3; }
 .maj { color:var(--muet); }
 article li + li { margin-top:var(--espace-2); }
 @media (min-width:721px) {
-  .barre .liens-legaux { margin-left:auto; justify-content:flex-start; }
-  [dir="rtl"] .barre .liens-legaux { margin-left:0; margin-right:auto; }
+  .barre { padding:var(--espace-2) var(--espace-6); }
+  main { padding:var(--espace-6) var(--espace-4) var(--espace-9); }
   article { padding:var(--espace-6) var(--espace-7); }
 }
 @media print {
   body { background:#fff; color:#000; }
-  .barre, .pied-de-page, .lien-evitement {
+  .barre, .bouton-info, .lien-evitement {
     display:none; }
   article { background:#fff; border:none; }
   h1, h2, a, code { color:#000; }
@@ -4090,12 +4646,14 @@ _CSS_LEGAL = _CSS_BASE + _CSS_LEGAL_SPECIFIQUE
 
 
 def _page_publique_html(nom_bot, icone, url_invitation, url_admin,
-                        langue="fr", chemin="/"):
+                        langue="fr", chemin="/", langue_explicite=False):
     nom = html.escape(nom_bot)
     img = (f'<img class="logo" src="{html.escape(icone, quote=True)}" '
            f'alt="">') if icone else ""
     invitation = html.escape(url_invitation, quote=True)
-    admin = html.escape(_avec_langue(url_admin, langue), quote=True)
+    admin = html.escape(_avec_langue(url_admin, langue,
+                                     toujours=langue_explicite),
+                        quote=True)
     t = lambda cle, **v: _t_html(cle, langue, **v)  # noqa: E731
     brut = lambda cle, **v: _texte_web(cle, langue, **v)  # noqa: E731
     # Descriptions des commandes : clés web.public.commande.<slug>,
@@ -4163,6 +4721,9 @@ def _page_publique_html(nom_bot, icone, url_invitation, url_admin,
         ("/admin monnaie", "admin_monnaie",
          "Nom, emoji et pluriel de la monnaie",
          "Currency name, emoji and plural"),
+        ("/admin apercu", "admin_apercu",
+         "Aperçu de démonstration générique (gérants)",
+         "Generic demo preview (managers)"),
         ("/annonce maintenance", "annonce_maintenance",
          "Annonces du bot (gérants)", "Bot announcements (managers)"),
         ("/post publier", "post_publier", "Créer un post RP/HRP",
@@ -4185,10 +4746,8 @@ def _page_publique_html(nom_bot, icone, url_invitation, url_admin,
         f'{_t_html("web.public.commande." + slug, langue, (fr, en))}'
         f'</span></li>'
         for commande, slug, fr, en in commandes)
-    pied = _pied_de_page_html(
-        nom, t("web.commun.pied_public"),
-        f'<p><a href="{admin}">{t("web.commun.espace_gerants")}</a> · '
-        f'{brut("web.commun.pied_aide_help")}</p>', langue=langue)
+    pied = _pied_de_page_html(nom, langue=langue, chemin=chemin,
+                              langue_explicite=langue_explicite)
     return f"""<!doctype html>
 <html {_attributs_html(langue)}>
 <head>
@@ -4206,15 +4765,8 @@ def _page_publique_html(nom_bot, icone, url_invitation, url_admin,
 <body>
 <a class="lien-evitement" href="#contenu">{t('web.commun.aller_contenu')}</a>
 <header class="barre">
-  <a class="marque" href="/{_suffixe_langue(langue)}">{img}<span>{nom}</span></a>
-  <nav aria-label="{t('web.commun.nav_principale')}">
-    <a href="#fonctionnalites">{t('web.commun.fonctionnalites')}</a>
-    <a href="#commandes">{t('web.commun.commandes')}</a>
-    <a href="#panel">{t('web.commun.panel')}</a>
-    <a href="/statut{_suffixe_langue(langue)}">{t('web.commun.statut')}</a>
-    <a class="lien-admin" href="{admin}">{t('web.commun.espace_gerants')}</a>
-  </nav>
-  {_selecteur_langue(langue, chemin)}
+  <a class="marque" href="/{_suffixe_langue(langue, langue_explicite)}">{img}<span>{nom}</span></a>
+  {_bouton_gerants(admin, langue)}
 </header>
 <main id="contenu" tabindex="-1">
   <section class="hero" aria-labelledby="titre-hero">
@@ -4335,16 +4887,17 @@ def _page_publique_html(nom_bot, icone, url_invitation, url_admin,
 
 
 def _page_statut_html(nom_bot, icone, etat, url_admin, langue="fr",
-                      chemin="/statut"):
+                      chemin="/statut", langue_explicite=False):
     nom = html.escape(nom_bot)
     img = (f'<img class="logo" src="{html.escape(icone, quote=True)}" '
            f'alt="">') if icone else ""
-    admin = html.escape(_avec_langue(url_admin, langue), quote=True)
+    admin = html.escape(_avec_langue(url_admin, langue,
+                                     toujours=langue_explicite),
+                        quote=True)
     t = lambda cle, **v: _t_html(cle, langue, **v)  # noqa: E731
-    pied = _pied_de_page_html(
-        nom, t("web.commun.pied_public"),
-        f'<p><a href="{admin}">{t("web.commun.espace_gerants")}</a></p>',
-        langue=langue)
+    suffixe = _suffixe_langue(langue, langue_explicite)
+    pied = _pied_de_page_html(nom, langue=langue, chemin=chemin,
+                              langue_explicite=langue_explicite)
     partiel = "" if etat["etat"] == "en ligne" else " partiel"
     etats = {"en ligne": "web.statut.en_ligne",
              "partiellement en ligne": "web.statut.partiellement",
@@ -4359,8 +4912,9 @@ def _page_statut_html(nom_bot, icone, etat, url_admin, langue="fr",
             "web.statut.connecte" if shard["connecte"]
             else "web.statut.deconnecte", langue)
         lignes.append(
-            f"<tr><td>Shard {shard['id']}</td><td>{latence}</td>"
-            f"<td>{html.escape(etat_shard)}</td></tr>")
+            f'<div class="statut-carte"><p>Shard {shard["id"]}</p>'
+            f'<p class="valeur">{latence}</p>'
+            f"<p>{html.escape(etat_shard)}</p></div>")
     version = (f'<div class="statut-carte"><p>{t("web.statut.version")}</p>'
                f'<p class="valeur">{html.escape(etat["commit"])}</p></div>'
                if etat["commit"] else "")
@@ -4372,7 +4926,6 @@ def _page_statut_html(nom_bot, icone, etat, url_admin, langue="fr",
         duree = statut_bot.formater_duree(etat["uptime_secondes"], langue)
     except TypeError:  # ancienne signature sans langue
         duree = statut_bot.formater_duree(etat["uptime_secondes"])
-    suffixe = _suffixe_langue(langue)
     return f"""<!doctype html>
 <html {_attributs_html(langue)}>
 <head>
@@ -4390,14 +4943,7 @@ def _page_statut_html(nom_bot, icone, etat, url_admin, langue="fr",
 <a class="lien-evitement" href="#contenu">{t('web.commun.aller_contenu')}</a>
 <header class="barre">
   <a class="marque" href="/{suffixe}">{img}<span>{nom}</span></a>
-  <nav aria-label="{t('web.commun.nav_principale')}">
-    <a href="/{suffixe}#fonctionnalites">{t('web.commun.fonctionnalites')}</a>
-    <a href="/{suffixe}#commandes">{t('web.commun.commandes')}</a>
-    <a href="/{suffixe}#panel">{t('web.commun.panel')}</a>
-    <a href="/statut{suffixe}" aria-current="page">{t('web.commun.statut')}</a>
-    <a class="lien-admin" href="{admin}">{t('web.commun.espace_gerants')}</a>
-  </nav>
-  {_selecteur_langue(langue, chemin)}
+  {_bouton_gerants(admin, langue)}
 </header>
 <main id="contenu" tabindex="-1">
   <section class="hero" aria-labelledby="titre-statut">
@@ -4413,11 +4959,7 @@ def _page_statut_html(nom_bot, icone, etat, url_admin, langue="fr",
       {version}
     </div>
     <h2>Shards</h2>
-    <table class="statut-table">
-      <thead><tr><th scope="col">Shard</th><th scope="col">{t('web.statut.latence')}</th>
-      <th scope="col">{t('web.statut.etat')}</th></tr></thead>
-      <tbody>{''.join(lignes)}</tbody>
-    </table>
+    <div class="statut-grille">{''.join(lignes)}</div>
     <p class="muet">{_texte_web('web.statut.verifie', langue, date=verifie)}</p>
   </section>
 </main>
@@ -4428,30 +4970,44 @@ def _page_statut_html(nom_bot, icone, etat, url_admin, langue="fr",
 
 
 _CSS_PUBLIC_SPECIFIQUE = r"""
-.barre nav .lien-admin { border:1px solid var(--rouge-fonce);
-  border-radius:var(--rayon-rond); padding:var(--espace-1) var(--espace-4); color:var(--rouge); }
-.barre nav .lien-admin:hover { border-color:var(--rouge); }
-.hero { padding:clamp(var(--espace-4),4vw,var(--espace-7)) 0 var(--espace-4);
+/* Même langage que le dashboard : cartes arrondies, rien de brut
+   ni de pleine largeur collé aux bords, surtout sur mobile.
+   En-tête simple : marque à gauche, bouton « Connexion »
+   style connexion à droite, bordure verte accueillante (jamais
+   rouge), secondaire face au bouton principal du héros. */
+.barre .bouton-gerants { margin-left:auto; flex:none;
+  border-color:var(--bord-vert); color:var(--vert-clair);
+  white-space:nowrap; }
+[dir="rtl"] .barre .bouton-gerants { margin-left:0; margin-right:auto; }
+.barre .bouton-gerants:hover { border-color:var(--vert);
+  background:var(--succes-fond); color:var(--vert-clair); }
+.barre .bouton-gerants svg { flex:none; }
+main { padding:var(--espace-4) var(--espace-3) var(--espace-8);
+  display:flex; flex-direction:column; gap:var(--espace-4); }
+.hero { padding:var(--espace-5) var(--espace-4);
   display:flex; flex-direction:column; gap:var(--espace-4);
-  align-items:flex-start; }
+  align-items:flex-start; background:var(--panneau);
+  border:1px solid var(--bord); border-radius:var(--rayon-l); }
+.hero .actions { width:100%; }
 .hero h1 { font-size:clamp(1.9rem,5vw,2.9rem); line-height:1.12;
   margin:0; }
 .hero .accent { color:var(--vert-clair); }
 .accroche { color:var(--muet); font-size:var(--texte-m); max-width:42rem;
   margin:0; }
-.actions { display:flex; gap:var(--espace-3); flex-wrap:wrap; margin:0; }
-.actions { width:100%; }
-.actions .bouton { padding:var(--espace-3) var(--espace-6); width:100%; }
+.actions .bouton { padding:var(--espace-3) var(--espace-6); }
+#fonctionnalites { display:flex; flex-direction:column;
+  gap:var(--espace-4); scroll-margin-top:7.5rem; }
 .fonction { display:grid; grid-template-columns:1fr;
-  gap:var(--espace-5); align-items:center; padding:var(--espace-6) 0;
-  border-top:1px solid var(--bord); scroll-margin-top:var(--espace-10); }
+  gap:var(--espace-5); align-items:center; padding:var(--espace-5) var(--espace-4);
+  background:var(--panneau); border:1px solid var(--bord);
+  border-radius:var(--rayon-l); scroll-margin-top:var(--espace-10); }
 .fonction.inverse > div:first-child { order:0; }
 .fonction > div { display:flex; flex-direction:column;
-  gap:var(--espace-3); align-items:flex-start; }
+  gap:var(--espace-3); align-items:stretch; min-width:0; }
 .fonction h2 { margin:0;
   font-size:clamp(1.4rem,3vw,1.8rem); }
 .fonction p { color:var(--muet); margin:0; max-width:30rem; }
-.apercu { background:var(--panneau); border:1px solid var(--bord);
+.apercu { background:var(--fond); border:1px solid var(--bord);
   border-radius:var(--rayon-l); padding:var(--espace-4);
   display:flex; flex-direction:column; gap:var(--espace-2); }
 .apercu-auteur { font-weight:700; margin:0; }
@@ -4467,7 +5023,8 @@ _CSS_PUBLIC_SPECIFIQUE = r"""
 .apercu-embed p { margin:0; }
 .apercu-embed .apercu-titre { font-weight:700;
   color:var(--vert-clair); margin:0; }
-.panel { border-top:1px solid var(--bord); }
+.panel { background:var(--panneau); border:1px solid var(--bord);
+  border-radius:var(--rayon-l); padding:var(--espace-5) var(--espace-4); }
 .statut-etat { display:flex; align-items:center; gap:var(--espace-2);
   font-size:var(--texte-l); font-weight:700; margin:0; }
 .statut-etat .point { flex:none; width:.7rem; height:.7rem;
@@ -4476,23 +5033,21 @@ _CSS_PUBLIC_SPECIFIQUE = r"""
 .statut-grille { display:grid; gap:var(--espace-3);
   grid-template-columns:1fr;
   margin:0; width:100%; }
-.statut-carte { background:var(--panneau); border:1px solid var(--bord);
+.statut-carte { background:var(--fond); border:1px solid var(--bord);
   border-radius:var(--rayon-l); padding:var(--espace-4);
   display:flex; flex-direction:column; gap:var(--espace-1); }
 .statut-carte p { margin:0; color:var(--muet); }
 .statut-carte .valeur { color:var(--texte); font-size:1.5rem;
   font-weight:700; }
-.statut-table { display:block; overflow-x:auto; width:100%;
-  border-collapse:collapse; max-width:42rem; }
-.statut-table th, .statut-table td { text-align:left;
-  padding:var(--espace-2) var(--espace-3);
-  border-bottom:1px solid var(--bord); }
-.statut-table th { color:var(--muet); font-weight:600; }
 .panel .accroche { max-width:42rem; }
-.section { padding:var(--espace-7) 0 0; scroll-margin-top:var(--espace-10);
-  display:flex; flex-direction:column; gap:var(--espace-4); }
+.section { padding:var(--espace-5) var(--espace-4);
+  scroll-margin-top:var(--espace-10);
+  display:flex; flex-direction:column; gap:var(--espace-4);
+  background:var(--panneau); border:1px solid var(--bord);
+  border-radius:var(--rayon-l); }
+.section.panel { padding:var(--espace-5) var(--espace-4); }
 .section h2 { margin:0; font-size:clamp(1.4rem,3vw,1.8rem); }
-.sim-discord { max-width:42rem; background:var(--panneau);
+.sim-discord { width:100%; background:var(--fond);
   border:1px solid var(--bord); border-radius:var(--rayon-l);
   padding:var(--espace-4); display:grid; gap:var(--espace-3); }
 .sim-discord[hidden] { display:none; }
@@ -4519,13 +5074,9 @@ _CSS_PUBLIC_SPECIFIQUE = r"""
 .sim-auto-titre { margin:0; padding:var(--espace-2) var(--espace-4); font-weight:700;
   color:var(--vert-clair); border-bottom:1px solid var(--bord);
   font-size:var(--texte-xs); text-transform:uppercase; letter-spacing:.04em; }
-.sim-liste { list-style:none; margin:0; padding:var(--espace-1);
+.sim-liste { list-style:none; margin:0; padding:var(--espace-2);
   max-height:16rem; overflow-y:auto; overscroll-behavior:contain;
-  scrollbar-width:thin; scrollbar-color:var(--vert-fonce) transparent; }
-.sim-liste::-webkit-scrollbar { width:.45rem; }
-.sim-liste::-webkit-scrollbar-track { background:transparent; }
-.sim-liste::-webkit-scrollbar-thumb { background:var(--vert-fonce);
-  border-radius:var(--rayon-rond); }
+  scroll-padding-block:var(--espace-2); }
 .sim-liste li { display:grid; gap:var(--espace-1); padding:var(--espace-2) var(--espace-3);
   border-radius:var(--rayon-s); cursor:pointer; min-height:var(--cible);
   align-content:center; }
@@ -4545,7 +5096,7 @@ _CSS_PUBLIC_SPECIFIQUE = r"""
 .sim-saisie input:focus { border:none; outline:none; }
 .sim-saisie:focus-within { border-color:var(--vert);
   outline:2px solid var(--vert); outline-offset:1px; }
-.repli-commandes { max-width:42rem; margin:0; display:flex;
+.repli-commandes { width:100%; margin:0; display:flex;
   flex-direction:column; gap:var(--espace-2); }
 .repli-commandes summary { cursor:pointer; color:var(--vert-clair);
   font-weight:600; min-height:var(--cible); display:flex; align-items:center; }
@@ -4555,17 +5106,32 @@ _CSS_PUBLIC_SPECIFIQUE = r"""
   align-items:baseline; padding:var(--espace-2) var(--espace-3); background:var(--panneau);
   border:1px solid var(--bord); border-radius:var(--rayon-l); }
 .liste-repli span { color:var(--muet); font-size:var(--texte-s); }
+/* Mobile : en-tête compact (marque + bouton gérants) pour que le
+   bouton d'ajout du héros reste visible. */
+.barre { gap:var(--espace-1) var(--espace-3);
+  padding:var(--espace-1) var(--espace-3); }
+.barre .marque { font-size:var(--texte-m); }
+.barre .logo { width:34px; height:34px; }
+.section, .fonction { scroll-margin-top:7.5rem; }
+@media (min-width:721px) {
+  .barre { gap:var(--espace-3) var(--espace-6);
+    padding:var(--espace-2) var(--espace-6); }
+  .barre .marque { font-size:var(--texte-l); }
+  .barre .logo { width:42px; height:42px; }
+  main { padding:var(--espace-6) var(--espace-4) var(--espace-9);
+    gap:var(--espace-5); }
+  .hero, .fonction, .section, .section.panel {
+    padding:var(--espace-6) var(--espace-7); }
+  .section, .fonction { scroll-margin-top:5.5rem; }
+}
 @media (min-width:561px) {
   .statut-grille {
     grid-template-columns:repeat(auto-fit,minmax(11rem,1fr)); }
-  .actions { width:auto; }
-  .actions .bouton { width:auto; }
 }
 @media (min-width:721px) {
   .fonction { grid-template-columns:1fr 1fr;
-    gap:var(--espace-5) var(--espace-9); padding:var(--espace-7) 0; }
+    gap:var(--espace-5) var(--espace-9); }
   .fonction.inverse > div:first-child { order:2; }
-  .statut-table { display:table; overflow-x:visible; }
 }
 """
 
@@ -4585,13 +5151,10 @@ def _page_html(nom_bot, icone, langue="fr", chemin="/"):
     # Langue du serveur (guild_config "langue") : "" = automatique
     # (locale Discord de chacun), sinon code imposé à tout le serveur.
     options_langue_serveur = (
-        f'<option value="">{t("web.config.langue_auto")}</option>'
-        + "".join(
-            f'<option value="{code}" lang="{code}">'
-            f'{html.escape(infos[0])}</option>'
-            for code, infos in _langues_web().items()))
-    pied = _pied_de_page_html(
-        nom, t("web.commun.pied_admin"), langue=langue)
+        [("", brut("web.config.langue_auto"), None, _drapeau_langue(""))]
+        + [(code, infos[0], code, _drapeau_langue(code))
+           for code, infos in _langues_web().items()])
+    pied = _pied_de_page_html(nom, langue=langue)
     return f"""<!doctype html>
 <html {_attributs_html(langue)}>
 <head>
@@ -4631,11 +5194,6 @@ def _page_html(nom_bot, icone, langue="fr", chemin="/"):
 
   <div id="coquille" class="coquille" hidden>
   <nav id="rail-serveurs" class="rail" aria-label="{t('web.admin.rail_aria')}">
-    <button id="rail-compte" type="button" class="rail-bouton"
-            title="{t('web.admin.mon_compte')}"
-            aria-label="{t('web.admin.mon_compte')}">
-      <img id="rail-avatar" alt="" hidden><span id="rail-initiales">?</span>
-    </button>
     <button id="rail-accueil" type="button" class="rail-bouton"
             title="{t('web.admin.rail_accueil')}"
             aria-label="{t('web.admin.rail_accueil')}">⌂</button>
@@ -4646,8 +5204,54 @@ def _page_html(nom_bot, icone, langue="fr", chemin="/"):
        aria-label="{t('web.admin.rail_ajouter')}">+</a>
   </nav>
   <div class="zone-panel">
+    <nav id="barre-modules" class="onglets" role="tablist"
+                 aria-label="{t('web.admin.sections_aria')}">
+      <details class="categorie" open>
+        <summary>{t('web.admin.cat_serveur')}</summary>
+        <div class="categorie-boutons">
+      <button type="button" role="tab" id="onglet-btn-configuration"
+              data-onglet="configuration" class="actif" aria-selected="true"
+              aria-controls="onglet-configuration">{t('web.admin.onglet_configuration')}</button>
+        </div>
+      </details>
+      <details class="categorie" open>
+        <summary>{t('web.admin.cat_economie')}</summary>
+        <div class="categorie-boutons">
+      <button type="button" role="tab" id="onglet-btn-economie"
+              data-onglet="economie" aria-selected="false" tabindex="-1"
+              aria-controls="onglet-economie">{t('web.admin.onglet_economie')}</button>
+      <button type="button" role="tab" id="onglet-btn-boutique"
+              data-onglet="boutique" aria-selected="false" tabindex="-1"
+              aria-controls="onglet-boutique">{t('web.admin.onglet_boutique')}</button>
+      <button type="button" role="tab" id="onglet-btn-salaires"
+              data-onglet="salaires" aria-selected="false" tabindex="-1"
+              aria-controls="onglet-salaires">{t('web.admin.onglet_salaires')}</button>
+        </div>
+      </details>
+      <details class="categorie" open>
+        <summary>{t('web.admin.cat_animation')}</summary>
+        <div class="categorie-boutons">
+      <button type="button" role="tab" id="onglet-btn-annonce"
+              data-onglet="annonce" aria-selected="false" tabindex="-1"
+              aria-controls="onglet-annonce">{t('web.admin.onglet_annonce')}</button>
+        </div>
+      </details>
+      <details class="categorie" open>
+        <summary>{t('web.admin.cat_avance')}</summary>
+        <div class="categorie-boutons">
+      <button type="button" role="tab" id="onglet-btn-modules"
+              data-onglet="modules" aria-selected="false" tabindex="-1"
+              aria-controls="onglet-modules">{t('web.admin.onglet_modules')}</button>
+        </div>
+      </details>
+    </nav>
   <section id="vue-serveurs" aria-labelledby="titre-serveurs" hidden>
     <h2 id="titre-serveurs">{t('web.admin.serveurs_titre')}</h2>
+    <div class="recherche-modules" id="bloc-recherche-serveur" hidden>
+      <label class="visuellement-cache" for="recherche-serveur">{_t_html('web.admin.recherche_serveur', langue, ('Rechercher un serveur', 'Search for a server'))}</label>
+      <input id="recherche-serveur" type="search" autocomplete="off"
+             placeholder="{t('web.admin.recherche_placeholder')}">
+    </div>
     <div id="liste-serveurs" class="grille"></div>
     <p id="aucun-serveur" class="etat-vide" hidden>{t('web.admin.aucun_serveur')}</p>
     <div id="bloc-sans-bot" hidden>
@@ -4680,11 +5284,11 @@ def _page_html(nom_bot, icone, langue="fr", chemin="/"):
       <h2 id="titre-mes-donnees">{t('web.admin.mes_donnees')}</h2>
       <p class="muet" id="aide-mes-donnees">{t('web.admin.mes_donnees_aide')}
          <a href="/confidentialite{suffixe}">{t('web.admin.politique_confidentialite')}</a>.</p>
-      <p>
-        <label for="mes-donnees-serveur">{t('web.admin.serveur')}</label>
-        <select id="mes-donnees-serveur"
-                aria-describedby="aide-mes-donnees"></select>
-      </p>
+      <div class="champ-liste">
+        <span class="etiquette-selecteur" id="mes-donnees-serveur-etiquette">{t('web.admin.serveur')}</span>
+        {_liste_deroulante("mes-donnees-serveur", [], "",
+                           "mes-donnees-serveur-etiquette")}
+      </div>
       <p id="mes-donnees-aucun" class="etat-vide" hidden>{t('web.admin.mes_donnees_aucun')}</p>
       <p class="actions-ligne">
         <button id="btn-export-donnees" type="button">{t('web.admin.exporter')}</button>
@@ -4713,70 +5317,9 @@ def _page_html(nom_bot, icone, langue="fr", chemin="/"):
 
   <section id="vue-dashboard" aria-labelledby="nom-serveur" hidden>
     <div class="barre-serveur">
-      <button id="btn-menu-modules" type="button" aria-expanded="false"
-              aria-controls="barre-modules">☰ {t('web.admin.menu_modules')}</button>
-      <button id="btn-retour" type="button">{t('web.admin.retour_serveurs')}</button>
       <h2 id="nom-serveur"></h2>
-      <span id="stats-serveur" class="muet"></span>
     </div>
     <div class="disposition">
-    <div id="voile-menu" class="voile-menu" hidden></div>
-    <nav id="barre-modules" class="onglets" role="tablist"
-         aria-orientation="vertical"
-         aria-label="{t('web.admin.sections_aria')}">
-      <div class="recherche-modules">
-        <label class="visuellement-cache" for="recherche-module">{t('web.admin.recherche_modules')}</label>
-        <input id="recherche-module" type="search"
-               placeholder="{t('web.admin.recherche_placeholder')}"
-               autocomplete="off">
-      </div>
-      <details class="categorie" open>
-        <summary>{t('web.admin.cat_serveur')}</summary>
-        <div class="categorie-boutons">
-      <button type="button" role="tab" id="onglet-btn-configuration"
-              data-onglet="configuration" class="actif" aria-selected="true"
-              aria-controls="onglet-configuration">{t('web.admin.onglet_configuration')}</button>
-        </div>
-      </details>
-      <details class="categorie" open>
-        <summary>{t('web.admin.cat_economie')}</summary>
-        <div class="categorie-boutons">
-      <button type="button" role="tab" id="onglet-btn-economie"
-              data-onglet="economie" aria-selected="false" tabindex="-1"
-              aria-controls="onglet-economie">{t('web.admin.onglet_economie')}</button>
-      <button type="button" role="tab" id="onglet-btn-boutique"
-              data-onglet="boutique" aria-selected="false" tabindex="-1"
-              aria-controls="onglet-boutique">{t('web.admin.onglet_boutique')}</button>
-      <button type="button" role="tab" id="onglet-btn-salaires"
-              data-onglet="salaires" aria-selected="false" tabindex="-1"
-              aria-controls="onglet-salaires">{t('web.admin.onglet_salaires')}</button>
-        </div>
-      </details>
-      <details class="categorie" open>
-        <summary>{t('web.admin.cat_animation')}</summary>
-        <div class="categorie-boutons">
-      <button type="button" role="tab" id="onglet-btn-annonce"
-              data-onglet="annonce" aria-selected="false" tabindex="-1"
-              aria-controls="onglet-annonce">{t('web.admin.onglet_annonce')}</button>
-      <button type="button" role="tab" id="onglet-btn-presence"
-              data-onglet="presence" aria-selected="false" tabindex="-1"
-              aria-controls="onglet-presence">{t('web.admin.onglet_presence')}</button>
-        </div>
-      </details>
-      <details class="categorie" open>
-        <summary>{t('web.admin.cat_avance')}</summary>
-        <div class="categorie-boutons">
-      <button type="button" role="tab" id="onglet-btn-modules"
-              data-onglet="modules" aria-selected="false" tabindex="-1"
-              aria-controls="onglet-modules">{t('web.admin.onglet_modules')}</button>
-        </div>
-      </details>
-      <p id="aucun-module" class="etat-vide" hidden>{t('web.admin.aucun_module')}</p>
-      <details id="raccourcis" class="raccourcis">
-        <summary>{t('web.admin.raccourcis')}</summary>
-        <p class="muet">{t('web.admin.raccourcis_texte')}</p>
-      </details>
-    </nav>
     <div class="panneaux">
     <div id="onglet-configuration" class="panneau" role="tabpanel"
          aria-labelledby="onglet-btn-configuration" tabindex="0">
@@ -4787,57 +5330,48 @@ def _page_html(nom_bot, icone, langue="fr", chemin="/"):
         </div>
         <span class="badge-actif">{t('web.admin.toujours_actif')}</span>
       </div>
-      <div class="modeles" aria-label="{t('web.admin.modeles')}">
-        <span class="muet">{t('web.admin.modeles')} :</span>
-        <button type="button" data-modele-config="generique">{t('web.admin.modele_generique')}</button>
-        <button type="button" data-modele-config="rp">{t('web.admin.modele_rp')}</button>
-      </div>
       <form id="form-config" class="carte">
-        <fieldset class="section-champs"><legend>{t('web.admin.section_identite')}</legend>
+        <details class="section-repliable" open><summary>{t('web.admin.section_identite')}</summary>
         <div class="grille-champs">
-        <label for="cfg-mode">{t('web.config.mode')}
-          <select id="cfg-mode">
-            <option value="rp">RP</option>
-            <option value="generique">{t('web.config.mode_generique')}</option>
-          </select></label>
-        <label for="cfg-langue">{t('web.config.langue_serveur')}
-          <select id="cfg-langue">{options_langue_serveur}</select></label>
+        <div class="champ-liste"><span class="etiquette-selecteur" id="cfg-langue-etiquette">{t('web.config.langue_serveur')}</span>{_liste_deroulante("cfg-langue", options_langue_serveur, "", "cfg-langue-etiquette", brouillon=True)}</div>
         <label for="cfg-nom-serveur">{t('web.config.nom_serveur')} <input id="cfg-nom-serveur" maxlength="100"></label>
-        </div></fieldset>
-        <fieldset class="section-champs"><legend>{t('web.admin.section_monnaie')}</legend>
+        </div></details>
+        <details class="section-repliable" open><summary>{t('web.admin.section_monnaie')}</summary>
         <div class="grille-champs">
-        <label for="cfg-nom-monnaie">{t('web.config.nom_monnaie')} <input id="cfg-nom-monnaie" maxlength="30" required></label>
+        <label for="cfg-nom-monnaie">{t('web.config.nom_monnaie')} <input id="cfg-nom-monnaie" maxlength="30" placeholder="Pièce"></label>
         <label for="cfg-pluriel-monnaie">{t('web.config.pluriel_monnaie')}
-          <input id="cfg-pluriel-monnaie" maxlength="30"></label>
-        <label for="cfg-monnaie">{brut('web.config.emoji_monnaie')}
-          <input id="cfg-monnaie" maxlength="100" required></label>
-        <label for="cfg-prefix">{t('web.config.prefixe')} <input id="cfg-prefix" maxlength="5" required></label>
-        </div></fieldset>
-        <fieldset class="section-champs"><legend>{t('web.admin.section_roles')}</legend>
+          <input id="cfg-pluriel-monnaie" maxlength="30" placeholder="Pièces"></label>
+        <div class="champ-liste"><span class="etiquette-selecteur" id="cfg-monnaie-etiquette">{brut('web.config.emoji_monnaie')}</span><div class="champ-emoji"><input id="cfg-monnaie" readonly maxlength="100" aria-labelledby="cfg-monnaie-etiquette"><button type="button" class="bouton-emoji" data-emoji-cible="cfg-monnaie" aria-haspopup="dialog" aria-expanded="false" aria-label="Choisir un emoji"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M8 14s1.5 2 4 2 4-2 4-2"/><line x1="9" x2="9.01" y1="9" y2="9"/><line x1="15" x2="15.01" y1="9" y2="9"/></svg></button></div></div>
+        <label for="cfg-prefix">{t('web.config.prefixe')} <input id="cfg-prefix" maxlength="5" placeholder="!"></label>
+        </div></details>
+        <details class="section-repliable"><summary>{t('web.admin.section_roles')}</summary>
         <div class="grille-champs">
 <p id="alerte-hierarchie" class="alerte-hierarchie" role="alert" hidden></p>
         <div class="champ-selecteur"><span class="etiquette-selecteur" id="cfg-role-gerant-etiquette">{t('web.config.role_gerant')}</span><div class="selecteur" data-selecteur="role" data-cible="cfg-role-gerant" data-valeur="nom"><input type="hidden" id="cfg-role-gerant"></div></div>
         <div class="champ-selecteur"><span class="etiquette-selecteur" id="cfg-role-mafieux-etiquette">{t('web.config.role_mafieux')}</span><div class="selecteur" data-selecteur="role" data-cible="cfg-role-mafieux" data-valeur="nom"><input type="hidden" id="cfg-role-mafieux"></div></div>
         <div class="champ-selecteur"><span class="etiquette-selecteur" id="cfg-role-banque-etiquette">{t('web.config.role_banque')}</span><div class="selecteur" data-selecteur="role" data-cible="cfg-role-banque" data-valeur="nom"><input type="hidden" id="cfg-role-banque"></div></div>
         <div class="champ-selecteur"><span class="etiquette-selecteur" id="cfg-role-jos-etiquette">{t('web.config.role_jos')}</span><div class="selecteur" data-selecteur="role" data-cible="cfg-role-jos" data-valeur="nom"><input type="hidden" id="cfg-role-jos"></div></div>
-        </div></fieldset>
-        <fieldset class="section-champs"><legend>{t('web.admin.section_salons')}</legend>
+        </div></details>
+        <details class="section-repliable"><summary>{t('web.admin.section_salons')}</summary>
         <div class="grille-champs">
 <div class="champ-selecteur"><span class="etiquette-selecteur" id="cfg-role-ping-etiquette">{t('web.config.role_ping')}</span><div class="selecteur" data-selecteur="role" data-cible="cfg-role-ping" data-valeur="id"><input type="hidden" id="cfg-role-ping"></div></div>
         <div class="champ-selecteur"><span class="etiquette-selecteur" id="cfg-salon-annonces-etiquette">{t('web.config.salon_annonces')}</span><div class="selecteur" data-selecteur="salon" data-cible="cfg-salon-annonces" data-valeur="id" data-types="text,news"><input type="hidden" id="cfg-salon-annonces"></div></div>
         <div class="champ-selecteur"><span class="etiquette-selecteur" id="cfg-salon-logs-etiquette">{t('web.config.salon_logs')}</span><div class="selecteur" data-selecteur="salon" data-cible="cfg-salon-logs" data-valeur="id" data-types="text,news"><input type="hidden" id="cfg-salon-logs"></div></div>
         <div class="champ-selecteur"><span class="etiquette-selecteur" id="cfg-salon-posts-etiquette">{t('web.config.salon_posts')}</span><div class="selecteur" data-selecteur="salon" data-cible="cfg-salon-posts" data-valeur="id" data-types="text,news,forum"><input type="hidden" id="cfg-salon-posts"></div></div>
-        <label for="cfg-emoji-succes">{t('web.config.emoji_succes')} <input id="cfg-emoji-succes" maxlength="100" required></label>
-        <label for="cfg-emoji-erreur">{t('web.config.emoji_erreur')} <input id="cfg-emoji-erreur" maxlength="100" required></label>
-        </div></fieldset>
-        <fieldset class="section-champs"><legend>{t('web.config.modules_actives')}</legend>
+        <div class="champ-liste"><span class="etiquette-selecteur" id="cfg-emoji-succes-etiquette">{t('web.config.emoji_succes')}</span><div class="champ-emoji"><input id="cfg-emoji-succes" readonly maxlength="100" aria-labelledby="cfg-emoji-succes-etiquette"><button type="button" class="bouton-emoji" data-emoji-cible="cfg-emoji-succes" aria-haspopup="dialog" aria-expanded="false" aria-label="Choisir un emoji"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M8 14s1.5 2 4 2 4-2 4-2"/><line x1="9" x2="9.01" y1="9" y2="9"/><line x1="15" x2="15.01" y1="9" y2="9"/></svg></button></div></div>
+        <div class="champ-liste"><span class="etiquette-selecteur" id="cfg-emoji-erreur-etiquette">{t('web.config.emoji_erreur')}</span><div class="champ-emoji"><input id="cfg-emoji-erreur" readonly maxlength="100" aria-labelledby="cfg-emoji-erreur-etiquette"><button type="button" class="bouton-emoji" data-emoji-cible="cfg-emoji-erreur" aria-haspopup="dialog" aria-expanded="false" aria-label="Choisir un emoji"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M8 14s1.5 2 4 2 4-2 4-2"/><line x1="9" x2="9.01" y1="9" y2="9"/><line x1="15" x2="15.01" y1="9" y2="9"/></svg></button></div></div>
+        </div></details>
+        <details class="section-repliable"><summary>{t('web.config.modules_actives')}</summary><div class="liste-cases">
           <label class="case" for="cfg-mod-crime"><input type="checkbox" id="cfg-mod-crime"> {t('web.config.module_crime')}</label>
           <label class="case" for="cfg-mod-posts"><input type="checkbox" id="cfg-mod-posts"> {t('web.config.module_posts')}</label>
           <label class="case" for="cfg-mod-boutique"><input type="checkbox" id="cfg-mod-boutique"> {t('web.config.module_boutique')}</label>
           <label class="case" for="cfg-mod-salaires"><input type="checkbox" id="cfg-mod-salaires"> {t('web.config.module_salaires')}</label>
           <label class="case" for="cfg-mod-jeux"><input type="checkbox" id="cfg-mod-jeux"> {t('web.config.module_jeux')}</label>
-        </fieldset>
-        <button class="bouton principal" type="submit">{t('web.config.enregistrer')}</button>
+          </div></details>
+        <div class="barre-enregistrer" id="barre-enregistrer-config" hidden>
+          <span class="etat-modifie" id="config-modifiee" hidden>{_t_html('web.admin.config_modifiee', langue, ('Modifications non enregistrées', 'Unsaved changes'))}</span>
+          <button class="bouton principal" type="submit">{t('web.config.enregistrer')}</button>
+        </div>
       </form>
     </div>
 
@@ -4852,6 +5386,8 @@ def _page_html(nom_bot, icone, langue="fr", chemin="/"):
       </div>
       <form id="form-ajustement" class="carte grille-champs">
         <h3>{t('web.admin.ajuster_solde')}</h3>
+        <p class="muet">{_t_html('web.admin.ajuster_aide', langue, ('Touche un membre dans le classement ci-dessous pour le sélectionner, ou colle son ID Discord.', 'Tap a member in the leaderboard below to select them, or paste their Discord ID.'))}</p>
+        <p class="muet" id="adj-membre-choisi" hidden></p>
         <label for="adj-user-id">{t('web.admin.user_id')}
           <input id="adj-user-id" inputmode="numeric" autocomplete="off" pattern="[0-9]{{5,20}}" required></label>
         <label for="adj-cash">{t('web.admin.delta_cash')}
@@ -4934,8 +5470,8 @@ def _page_html(nom_bot, icone, langue="fr", chemin="/"):
         <span class="badge-actif">{t('web.admin.toujours_actif')}</span>
       </div>
       <div class="carte">
-        <h3>{t('web.admin.variables_modules')}</h3>
-        <p class="muet">{t('web.admin.modules_aide')}</p>
+        <h3>{_t_html('web.admin.reglages_activites', langue, ('Réglages des activités', 'Activity settings'))}</h3>
+        <p class="muet">{_t_html('web.admin.reglages_activites_aide', langue, ("Délais en minutes, chances et pourcentages en %. Les phrases de victoire et de défaite se règlent toujours en jeu.", "Cooldowns in minutes, chances and percentages in %. Win and lose phrases are still set in game."))}</p>
         <div id="liste-modules"></div>
       </div>
     </div>
@@ -4976,50 +5512,24 @@ def _page_html(nom_bot, icone, langue="fr", chemin="/"):
       </div>
     </div>
 
-    <div id="onglet-presence" class="panneau" role="tabpanel"
-         aria-labelledby="onglet-btn-presence" tabindex="0" hidden>
-      <div class="entete-module">
-        <div>
-          <h3>{t('web.admin.onglet_presence')}</h3>
-          <p class="muet">{t('web.admin.accroche_presence')}</p>
-        </div>
-        <span class="badge-actif">{t('web.admin.toujours_actif')}</span>
-      </div>
-      <div class="modeles" aria-label="{t('web.admin.modeles')}">
-        <span class="muet">{t('web.admin.modeles')} :</span>
-        <button type="button" id="modele-presence">{t('web.admin.modele_presence')}</button>
-      </div>
-      <div class="avec-apercu">
-      <form id="form-presence" class="carte">
-        <h3>{t('web.admin.presence_titre')}</h3>
-        <p class="muet" id="aide-presence">{brut('web.admin.presence_aide')}</p>
-        <label for="presence-textes">{t('web.admin.presence_label')}
-          <textarea id="presence-textes" rows="8" maxlength="4000"
-            aria-describedby="aide-presence"
-            placeholder="{t('web.admin.presence_placeholder')}"></textarea></label>
-        <p class="muet" id="presence-lecture-seule" hidden>{t('web.admin.presence_lecture_seule')}</p>
-        <p class="actions-ligne">
-          <button class="bouton principal" type="submit" id="btn-presence-enregistrer">{t('web.admin.enregistrer_presence')}</button>
-          <button type="button" id="btn-presence-defaut">
-            {t('web.admin.presence_defaut')}</button>
-        </p>
-      </form>
-      <aside class="carte apercu-discord" aria-label="{t('web.admin.apercu')}">
-        <h3>{t('web.admin.apercu')}</h3>
-        <div class="profil-discord">
-          <p class="msg-auteur"><span data-nom-bot></span> <span class="tag">APP</span></p>
-          <p class="msg-texte" id="apercu-presence-texte"></p>
-          <p class="muet" id="apercu-presence-vide">{t('web.admin.apercu_vide')}</p>
-        </div>
-      </aside>
-      </div>
-    </div>
     </div>
     </div>
   </section>
   </div>
   </div>
 </main>
+<div id="voile-confirmation" class="voile-confirmation" hidden>
+  <div class="modale-confirmation" role="alertdialog" aria-modal="true"
+       aria-labelledby="confirmation-modale-titre"
+       aria-describedby="confirmation-modale-texte">
+    <h2 id="confirmation-modale-titre"></h2>
+    <p id="confirmation-modale-texte"></p>
+    <p class="actions-ligne">
+      <button id="confirmation-modale-annuler" type="button">{t('web.admin.annuler')}</button>
+      <button id="confirmation-modale-ok" type="button" class="danger"></button>
+    </p>
+  </div>
+</div>
 <div id="message" class="toast" hidden>
   <p id="message-texte" role="status"></p>
   <button id="message-fermer" type="button"
@@ -5062,30 +5572,38 @@ fieldset { display:flex; flex-direction:column; gap:var(--espace-3); }
 .centre.carte { padding:var(--espace-5); border-color:var(--vert-fonce); }
 .centre h2 { color:var(--vert-clair); margin-top:0; }
 .centre .bouton { padding:var(--espace-3) var(--espace-6); }
-.actions-ligne { display:flex; gap:var(--espace-3); flex-wrap:wrap; }
 .serveur { text-align:left; justify-content:flex-start; gap:var(--espace-3);
   padding:var(--espace-4); width:100%; height:100%;
   border-radius:var(--rayon-l); }
 .serveur img { width:44px; height:44px; border-radius:50%; flex:none; }
+.serveur-initiales { width:44px; height:44px; border-radius:50%;
+  flex:none; display:grid; place-items:center; font-weight:700;
+  color:var(--vert-clair); background:var(--panneau2);
+  border:1px solid var(--bord); }
 .serveur:hover { border-color:var(--vert); color:var(--texte);
   transform:translateY(-2px); }
-.barre-serveur { display:flex; gap:var(--espace-4); align-items:center;
-  flex-wrap:wrap; }
-.barre-serveur h2 { color:var(--vert-clair); margin:0; }
+.barre-serveur { display:flex; flex-direction:row; align-items:center;
+  gap:var(--espace-2); }
+.barre-serveur h2 { color:var(--vert-clair); margin:0; min-width:0;
+  overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 .disposition { display:grid; grid-template-columns:1fr;
   gap:var(--espace-5); align-items:start; margin:0; }
-.onglets { display:flex; flex-direction:column; gap:var(--espace-2);
-  position:fixed; z-index:40; top:0; bottom:0; left:0;
-  width:min(300px,86vw); padding:var(--espace-3);
-  background:var(--panneau); border:1px solid var(--bord);
-  border-radius:0; transform:translateX(-105%);
-  transition:transform var(--transition); box-shadow:var(--ombre);
-  overflow-y:auto; scrollbar-width:thin; }
-.onglets.ouvert { transform:none; }
-[dir="rtl"] .onglets { left:auto; right:0; transform:translateX(105%); }
-[dir="rtl"] .onglets.ouvert { transform:none; }
-.onglets button { justify-content:flex-start; border-color:transparent;
-  background:transparent; text-align:left; }
+/* Navigation modules persistante : jamais de burger, jamais masquée
+   selon le serveur ou la page. Mobile : barre d'onglets horizontale
+   défilante collée sous le rail ; desktop : sidebar (voir 861px). */
+.onglets { display:flex; flex-direction:row; align-items:center;
+  gap:var(--espace-2); position:sticky; top:8.5rem; z-index:8;
+  padding:var(--espace-2); background:var(--panneau);
+  border:1px solid var(--bord); border-radius:var(--rayon-l);
+  overflow-x:auto; overflow-y:hidden;
+  scroll-padding-inline:var(--espace-2); }
+.onglets .categorie { flex:none; flex-direction:row; }
+.onglets .categorie-boutons { flex-direction:row; gap:var(--espace-2); }
+.onglets .categorie summary { display:none; }
+.onglets button { flex:none; width:auto; white-space:nowrap;
+  justify-content:center; border-color:var(--bord);
+  background:transparent; text-align:center;
+  border-radius:var(--rayon-rond); }
 .onglets button:hover { background:var(--panneau2); color:var(--vert-clair); }
 .onglets button.actif { background:var(--vert); color:var(--sombre);
   border-color:var(--vert); font-weight:700; text-decoration:underline;
@@ -5107,40 +5625,55 @@ tbody tr:nth-child(even) { background:var(--panneau-voile); }
 .variable input { flex:1; min-width:min(160px,100%); }
 
 /* Coquille façon panel : rail serveurs + zone, identité vert/rouge. */
-.coquille { display:grid; grid-template-columns:56px minmax(0,1fr);
+.coquille { display:grid; grid-template-columns:minmax(0,1fr);
   gap:var(--espace-3); align-items:start; }
 .coquille[hidden] { display:none; }
 .zone-panel { min-width:0; display:flex; flex-direction:column;
   gap:var(--espace-5); }
-.rail { position:sticky; top:5.5rem; display:flex; flex-direction:column;
-  align-items:center; gap:var(--espace-3); padding:var(--espace-2) var(--espace-1);
+/* Mobile : barre des serveurs horizontale en haut, défilante. */
+.rail { position:sticky; top:3.75rem; z-index:9; display:flex;
+  flex-direction:row; align-items:center; gap:var(--espace-3);
+  padding:var(--espace-2) var(--espace-3);
   background:var(--panneau); border:1px solid var(--bord);
-  border-radius:var(--rayon-l); max-height:calc(100dvh - 7rem);
-  overflow-y:auto; scrollbar-width:thin; }
-.rail-liste { display:flex; flex-direction:column; align-items:center;
+  border-radius:var(--rayon-l); overflow-x:auto; overflow-y:hidden;
+  scroll-padding-inline:var(--espace-3); }
+.rail-liste { display:flex; flex-direction:row; align-items:center;
   gap:var(--espace-3); }
-.rail-separateur { width:2rem; border-top:1px solid var(--bord-fort); }
+.rail-separateur { height:2rem; border-left:1px solid var(--bord-fort);
+  flex:none; }
 .rail-bouton { position:relative; width:var(--cible); height:var(--cible);
-  min-height:var(--cible);
+  min-height:var(--cible); display:grid; place-items:center;
   padding:0; border-radius:50%; flex:none; overflow:visible;
   background:var(--panneau2); color:var(--vert-clair); font-weight:700;
-  text-decoration:none; }
-.rail-bouton img { width:100%; height:100%; border-radius:50%;
-  object-fit:cover; display:block; }
+  line-height:1; text-align:center; text-decoration:none;
+  transition:border-radius 160ms ease, border-color 160ms ease,
+    background-color 160ms ease; }
+.rail-bouton > span { display:grid; place-items:center; line-height:1; }
+.rail-bouton img { width:100%; height:100%; border-radius:inherit;
+  object-fit:cover; display:block; transition:border-radius 160ms ease; }
+/* Façon Discord : l'arrondi se resserre au survol et sur l'actif, avec
+   une pastille qui grandit en bas (mobile) ou sur le côté (desktop). */
+.rail-bouton::before { content:""; position:absolute; left:50%;
+  bottom:-10px; transform:translateX(-50%) scaleX(.25);
+  width:28px; height:4px; border-radius:var(--rayon-rond);
+  background:var(--vert); opacity:0;
+  transition:transform 160ms ease, opacity 160ms ease; }
 .rail-bouton:hover, .rail-bouton:focus-visible { border-radius:35%;
   border-color:var(--vert); }
-.rail-bouton.actif { border-color:var(--vert); box-shadow:0 0 0 2px var(--vert); }
-.rail-bouton.actif::before { content:""; position:absolute; left:-14px;
-  top:50%; transform:translateY(-50%); width:4px; height:28px;
-  border-radius:var(--rayon-rond); background:var(--vert); }
+.rail-bouton:hover::before, .rail-bouton:focus-visible::before {
+  opacity:1; transform:translateX(-50%) scaleX(.45); }
+.rail-bouton.actif { border-radius:35%; border-color:var(--vert); }
+.rail-bouton.actif::before { opacity:1;
+  transform:translateX(-50%) scaleX(1); }
 .rail-bouton.sans-bot { filter:grayscale(1); opacity:.55; }
 .rail-bouton.sans-bot:hover { filter:none; opacity:1; }
 .rail-badge-plus { position:absolute; right:-2px; bottom:-2px; width:18px;
-  height:18px; border-radius:50%; background:var(--rouge); color:var(--sombre);
-  font-size:.8rem; line-height:18px; text-align:center; font-weight:800; }
-.rail-plus { color:var(--vert); border-style:dashed; font-size:1.4rem; }
+  height:18px; display:grid; place-items:center; border-radius:50%;
+  background:var(--rouge); color:var(--sombre);
+  font-size:.8rem; line-height:1; text-align:center; font-weight:800; }
+.rail-plus { color:var(--vert); border-style:dashed; font-size:1.4rem;
+  line-height:1; }
 .serveur.sans-bot { filter:grayscale(.7); opacity:.75; }
-.onglets { gap:var(--espace-3); }
 .recherche-modules input { width:100%; }
 .categorie { display:flex; flex-direction:column; gap:var(--espace-1); }
 .categorie summary { cursor:pointer; min-height:var(--cible);
@@ -5150,9 +5683,6 @@ tbody tr:nth-child(even) { background:var(--panneau-voile); }
 .categorie-boutons { display:flex; flex-direction:column;
   gap:var(--espace-1); }
 .categorie-boutons button { width:100%; }
-.raccourcis { border-top:1px solid var(--bord); padding-top:var(--espace-2); }
-.raccourcis summary { cursor:pointer; min-height:var(--cible);
-  display:flex; align-items:center; color:var(--muet); font-weight:600; }
 .entete-module { display:flex; gap:var(--espace-4); align-items:flex-start;
   justify-content:space-between; flex-wrap:wrap; }
 .entete-module > div { display:flex; flex-direction:column;
@@ -5162,14 +5692,45 @@ tbody tr:nth-child(even) { background:var(--panneau-voile); }
   border-radius:var(--rayon-rond); padding:var(--espace-1) var(--espace-3);
   font-weight:600; font-size:var(--texte-xs); }
 label.case.maitre { margin:0; }
-.modeles { display:flex; gap:var(--espace-2); align-items:center;
-  flex-wrap:wrap; }
+.modeles .muet { display:inline-flex; align-items:center;
+  min-height:var(--cible); }
 .grille-champs { display:grid; gap:var(--espace-4);
   grid-template-columns:1fr; }
 .grille-champs > h3, .grille-champs > button,
 .grille-champs > fieldset { grid-column:1 / -1; }
 .section-champs { display:flex; flex-direction:column;
   gap:var(--espace-3); }
+#form-config { display:flex; flex-direction:column; gap:var(--espace-3); }
+.section-repliable { border:1px solid var(--bord);
+  border-radius:var(--rayon-l); padding:0 var(--espace-4); }
+.section-repliable summary { cursor:pointer; min-height:var(--cible);
+  display:flex; align-items:center; gap:var(--espace-2);
+  color:var(--vert-clair); font-weight:700; }
+.section-repliable[open] { padding-bottom:var(--espace-4); }
+.section-repliable[open] summary { margin-bottom:var(--espace-3); }
+.liste-cases { display:grid; gap:var(--espace-2);
+  grid-template-columns:repeat(auto-fit,minmax(min(180px,100%),1fr)); }
+.liste-cases label.case, label.case.maitre {
+  justify-content:space-between; }
+.liste-cases label.case input, label.case.maitre input { order:2;
+  margin:0; }
+.liste-cases label.case { margin:0; padding:var(--espace-2) var(--espace-3);
+  border:1px solid var(--bord); border-radius:var(--rayon-m);
+  background:var(--panneau2); justify-content:space-between; }
+.etiquette-presence { color:var(--muet); font-weight:600; margin:0; }
+.presence-lignes { display:flex; flex-direction:column;
+  gap:var(--espace-4); }
+.presence-ligne { display:flex; flex-direction:column;
+  gap:var(--espace-2); padding:var(--espace-3);
+  border:1px solid var(--bord); border-radius:var(--rayon-l); }
+.presence-types { display:flex; flex-wrap:wrap; gap:var(--espace-2); }
+.presence-type { min-height:var(--cible); }
+.presence-type[aria-pressed="true"] { background:var(--vert);
+  color:var(--sombre); border-color:var(--vert); font-weight:700; }
+.presence-saisie { display:flex; gap:var(--espace-2); align-items:stretch; }
+.presence-saisie input { flex:1; min-width:0; }
+.presence-retirer { flex:none; min-width:var(--cible); }
+.presence-outils { flex-wrap:wrap; }
 .avec-apercu { display:grid; gap:var(--espace-5); align-items:start;
   grid-template-columns:1fr; }
 .apercu-discord { position:static; }
@@ -5185,10 +5746,6 @@ label.case.maitre { margin:0; }
   border-radius:var(--rayon-s); padding:var(--espace-3);
   display:flex; flex-direction:column; gap:var(--espace-2); }
 .msg-titre { font-weight:700; }
-#btn-menu-modules { display:inline-flex; }
-.voile-menu { display:block; position:fixed; inset:0; z-index:39;
-  background:rgba(0,0,0,.55); }
-.voile-menu[hidden] { display:none; }
 
 /* En-tête mobile compact : une ligne, avatar + pseudo, rien d'autre. */
 .barre { flex-wrap:nowrap; justify-content:flex-start;
@@ -5219,7 +5776,8 @@ label.case.maitre { margin:0; }
 .profil-ligne { display:flex; align-items:center; gap:var(--espace-3); }
 .profil-ligne img { width:56px; height:56px; }
 #compte-initiales { width:56px; height:56px; font-size:var(--texte-l); }
-#vue-compte .langue select { max-width:100%; }
+#vue-compte .langue { width:100%; }
+#vue-compte .langue .liste-deroulante { flex:1; }
 @media (min-width:721px) {
   .sous-titre { display:block; }
   .barre { padding:var(--espace-2) var(--espace-6); }
@@ -5238,15 +5796,59 @@ label.case.maitre { margin:0; }
 @media (min-width:861px) {
   .coquille { grid-template-columns:var(--rail) minmax(0,1fr);
     gap:var(--espace-5); }
-  .rail { padding:var(--espace-3) var(--espace-2); }
+  .rail { top:5.5rem; flex-direction:column;
+    padding:var(--espace-3) var(--espace-2);
+    max-height:calc(100dvh - 7rem); overflow-x:hidden; overflow-y:auto; }
+  .rail-liste { flex-direction:column; }
+  .rail-separateur { width:2rem; height:auto;
+    border-left:0; border-top:1px solid var(--bord-fort); }
+  .rail-bouton::before { left:-14px; bottom:auto; top:50%;
+    transform:translateY(-50%) scaleY(.25); width:4px; height:28px; }
+  .rail-bouton:hover::before, .rail-bouton:focus-visible::before {
+    transform:translateY(-50%) scaleY(.45); }
+  .rail-bouton.actif::before { transform:translateY(-50%) scaleY(1); }
   .rail-bouton { width:48px; height:48px; min-height:48px; }
-  .disposition { grid-template-columns:var(--barre-modules) minmax(0,1fr);
-    gap:var(--espace-6); }
-  #btn-menu-modules { display:none; }
-  .voile-menu { display:none; }
-  .onglets, [dir="rtl"] .onglets { position:sticky; top:5.5rem;
-    left:auto; right:auto; width:auto; max-height:calc(100dvh - 7rem);
-    border-radius:var(--rayon-l); transform:none; box-shadow:none; }
+  .zone-panel { display:grid;
+    grid-template-columns:var(--barre-modules) minmax(0,1fr);
+    gap:var(--espace-5); align-items:start; }
+  .zone-panel > section { min-width:0; }
+  .onglets { flex-direction:column; align-items:stretch;
+    top:5.5rem; padding:var(--espace-3);
+    max-height:calc(100dvh - 7rem); overflow-x:hidden; overflow-y:auto;
+    scroll-padding-block:var(--espace-3); }
+  .onglets .categorie { flex-direction:column; }
+  .onglets .categorie-boutons { flex-direction:column;
+    gap:var(--espace-1); }
+  .onglets .categorie summary { display:flex; }
+  .onglets button { justify-content:flex-start; text-align:left;
+    border-color:transparent; border-radius:var(--rayon-m); }
+}
+/* Enregistrement toujours sous le pouce : le formulaire de
+   configuration fait plusieurs écrans sur mobile. */
+.barre-enregistrer { position:sticky; bottom:var(--espace-3); z-index:8;
+  display:flex; align-items:center; gap:var(--espace-3);
+  padding:var(--espace-2); background:var(--panneau2);
+  border:1px solid var(--bord-vert); border-radius:var(--rayon-rond);
+  box-shadow:var(--ombre); }
+.barre-enregistrer .bouton { flex:1; }
+.barre-enregistrer .etat-modifie { color:var(--muet);
+  font-size:var(--texte-s); font-weight:600; padding-left:var(--espace-3);
+  white-space:nowrap; }
+.barre-enregistrer .etat-modifie[hidden] { display:none; }
+@media (min-width:721px) {
+  .barre-enregistrer { justify-content:flex-start; }
+  .barre-enregistrer .bouton { flex:none; }
+}
+/* Classement mobile : on garde l'essentiel sans défilement latéral
+   (la colonne Items revient sur écran plus large). */
+#onglet-economie .tableau-conteneur table { min-width:0; }
+#onglet-economie th:nth-child(6), #onglet-economie td:nth-child(6) {
+  display:none; }
+#table-users tr.selectionne { background:var(--panneau2);
+  outline:1px solid var(--vert-fonce); }
+@media (min-width:721px) {
+  #onglet-economie th:nth-child(6), #onglet-economie td:nth-child(6) {
+    display:table-cell; }
 }
 @media (min-width:1021px) {
   .avec-apercu {
@@ -5266,7 +5868,7 @@ const etat = { csrf: null, serveurId: null, config: null,
   serveurs: [], inviteUrl: null, moduleActuel: "configuration",
   structure: { roles: [], channels: [], bot: {} } };
 const MODULES = ["configuration", "economie", "boutique", "salaires",
-  "annonce", "presence", "modules"];
+  "annonce", "modules"];
 // En local le panel vit sous /admin, sur l'hôte admin à la racine.
 const BASE_PANEL = location.pathname.startsWith("/admin") ? "/admin" : "";
 const $ = (id) => document.getElementById(id);
@@ -5294,6 +5896,40 @@ function el(tag, texte, classe) {
   return noeud;
 }
 
+// Confirmation maison (modale dans le thème, jamais confirm natif).
+let resoudreConfirmation = null;
+function confirmer(texte, libelleOk) {
+  return new Promise((resoudre) => {
+    resoudreConfirmation = resoudre;
+    $("confirmation-modale-titre").textContent =
+      T("Confirmer", "Confirm");
+    $("confirmation-modale-texte").textContent = texte;
+    $("confirmation-modale-ok").textContent =
+      libelleOk || T("Confirmer", "Confirm");
+    $("voile-confirmation").hidden = false;
+    $("confirmation-modale-annuler").focus();
+  });
+}
+function fermerConfirmation(reponse) {
+  $("voile-confirmation").hidden = true;
+  if (resoudreConfirmation) resoudreConfirmation(reponse);
+  resoudreConfirmation = null;
+}
+function brancherConfirmation() {
+  $("confirmation-modale-ok").addEventListener("click",
+    () => fermerConfirmation(true));
+  $("confirmation-modale-annuler").addEventListener("click",
+    () => fermerConfirmation(false));
+  $("voile-confirmation").addEventListener("click", (e) => {
+    if (e.target === e.currentTarget) fermerConfirmation(false);
+  });
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape" && !$("voile-confirmation").hidden) {
+      fermerConfirmation(false);
+    }
+  });
+}
+
 // Sélecteurs de rôles et salons façon panel : recherche dans la liste
 // complète du serveur, chips retirables, couleurs de rôles, icônes de
 // types de salons, alerte si le rôle du bot est trop bas pour appliquer
@@ -5316,9 +5952,31 @@ function valeurOption(sel, option) {
   return sel.valeur === "nom" ? option.name : option.id;
 }
 
+function normaliserValeurId(valeur) {
+  // Rétroactivité : mentions (<#id>, <@&id>), entiers et espaces des
+  // anciennes configs se résolvent en ID chaîne comparable.
+  let texte = String(valeur === null || valeur === undefined
+    ? "" : valeur).trim();
+  for (const prefixe of ["<#", "<@&", "<@"]) {
+    if (texte.startsWith(prefixe) && texte.endsWith(">")) {
+      texte = texte.slice(prefixe.length, -1);
+    }
+  }
+  return texte;
+}
+
 function trouverOption(sel, valeur) {
+  const cible = sel.valeur === "nom" ? String(valeur || "")
+    : normaliserValeurId(valeur);
   return optionsSelecteur(sel).find((option) =>
-    valeurOption(sel, option) === valeur) || null;
+    String(valeurOption(sel, option)) === cible) || null;
+}
+
+function optionIntrouvable(sel, valeur) {
+  const id = normaliserValeurId(valeur);
+  const nomResolu = (etat.nomsResolus || {})[sel.cible];
+  if (nomResolu) return { id: id, name: nomResolu };
+  return { id: id, name: id, introuvable: true };
 }
 
 function synchroniserSelecteur(sel) {
@@ -5496,6 +6154,11 @@ function rendreListe(sel) {
     });
     sel.liste.appendChild(li);
   });
+  document.dispatchEvent(new CustomEvent("bouki:menu-ouvert",
+    { detail: sel.cible }));
+  const rectSel = sel.boite.getBoundingClientRect();
+  sel.liste.classList.toggle("vers-haut",
+    window.innerHeight - rectSel.bottom < 260 && rectSel.top > 260);
   sel.liste.hidden = false;
   sel.recherche.setAttribute("aria-expanded", "true");
   if (sel.actif >= sel.visibles.length) sel.actif = sel.visibles.length - 1;
@@ -5536,8 +6199,7 @@ function choisirOption(sel, option) {
 
 function definirSelection(sel, valeurs) {
   sel.selection = (valeurs || []).filter(Boolean).map((valeur) =>
-    trouverOption(sel, valeur) ||
-    { id: valeur, name: valeur, introuvable: true });
+    trouverOption(sel, valeur) || optionIntrouvable(sel, valeur));
   synchroniserSelecteur(sel);
 }
 
@@ -5546,8 +6208,7 @@ function majSelecteursDepuisChamps() {
     if (sel.multiple) continue;
     const valeur = $(sel.cible).value;
     sel.selection = valeur
-      ? [trouverOption(sel, valeur) ||
-         { id: valeur, name: valeur, introuvable: true }]
+      ? [trouverOption(sel, valeur) || optionIntrouvable(sel, valeur)]
       : [];
     rendreChips(sel);
     majAlerteSelecteur(sel);
@@ -5634,6 +6295,11 @@ function initSelecteurs() {
       if (!sel.racine.contains(e.target)) fermerListe(sel);
     }
   });
+  document.addEventListener("bouki:menu-ouvert", (e) => {
+    for (const sel of selecteurs.values()) {
+      if (e.detail !== sel.cible) fermerListe(sel);
+    }
+  });
 }
 
 async function chargerStructure() {
@@ -5664,8 +6330,9 @@ function champsBrouillon(module) {
   const panneau = $("onglet-" + (module || etat.moduleActuel));
   if (!panneau) return [];
   return Array.from(panneau.querySelectorAll(
-    "input[id], select[id], textarea[id]")).filter((champ) =>
-    champ.type !== "hidden" && champ.type !== "search" &&
+    "input[id], textarea[id]")).filter((champ) =>
+    (champ.type !== "hidden" || champ.dataset.brouillon) &&
+    champ.type !== "search" &&
     champ.id !== "confirmation-saisie" &&
     !champ.classList.contains("selecteur-recherche"));
 }
@@ -5715,7 +6382,11 @@ function restaurerBrouillon(module) {
       restaure = true;
     } else if (typeof valeur.value === "string" &&
                champ.value !== valeur.value) {
-      champ.value = valeur.value;
+      if (champ.dataset.brouillon) {
+        window.BoukiListes.definir(id, valeur.value);
+      } else {
+        champ.value = valeur.value;
+      }
       restaure = true;
     }
   }
@@ -5728,8 +6399,11 @@ function restaurerBrouillon(module) {
     }
   }
   if (restaure) {
+    if ((module || etat.moduleActuel) === "configuration") {
+      $("config-modifiee").hidden = false;
+      $("barre-enregistrer-config").hidden = false;
+    }
     majApercuAnnonce();
-    majApercuPresence();
     message(T("Brouillon restauré : tes modifications non " +
               "enregistrées sont de retour.",
               "Draft restored: your unsaved edits are back."),
@@ -5759,7 +6433,6 @@ function afficherUtilisateur(user) {
     user.avatar_url.startsWith("https://cdn.discordapp.com/")
     ? user.avatar_url : null;
   for (const [imgId, initId] of [["avatar-utilisateur", "avatar-initiales"],
-      ["rail-avatar", "rail-initiales"],
       ["compte-avatar", "compte-initiales"]]) {
     const img = $(imgId);
     const init = $(initId);
@@ -5779,7 +6452,6 @@ function afficherUtilisateur(user) {
 }
 
 function ouvrirCompte(pousser) {
-  etat.serveurId = null;
   montrer("vue-compte");
   if (pousser !== false) {
     const url = BASE_PANEL + "/compte" + location.search;
@@ -5844,23 +6516,51 @@ function occuper(bouton, enCours) {
 async function api(chemin, options) {
   const opts = options || {};
   opts.headers = Object.assign({}, opts.headers || {});
-  if (opts.method && opts.method !== "GET") {
+  const lecture = !opts.method || opts.method === "GET";
+  if (!lecture) {
     opts.headers["X-CSRF-Token"] = etat.csrf || "";
     if (opts.body !== undefined) {
       opts.headers["Content-Type"] = "application/json";
       opts.body = JSON.stringify(opts.body);
     }
   }
-  const reponse = await fetch(chemin, opts);
-  let donnees = {};
-  try { donnees = await reponse.json(); } catch (e) { donnees = {}; }
-  if (!reponse.ok) {
-    const erreur = new Error(donnees.error || (T("Erreur ", "Error ") + reponse.status));
-    erreur.statut = reponse.status;
-    if (reponse.status === 401) sessionExpiree();
-    throw erreur;
+  // Redéploiement (503) ou coupure réseau : les lectures réessaient
+  // toutes seules avec attente croissante, la page se récupère sans F5.
+  // Les écritures ne sont jamais rejouées (pas de double annonce).
+  const delais = [1000, 2000, 4000, 8000, 15000];
+  for (let tentative = 0; ; tentative++) {
+    let reponse = null;
+    try {
+      reponse = await fetch(chemin, opts);
+    } catch (e) {
+      if (!lecture || tentative >= delais.length) {
+        throw new Error(T(
+          "Connexion au serveur impossible, réessaie dans un instant.",
+          "Cannot reach the server, try again in a moment."));
+      }
+    }
+    if (reponse) {
+      let donnees = {};
+      try { donnees = await reponse.json(); } catch (e) { donnees = {}; }
+      if (reponse.ok) {
+        if (tentative > 0) message(T("Connexion rétablie.",
+          "Connection restored."), "succes");
+        return donnees;
+      }
+      const transitoire = [502, 503, 504].includes(reponse.status);
+      if (!lecture || !transitoire || tentative >= delais.length) {
+        const erreur = new Error(donnees.error ||
+          (T("Erreur ", "Error ") + reponse.status));
+        erreur.statut = reponse.status;
+        if (reponse.status === 401) sessionExpiree();
+        throw erreur;
+      }
+    }
+    message(T("Serveur en cours de redémarrage, reconnexion…",
+              "Server restarting, reconnecting…"));
+    await new Promise((resoudre) =>
+      setTimeout(resoudre, delais[tentative]));
   }
-  return donnees;
 }
 
 function sessionExpiree() {
@@ -5885,6 +6585,8 @@ function montrer(vue) {
     $(id).hidden = id !== vue;
   }
   $("coquille").hidden = vue === "vue-login";
+  // La navigation modules est persistante : elle ne bouge pas selon
+  // le serveur ou la page affichée.
   marquerRail();
 }
 
@@ -5903,7 +6605,6 @@ function marquerRail() {
   const surCompte = !$("vue-compte").hidden;
   $("rail-accueil").classList.toggle("actif",
     !etat.serveurId && !surCompte);
-  $("rail-compte").classList.toggle("actif", surCompte);
 }
 
 function rendreRail() {
@@ -5931,6 +6632,8 @@ function rendreRail() {
       noeud.href = serveur.invite_url || etat.inviteUrl || "#";
       noeud.appendChild(el("span", "+", "rail-badge-plus"));
     }
+    // Pas de nom sous les icônes (ça casse l'alignement du rail) :
+    // title au survol et aria-label suffisent.
     rail.appendChild(noeud);
   }
   if (etat.inviteUrl) $("rail-ajouter").href = etat.inviteUrl;
@@ -5991,6 +6694,9 @@ async function chargerServeurs() {
     if (serveur.icon_url) {
       const img = el("img"); img.src = serveur.icon_url; img.alt = "";
       lien.appendChild(img);
+    } else {
+      lien.appendChild(el("span", initiales(serveur.name),
+                          "serveur-initiales"));
     }
     const bloc = el("span");
     bloc.appendChild(el("strong", serveur.name));
@@ -6008,19 +6714,25 @@ async function chargerServeurs() {
       img.src = serveur.icon_url;
       img.alt = "";
       bouton.appendChild(img);
+    } else {
+      bouton.appendChild(el("span",
+        initiales(serveur.nom_serveur || serveur.name),
+        "serveur-initiales"));
     }
     const bloc = el("span");
     bloc.appendChild(el("strong", serveur.nom_serveur || serveur.name));
     bloc.appendChild(el("br"));
     bloc.appendChild(el("span",
-      serveur.mode === "generique" ? T("Mode générique", "Generic mode")
-        : T("Mode RP", "RP mode"), "muet"));
+      T("Gérer ce serveur", "Manage this server"), "muet"));
     bouton.appendChild(bloc);
     bouton.addEventListener("click", () => {
-      ouvrirServeur(serveur.id, "configuration");
+      ouvrirServeur(serveur.id, etat.moduleActuel);
     });
     liste.appendChild(bouton);
   }
+  // Recherche seulement quand la liste devient longue à parcourir.
+  $("bloc-recherche-serveur").hidden = etat.serveurs.length <= 6;
+  filtrerServeurs();
   if (!etat.serveurId && $("vue-compte").hidden &&
       $("vue-dashboard").hidden) montrer("vue-serveurs");
   await chargerMesDonnees();
@@ -6030,22 +6742,28 @@ async function chargerServeurs() {
 async function chargerMesDonnees() {
   // Serveurs où le bot est présent (pas seulement gérables) : tout membre
   // connecté peut exporter/supprimer ses propres données.
-  const select = $("mes-donnees-serveur");
-  select.replaceChildren();
   let serveurs = [];
   try {
     serveurs = (await api("/api/me/guilds")).guilds || [];
   } catch (e) { serveurs = []; }
-  for (const serveur of serveurs) {
-    const option = el("option", serveur.name || serveur.id);
-    option.value = serveur.id;
-    select.appendChild(option);
-  }
+  window.BoukiListes.definirOptions("mes-donnees-serveur",
+    serveurs.map((serveur) => ({ valeur: serveur.id,
+      libelle: serveur.name || serveur.id })));
   const aucun = serveurs.length === 0;
   $("mes-donnees-aucun").hidden = !aucun;
-  select.disabled = aucun;
   $("btn-export-donnees").disabled = aucun;
   $("btn-supprimer-donnees").disabled = aucun;
+}
+
+function filtrerServeurs() {
+  const champ = $("recherche-serveur");
+  const q = normaliserTexte(champ ? champ.value.trim() : "");
+  document.querySelectorAll(
+    "#liste-serveurs .serveur, #liste-sans-bot .serveur"
+  ).forEach((carte) => {
+    carte.hidden = Boolean(q) &&
+      !normaliserTexte(carte.textContent).includes(q);
+  });
 }
 
 function baseMesDonnees() {
@@ -6057,22 +6775,21 @@ function baseMesDonnees() {
 
 async function ouvrirServeur(serveurId, module, pousser) {
   module = MODULES.includes(module) ? module : "configuration";
+  message(T("Chargement du serveur…", "Loading server…"));
   try {
     const donnees = await api("/api/guilds/" + encodeURIComponent(serveurId));
     etat.serveurId = serveurId;
     etat.config = donnees.config;
+    etat.nomsResolus = {
+      "cfg-role-ping": donnees.config.role_ping_annonces_nom,
+      "cfg-salon-annonces": donnees.config.salon_annonces_nom,
+      "cfg-salon-logs": donnees.config.salon_logs_nom,
+      "cfg-salon-posts": donnees.config.salon_posts_nom,
+    };
     $("nom-serveur").textContent =
       donnees.config.nom_serveur || donnees.guild.name;
-    const s = donnees.stats;
-    $("stats-serveur").textContent =
-      nombre(s.users) + T(" membres en base · ", " members in database · ")
-      + nombre(s.total) + " " +
-      (donnees.config.nom_monnaie_pluriel ||
-       ((donnees.config.nom_monnaie || "") + "s")) + T(" en circulation · ", " in circulation · ") +
-      nombre(s.items) + " items · " + nombre(s.income_roles)
-      + T(" salaires", " salaries");
-    remplirConfig(donnees.config);
-    appliquerEtatPresence(!!donnees.config.est_serveur_historique);
+    remplirConfig(donnees.config, donnees.guild.name);
+    majApercusEmojis();
     montrer("vue-dashboard");
     activerOnglet(module);
     if (pousser !== false) pousserUrl(serveurId, module);
@@ -6081,14 +6798,20 @@ async function ouvrirServeur(serveurId, module, pousser) {
   } catch (e) { message(e.message, "erreur"); }
 }
 
-function remplirConfig(config) {
-  $("cfg-mode").value = config.mode || "rp";
-  $("cfg-langue").value = config.langue || "";
-  $("cfg-nom-serveur").value = config.nom_serveur || "";
-  $("cfg-nom-monnaie").value = config.nom_monnaie || "";
-  $("cfg-pluriel-monnaie").value = config.nom_monnaie_pluriel || "";
-  $("cfg-monnaie").value = config.monnaie || "";
-  $("cfg-prefix").value = config.prefix || "";
+function plurielParDefaut(nom) {
+  return /[sxz]$/i.test(nom) ? nom : nom + "s";
+}
+function remplirConfig(config, nomDiscord) {
+  window.BoukiListes.definir("cfg-langue", config.langue || "");
+  // Nom rempli dynamiquement depuis Discord, modifiable (retirer
+  // des emojis par exemple) ; monnaie/pluriel/emoji/préfixe par
+  // défaut si non remplis.
+  $("cfg-nom-serveur").value = config.nom_serveur || nomDiscord || "";
+  $("cfg-nom-monnaie").value = config.nom_monnaie || "Pièce";
+  $("cfg-pluriel-monnaie").value = config.nom_monnaie_pluriel ||
+    plurielParDefaut($("cfg-nom-monnaie").value);
+  $("cfg-monnaie").value = config.monnaie || "🪙";
+  $("cfg-prefix").value = config.prefix || "!";
   $("cfg-role-gerant").value = config.role_gerant || "";
   $("cfg-role-mafieux").value = config.role_mafieux || "";
   $("cfg-role-banque").value = config.role_banque || "";
@@ -6121,12 +6844,23 @@ function activerOnglet(nom, depuisUtilisateur) {
   for (const onglet of MODULES) {
     $("onglet-" + onglet).hidden = onglet !== nom;
   }
-  fermerMenuModules();
-  if (!etat.serveurId) return;
+  const boutonActif = document.querySelector(
+    ".onglets button.actif");
+  if (boutonActif) boutonActif.scrollIntoView(
+    { block:"nearest", inline:"nearest" });
+  if (!etat.serveurId) {
+    if (depuisUtilisateur && !$("coquille").hidden) {
+      montrer("vue-serveurs");
+      message(T("Choisis un serveur pour ouvrir ce module.",
+                "Pick a server to open this module."));
+    }
+    return;
+  }
+  if (depuisUtilisateur && $("vue-dashboard").hidden)
+    montrer("vue-dashboard");
   if (depuisUtilisateur) pousserUrl(etat.serveurId, nom);
   const chargeurs = { economie: chargerUsers, boutique: chargerItems,
-                      salaires: chargerSalaires, modules: chargerModules,
-                      presence: chargerPresence };
+                      salaires: chargerSalaires, modules: chargerModules };
   if (chargeurs[nom]) {
     chargeurs[nom]().catch((e) => message(e.message, "erreur"));
   }
@@ -6134,27 +6868,6 @@ function activerOnglet(nom, depuisUtilisateur) {
 }
 
 function base() { return "/api/guilds/" + encodeURIComponent(etat.serveurId); }
-
-function appliquerEtatPresence(modifiable) {
-  $("presence-textes").disabled = !modifiable;
-  $("btn-presence-enregistrer").disabled = !modifiable;
-  $("btn-presence-defaut").disabled = !modifiable;
-  $("presence-lecture-seule").hidden = modifiable;
-}
-
-async function chargerPresence() {
-  try {
-    const donnees = await api(base() + "/presence");
-    $("presence-textes").value = (donnees.textes || [])
-      .map((t) => t.type + "|" + t.texte).join("\n");
-    appliquerEtatPresence(donnees.modifiable !== false);
-    majApercuPresence();
-  } catch (e) {
-    $("presence-textes").value = "";
-    appliquerEtatPresence(false);
-    message(e.message, "erreur");
-  }
-}
 
 async function chargerUsers() {
   const corps = $("table-users");
@@ -6196,6 +6909,18 @@ async function chargerUsers() {
         : "");
     ligne.addEventListener("click", () => {
       $("adj-user-id").value = user.user_id;
+      corps.querySelectorAll("tr.selectionne").forEach((autre) =>
+        autre.classList.remove("selectionne"));
+      ligne.classList.add("selectionne");
+      const choisi = $("adj-membre-choisi");
+      choisi.textContent = T("Membre sélectionné : ",
+        "Selected member: ") +
+        (user.display_name || user.username ||
+         T("Ancien membre", "Former member"));
+      choisi.hidden = false;
+      $("form-ajustement").scrollIntoView({ behavior: "smooth",
+                                            block: "start" });
+      $("adj-cash").focus({ preventScroll: true });
     });
     corps.appendChild(ligne);
   });
@@ -6267,12 +6992,13 @@ async function chargerItems() {
     const supprimer = el("button", T("Supprimer", "Delete"), "danger");
     supprimer.type = "button";
     supprimer.addEventListener("click", async () => {
-      if (!confirm(T("Supprimer définitivement l'item ",
+      if (!await confirmer(T("Supprimer définitivement l'item ",
                      "Permanently delete item ") + item.name +
                    T(" ? Il disparaîtra aussi des inventaires des " +
                      "membres.",
                      "? It will also disappear from members' " +
-                     "inventories."))) return;
+                     "inventories."),
+                   T("Supprimer", "Delete"))) return;
       occuper(supprimer, true);
       try {
         await api(base() + "/items/" + encodeURIComponent(item.name),
@@ -6315,10 +7041,11 @@ async function chargerSalaires() {
     const supprimer = el("button", T("Supprimer", "Delete"), "danger");
     supprimer.type = "button";
     supprimer.addEventListener("click", async () => {
-      if (!confirm(T("Retirer le salaire de ce rôle ? Les membres " +
-                     "concernés ne le toucheront plus.",
+      if (!await confirmer(T("Retirer le salaire de ce rôle ? Les " +
+                     "membres concernés ne le toucheront plus.",
                      "Remove this role's salary? Affected members " +
-                     "will no longer receive it."))) return;
+                     "will no longer receive it."),
+                   T("Retirer", "Remove"))) return;
       occuper(supprimer, true);
       try {
         await api(base() + "/income-roles/" +
@@ -6331,6 +7058,44 @@ async function chargerSalaires() {
     li.appendChild(supprimer);
     liste.appendChild(li);
   }
+}
+
+// Libellés lisibles des modules/variables (les clés techniques de la
+// base ne s'affichent plus ; repli humanisé pour toute clé inconnue).
+const LIBELLES_MODULES = {
+  slut: ["Travail de nuit (/slut)", "Night work (/slut)"],
+  crime: ["Crime (/crime)", "Crime (/crime)"],
+  work: ["Travail (/work)", "Work (/work)"],
+  rob: ["Vol (/rob)", "Robbery (/rob)"],
+  adventure: ["Aventure (/adventure)", "Adventure (/adventure)"],
+};
+const LIBELLES_VARIABLES = {
+  delay: ["Délai entre deux utilisations (minutes)",
+          "Cooldown between uses (minutes)"],
+  proba: ["Chance de réussite (%)", "Success chance (%)"],
+  min_revenue: ["Gain minimum", "Minimum gain"],
+  max_revenue: ["Gain maximum", "Maximum gain"],
+  min_gain_amount_percentage: ["Gain minimum (% du cash de la victime)",
+                               "Minimum gain (% of victim's cash)"],
+  max_gain_amount_percentage: ["Gain maximum (% du cash de la victime)",
+                               "Maximum gain (% of victim's cash)"],
+  min_lose_amount_percentage: ["Perte minimum en cas d'échec (%)",
+                               "Minimum loss on failure (%)"],
+  max_lose_amount_percentage: ["Perte maximum en cas d'échec (%)",
+                               "Maximum loss on failure (%)"],
+};
+const ORDRE_VARIABLES = ["delay", "proba", "min_revenue", "max_revenue",
+  "min_gain_amount_percentage", "max_gain_amount_percentage",
+  "min_lose_amount_percentage", "max_lose_amount_percentage"];
+function libelleModule(nom) {
+  const paire = LIBELLES_MODULES[nom];
+  return paire ? T(paire[0], paire[1]) : nom;
+}
+function libelleVariable(variable) {
+  const paire = LIBELLES_VARIABLES[variable];
+  if (paire) return T(paire[0], paire[1]);
+  const texte = variable.replace(/_/g, " ").trim();
+  return texte.charAt(0).toUpperCase() + texte.slice(1);
 }
 
 async function chargerModules() {
@@ -6354,8 +7119,13 @@ async function chargerModules() {
   }
   for (const module of donnees.modules) {
     const bloc = el("div", null, "module");
-    bloc.appendChild(el("h4", module.name));
-    const variables = Object.keys(module.variables).sort();
+    bloc.appendChild(el("h4", libelleModule(module.name)));
+    const variables = Object.keys(module.variables).sort((a, b) => {
+      const ia = ORDRE_VARIABLES.indexOf(a);
+      const ib = ORDRE_VARIABLES.indexOf(b);
+      return (ia < 0 ? 99 : ia) - (ib < 0 ? 99 : ib) ||
+        a.localeCompare(b);
+    });
     if (!variables.length) {
       bloc.appendChild(el("p", T("Aucune variable numérique.",
                                  "No numeric variable."), "muet"));
@@ -6369,7 +7139,7 @@ async function chargerModules() {
       champ.value = module.variables[variable];
       champ.id = "var-" + module.name + "-" +
         variable.replace(/[^A-Za-z0-9_-]/g, "-");
-      const etiquette = el("label", variable);
+      const etiquette = el("label", libelleVariable(variable));
       etiquette.htmlFor = champ.id;
       ligne.appendChild(etiquette);
       ligne.appendChild(champ);
@@ -6382,9 +7152,9 @@ async function chargerModules() {
             method: "POST",
             body: { variable: variable, valeur: Number(champ.value) },
           });
-          message(T("Variable ", "Variable ") + variable +
-                  T(" de ", " of ") + module.name +
-                  T(" mise à jour.", " updated."), "succes");
+          message(libelleVariable(variable) +
+                  T(" — ", " — ") + libelleModule(module.name) +
+                  T(" : mis à jour.", ": updated."), "succes");
         } catch (e) { message(e.message, "erreur"); }
         finally { occuper(enregistrer, false); }
       });
@@ -6418,55 +7188,6 @@ function majApercuAnnonce() {
   $("apercu-annonce-vide").hidden = Boolean(titre || texte);
 }
 
-function majApercuPresence() {
-  document.querySelectorAll("[data-nom-bot]").forEach((n) => {
-    n.textContent = nomBotAffiche();
-  });
-  const ligne = $("presence-textes").value.split("\n")
-    .map((x) => x.trim()).filter(Boolean)[0] || "";
-  const sep = ligne.indexOf("|");
-  const types = { playing: T("Joue à ", "Playing "),
-    watching: T("Regarde ", "Watching "),
-    listening: T("Écoute ", "Listening to "),
-    competing: T("En compétition : ", "Competing in ") };
-  let affiche = ligne;
-  if (sep > 0 && types[ligne.slice(0, sep).trim()]) {
-    affiche = types[ligne.slice(0, sep).trim()] +
-      ligne.slice(sep + 1).trim();
-  } else if (ligne) {
-    affiche = types.playing + ligne;
-  }
-  $("apercu-presence-texte").textContent = affiche;
-  $("apercu-presence-vide").hidden = Boolean(affiche);
-}
-
-function fermerMenuModules() {
-  const barre = $("barre-modules");
-  if (!barre) return;
-  barre.classList.remove("ouvert");
-  $("voile-menu").hidden = true;
-  $("btn-menu-modules").setAttribute("aria-expanded", "false");
-}
-
-function filtrerModules() {
-  const q = $("recherche-module").value.trim().toLowerCase()
-    .normalize("NFD").replace(/[\u0300-\u036f]/g, "");
-  let visibles = 0;
-  document.querySelectorAll(".categorie").forEach((cat) => {
-    let catVisibles = 0;
-    cat.querySelectorAll("button[data-onglet]").forEach((b) => {
-      const texte = (b.textContent + " " + b.dataset.onglet)
-        .toLowerCase().normalize("NFD")
-        .replace(/[\u0300-\u036f]/g, "");
-      const ok = !q || texte.includes(q);
-      b.hidden = !ok;
-      if (ok) { visibles++; catVisibles++; }
-    });
-    cat.hidden = catVisibles === 0;
-    if (q && catVisibles) cat.open = true;
-  });
-  $("aucun-module").hidden = visibles > 0;
-}
 
 async function basculerModuleMaitre(nom, actif, interrupteur) {
   try {
@@ -6485,11 +7206,180 @@ async function basculerModuleMaitre(nom, actif, interrupteur) {
   }
 }
 
+
+// Sélecteur d'emojis : personnalisés du serveur (image CDN) et natifs
+// Discord courants, recherche, aperçu en image à côté du champ.
+const EMOJIS_NATIFS = [
+  ["Visages", "😀 😁 😂 🤣 😊 😍 😎 🤔 😴 😭 😡 🥳 🤯 😇 🙃 😉"],
+  ["Gestes", "👍 👎 👏 🙏 💪 🤝 ✌️ 🤞 👀 👋 🫡"],
+  ["Argent et objets", "💰 💸 🪙 💎 🏦 🛒 🎁 🏆 👑 ⭐ 🔥 ⚡ 🎲 🃏 🎰"],
+  ["Symboles", "✅ ❌ ⚠️ ❓ ❗ 💯 ✨ 🎉 📢 📌 🔒 🔓 ⏰ 📈 📉"],
+  ["Nature et divers", "🌿 🍀 🌙 ☀️ ❄️ 🐺 🦊 🐱 🐶 🍕 🍺 ⚽ 🎮 🎵"],
+];
+let panneauEmojis = null;
+let cibleEmoji = null;
+function apercuEmoji(champ) {
+  const zone = champ.parentElement.querySelector(".apercu-emoji");
+  if (!zone) return;
+  zone.replaceChildren();
+  const valeur = champ.value.trim();
+  const perso = valeur.match(/^<a?:([A-Za-z0-9_]+):([0-9]{5,20})>$/);
+  if (perso) {
+    const img = el("img");
+    img.src = "https://cdn.discordapp.com/emojis/" + perso[2] +
+      (valeur.startsWith("<a:") ? ".gif" : ".png") + "?size=64";
+    img.alt = ":" + perso[1] + ":";
+    zone.appendChild(img);
+  } else if (valeur) {
+    zone.textContent = valeur;
+  }
+}
+function fermerPanneauEmojis() {
+  if (panneauEmojis) panneauEmojis.hidden = true;
+  document.querySelectorAll("[data-emoji-cible]").forEach((b) =>
+    b.setAttribute("aria-expanded", "false"));
+}
+function rendrePanneauEmojis(filtre) {
+  const q = normaliserTexte(filtre || "");
+  panneauEmojis.replaceChildren();
+  const recherche = el("input", null, "recherche-emojis");
+  recherche.type = "search";
+  recherche.placeholder = T("Rechercher un emoji…", "Search emojis…");
+  recherche.value = filtre || "";
+  recherche.setAttribute("aria-label", recherche.placeholder);
+  recherche.addEventListener("input", () => {
+    rendrePanneauEmojis(recherche.value);
+    const nouveau = panneauEmojis.querySelector(".recherche-emojis");
+    nouveau.focus();
+    nouveau.setSelectionRange(nouveau.value.length,
+                              nouveau.value.length);
+  });
+  panneauEmojis.appendChild(recherche);
+  const choisir = (valeur) => {
+    cibleEmoji.value = valeur;
+    apercuEmoji(cibleEmoji);
+    cibleEmoji.dispatchEvent(new Event("input", { bubbles: true }));
+    cibleEmoji.dispatchEvent(new Event("change", { bubbles: true }));
+    fermerPanneauEmojis();
+    cibleEmoji.focus();
+  };
+  const persos = ((etat.structure || {}).emojis || []).filter((e) =>
+    !q || normaliserTexte(e.name).includes(q));
+  if (persos.length) {
+    panneauEmojis.appendChild(el("h3",
+      T("Emojis du serveur", "Server emojis")));
+    const grille = el("div", null, "grille-emojis");
+    for (const emoji of persos) {
+      const bouton = el("button", null);
+      bouton.type = "button";
+      bouton.title = ":" + emoji.name + ":";
+      bouton.setAttribute("aria-label", ":" + emoji.name + ":");
+      const img = el("img");
+      img.src = emoji.url;
+      img.alt = "";
+      img.loading = "lazy";
+      bouton.appendChild(img);
+      bouton.addEventListener("click", () => choisir(
+        (emoji.animated ? "<a:" : "<:") + emoji.name + ":" +
+        emoji.id + ">"));
+      grille.appendChild(bouton);
+    }
+    panneauEmojis.appendChild(grille);
+  }
+  for (const [categorie, liste] of EMOJIS_NATIFS) {
+    const emojis = liste.split(" ").filter((e) => !q ||
+      normaliserTexte(categorie).includes(q));
+    if (!emojis.length) continue;
+    panneauEmojis.appendChild(el("h3", categorie));
+    const grille = el("div", null, "grille-emojis");
+    for (const emoji of emojis) {
+      const bouton = el("button", emoji);
+      bouton.type = "button";
+      bouton.setAttribute("aria-label", emoji);
+      bouton.addEventListener("click", () => choisir(emoji));
+      grille.appendChild(bouton);
+    }
+    panneauEmojis.appendChild(grille);
+  }
+  if (panneauEmojis.children.length === 1) {
+    panneauEmojis.appendChild(el("p",
+      T("Aucun emoji ne correspond.", "No emoji matches."),
+      "etat-vide"));
+  }
+}
+function brancherEmojis() {
+  panneauEmojis = el("div", null, "panneau-emojis");
+  panneauEmojis.setAttribute("role", "dialog");
+  panneauEmojis.setAttribute("aria-label",
+    T("Choisir un emoji", "Choose an emoji"));
+  panneauEmojis.hidden = true;
+  document.body.appendChild(panneauEmojis);
+  document.querySelectorAll("[data-emoji-cible]").forEach((bouton) => {
+    const champ = $(bouton.dataset.emojiCible);
+    const apercu = el("span", null, "apercu-emoji");
+    apercu.setAttribute("aria-hidden", "true");
+    champ.parentElement.insertBefore(apercu, bouton);
+    champ.addEventListener("input", () => apercuEmoji(champ));
+    champ.addEventListener("click", () => bouton.click());
+    apercuEmoji(champ);
+    bouton.addEventListener("click", () => {
+      const dejaOuvert = !panneauEmojis.hidden &&
+        cibleEmoji === champ;
+      fermerPanneauEmojis();
+      if (dejaOuvert) return;
+      cibleEmoji = champ;
+      document.dispatchEvent(new CustomEvent("bouki:menu-ouvert",
+        { detail: "emojis" }));
+      rendrePanneauEmojis("");
+      const rect = bouton.getBoundingClientRect();
+      panneauEmojis.hidden = false;
+      const hauteur = panneauEmojis.offsetHeight;
+      const versHaut = window.innerHeight - rect.bottom < hauteur + 12
+        && rect.top > hauteur + 12;
+      panneauEmojis.style.top = (versHaut
+        ? rect.top - hauteur - 6 : rect.bottom + 6) + "px";
+      panneauEmojis.style.left = Math.max(8, Math.min(
+        rect.right - panneauEmojis.offsetWidth,
+        window.innerWidth - panneauEmojis.offsetWidth - 8)) + "px";
+      bouton.setAttribute("aria-expanded", "true");
+      panneauEmojis.querySelector(".recherche-emojis").focus();
+      // Emojis du serveur récupérés en direct via l'API Discord.
+      if (etat.serveurId) {
+        chargerStructure().then(() => {
+          if (!panneauEmojis.hidden && cibleEmoji === champ) {
+            const q = panneauEmojis.querySelector(
+              ".recherche-emojis").value;
+            rendrePanneauEmojis(q);
+          }
+        }).catch(() => {});
+      }
+    });
+  });
+  document.addEventListener("click", (e) => {
+    if (!panneauEmojis.hidden &&
+        !panneauEmojis.contains(e.target) &&
+        !e.target.closest("[data-emoji-cible]")) {
+      fermerPanneauEmojis();
+    }
+  });
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape") fermerPanneauEmojis();
+  });
+  document.addEventListener("bouki:menu-ouvert", (e) => {
+    if (e.detail !== "emojis") fermerPanneauEmojis();
+  });
+}
+function majApercusEmojis() {
+  document.querySelectorAll("[data-emoji-cible]").forEach((bouton) =>
+    apercuEmoji($(bouton.dataset.emojiCible)));
+}
+
 function brancherFormulaires() {
+  brancherConfirmation();
+  brancherEmojis();
   initSelecteurs();
   brancherBrouillon();
   $("btn-compte").addEventListener("click", () => ouvrirCompte());
-  $("rail-compte").addEventListener("click", () => ouvrirCompte());
   const onglets = Array.from(
     document.querySelectorAll(".onglets button[data-onglet]"));
   $("rail-accueil").addEventListener("click", () => {
@@ -6497,30 +7387,11 @@ function brancherFormulaires() {
     pousserUrl(null);
     chargerServeurs().catch((e) => message(e.message, "erreur"));
   });
-  $("btn-menu-modules").addEventListener("click", () => {
-    const ouvert = $("barre-modules").classList.toggle("ouvert");
-    $("voile-menu").hidden = !ouvert;
-    $("btn-menu-modules").setAttribute("aria-expanded", String(ouvert));
-    if (ouvert) $("recherche-module").focus();
-  });
-  $("voile-menu").addEventListener("click", fermerMenuModules);
-  $("recherche-module").addEventListener("input", filtrerModules);
+  $("recherche-serveur").addEventListener("input", filtrerServeurs);
   for (const nom of ["boutique", "salaires"]) {
     $("maitre-" + nom).addEventListener("change", (e) =>
       basculerModuleMaitre(nom, e.target.checked, e.target));
   }
-  document.querySelectorAll("[data-modele-config]").forEach((b) => {
-    b.addEventListener("click", () => {
-      $("cfg-mode").value = b.dataset.modeleConfig;
-      for (const nom of ["crime", "posts", "boutique", "salaires",
-                         "jeux"]) {
-        $("cfg-mod-" + nom).checked = true;
-      }
-      message(T("Modèle appliqué au formulaire : vérifie puis " +
-                "enregistre.", "Template applied to the form: check " +
-                "then save."), "succes");
-    });
-  });
   $("modele-item").addEventListener("click", () => {
     $("item-name").value = "badge";
     $("item-display").value = T("Badge du serveur", "Server badge");
@@ -6538,43 +7409,9 @@ function brancherFormulaires() {
     majApercuAnnonce();
     $("annonce-titre").focus();
   });
-  $("modele-presence").addEventListener("click", () => {
-    $("presence-textes").value = [
-      "playing|" + T("avec l'économie du serveur",
-                      "with the server economy"),
-      "watching|" + T("le classement", "the leaderboard"),
-    ].join("\n");
-    majApercuPresence();
-    $("presence-textes").focus();
-  });
   $("annonce-titre").addEventListener("input", majApercuAnnonce);
   $("annonce-message").addEventListener("input", majApercuAnnonce);
-  $("presence-textes").addEventListener("input", majApercuPresence);
   majApercuAnnonce();
-  majApercuPresence();
-  document.addEventListener("keydown", (e) => {
-    const cible = e.target;
-    const saisie = cible && (cible.tagName === "INPUT" ||
-      cible.tagName === "TEXTAREA" || cible.tagName === "SELECT" ||
-      cible.isContentEditable);
-    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
-      e.preventDefault();
-      if (etat.serveurId) {
-        $("barre-modules").classList.add("ouvert");
-        $("voile-menu").hidden = false;
-        $("recherche-module").focus();
-        $("recherche-module").select();
-      }
-    } else if (e.altKey && /^[1-7]$/.test(e.key) && etat.serveurId) {
-      e.preventDefault();
-      activerOnglet(MODULES[Number(e.key) - 1], true);
-    } else if (e.key === "?" && !saisie && etat.serveurId) {
-      $("raccourcis").open = true;
-      $("raccourcis").scrollIntoView({ block: "nearest" });
-    } else if (e.key === "Escape") {
-      fermerMenuModules();
-    }
-  });
   window.addEventListener("popstate", () => {
     const route = routeDepuisUrl();
     if (route && route.compte) {
@@ -6623,11 +7460,6 @@ function brancherFormulaires() {
       e.target.removeAttribute("aria-invalid");
     });
   });
-  $("btn-retour").addEventListener("click", () => {
-    etat.serveurId = null;
-    pousserUrl(null);
-    chargerServeurs().catch((e) => message(e.message, "erreur"));
-  });
   $("btn-export-donnees").addEventListener("click", async (evenement) => {
     const bouton = evenement.currentTarget;
     occuper(bouton, true);
@@ -6656,11 +7488,9 @@ function brancherFormulaires() {
     finally { occuper(bouton, false); }
   });
   $("btn-supprimer-donnees").addEventListener("click", () => {
-    const select = $("mes-donnees-serveur");
     $("confirmation-serveur").textContent =
-      select.options[select.selectedIndex]
-        ? select.options[select.selectedIndex].textContent
-        : T("ce serveur", "this server");
+      window.BoukiListes.libelle("mes-donnees-serveur") ||
+      T("ce serveur", "this server");
     $("confirmation-saisie").value = "";
     $("btn-confirmer-suppression").disabled = true;
     $("confirmation-suppression").hidden = false;
@@ -6701,21 +7531,17 @@ function brancherFormulaires() {
     message(T("Tu es déconnecté.", "You are signed out."), "succes");
   });
 
+  for (const evenement of ["input", "change"]) {
+    $("form-config").addEventListener(evenement, () => {
+      $("config-modifiee").hidden = false;
+      $("barre-enregistrer-config").hidden = false;
+    });
+  }
   $("form-config").addEventListener("submit", async (evenement) => {
     evenement.preventDefault();
-    for (const cible of ["cfg-role-gerant", "cfg-role-mafieux",
-        "cfg-role-banque", "cfg-role-jos", "cfg-role-ping",
-        "cfg-salon-annonces", "cfg-salon-logs", "cfg-salon-posts"]) {
-      if (!$(cible).value) {
-        message(T("Choisis un rôle et un salon dans chaque liste de " +
-                  "la configuration.",
-                  "Choose a role and a channel in each configuration " +
-                  "list."), "erreur");
-        const sel = selecteurs.get(cible);
-        if (sel) sel.recherche.focus();
-        return;
-      }
-    }
+    // Enregistrement partiel : les rôles/salons non choisis sont
+    // simplement omis (le serveur garde l'existant), on peut donc
+    // régler la monnaie ou les modules avant d'avoir tout configuré.
     occuper(evenement.submitter, true);
     const modules = {};
     for (const nom of ["crime", "posts", "boutique", "salaires", "jeux"]) {
@@ -6725,21 +7551,28 @@ function brancherFormulaires() {
       const donnees = await api(base() + "/config", {
         method: "POST",
         body: {
-          mode: $("cfg-mode").value,
           langue: $("cfg-langue").value,
           nom_serveur: $("cfg-nom-serveur").value,
           nom_monnaie: $("cfg-nom-monnaie").value,
           nom_monnaie_pluriel: $("cfg-pluriel-monnaie").value,
           monnaie: $("cfg-monnaie").value,
           prefix: $("cfg-prefix").value,
-          role_gerant: $("cfg-role-gerant").value,
-          role_mafieux: $("cfg-role-mafieux").value,
-          role_banque: $("cfg-role-banque").value,
-          role_jos: $("cfg-role-jos").value,
-          role_ping_annonces: $("cfg-role-ping").value,
-          salon_annonces: $("cfg-salon-annonces").value,
-          salon_logs: $("cfg-salon-logs").value,
-          salon_posts: $("cfg-salon-posts").value,
+          ...($("cfg-role-gerant").value
+            ? { role_gerant: $("cfg-role-gerant").value } : {}),
+          ...($("cfg-role-mafieux").value
+            ? { role_mafieux: $("cfg-role-mafieux").value } : {}),
+          ...($("cfg-role-banque").value
+            ? { role_banque: $("cfg-role-banque").value } : {}),
+          ...($("cfg-role-jos").value
+            ? { role_jos: $("cfg-role-jos").value } : {}),
+          ...($("cfg-role-ping").value
+            ? { role_ping_annonces: $("cfg-role-ping").value } : {}),
+          ...($("cfg-salon-annonces").value
+            ? { salon_annonces: $("cfg-salon-annonces").value } : {}),
+          ...($("cfg-salon-logs").value
+            ? { salon_logs: $("cfg-salon-logs").value } : {}),
+          ...($("cfg-salon-posts").value
+            ? { salon_posts: $("cfg-salon-posts").value } : {}),
           emoji_worked: $("cfg-emoji-succes").value,
           emoji_error: $("cfg-emoji-erreur").value,
           modules: modules,
@@ -6747,59 +7580,13 @@ function brancherFormulaires() {
       });
       etat.config = donnees.config;
       remplirConfig(donnees.config);
+      $("config-modifiee").hidden = true;
+      $("barre-enregistrer-config").hidden = true;
       effacerBrouillon("configuration");
       message(T("Configuration enregistrée.", "Configuration saved."),
               "succes");
     } catch (e) { message(e.message, "erreur"); }
     finally { occuper(evenement.submitter, false); }
-  });
-
-  async function enregistrerPresence(textes) {
-    const donnees = await api(base() + "/presence", {
-      method: "POST", body: { textes: textes } });
-    $("presence-textes").value = (donnees.textes || [])
-      .map((t) => t.type + "|" + t.texte).join("\n");
-    majApercuPresence();
-    effacerBrouillon("presence");
-    message(donnees.personnalisee
-      ? T("Présence personnalisée enregistrée.",
-          "Custom presence saved.")
-      : donnees.deja_defaut
-        ? T("La rotation par défaut était déjà active.",
-            "The default rotation was already active.")
-        : T("Rotation de présence par défaut restaurée.",
-            "Default presence rotation restored."), "succes");
-  }
-
-  $("form-presence").addEventListener("submit", async (evenement) => {
-    evenement.preventDefault();
-    occuper(evenement.submitter, true);
-    const textes = $("presence-textes").value.split("\n")
-      .map((ligne) => ligne.trim()).filter(Boolean)
-      .map((ligne) => {
-        const sep = ligne.indexOf("|");
-        const types = ["playing", "watching", "listening", "competing"];
-        if (sep > 0 && types.includes(ligne.slice(0, sep).trim())) {
-          return { type: ligne.slice(0, sep).trim(),
-                   texte: ligne.slice(sep + 1).trim() };
-        }
-        return { type: "playing", texte: ligne };
-      });
-    try { await enregistrerPresence(textes); }
-    catch (e) { message(e.message, "erreur"); }
-    finally { occuper(evenement.submitter, false); }
-  });
-
-  $("btn-presence-defaut").addEventListener("click", async (evenement) => {
-    if (!confirm(T("Revenir à la rotation de présence par défaut ? " +
-                     "Tes textes personnalisés seront effacés.",
-                     "Back to the default presence rotation? " +
-                     "Your custom texts will be erased."))) return;
-    const bouton = evenement.currentTarget;
-    occuper(bouton, true);
-    try { await enregistrerPresence([]); }
-    catch (e) { message(e.message, "erreur"); }
-    finally { occuper(bouton, false); }
   });
 
   $("form-ajustement").addEventListener("submit", async (evenement) => {
@@ -6881,10 +7668,12 @@ function brancherFormulaires() {
 
   $("form-annonce").addEventListener("submit", async (evenement) => {
     evenement.preventDefault();
-    if (!confirm(T("Publier cette annonce dans le salon d'annonces " +
-                     "du serveur ? Elle sera visible par les membres.",
+    if (!await confirmer(T("Publier cette annonce dans le salon " +
+                     "d'annonces du serveur ? Elle sera visible par " +
+                     "les membres.",
                      "Publish this announcement in the server's " +
-                     "announcements channel? Members will see it."))) {
+                     "announcements channel? Members will see it."),
+                     T("Publier", "Publish"))) {
       return;
     }
     occuper(evenement.submitter, true);
@@ -6922,6 +7711,12 @@ async function demarrer() {
     else if (route) await ouvrirServeur(route.serveurId, route.module, false);
   } catch (e) {
     montrer("vue-login");
+    if (e.statut && e.statut !== 401) {
+      message(T("Le serveur ne répond pas pour le moment, " +
+                "réessaie dans un instant.",
+                "The server is not responding right now, " +
+                "try again in a moment."), "erreur");
+    }
   }
 }
 
@@ -7002,9 +7797,9 @@ document.addEventListener("DOMContentLoaded", () => {
     saisie.focus();
   };
   const ouvrir = () => {
-    const valeur = saisie.value;
-    if (!valeur.startsWith("/")) { fermer(); return; }
-    const q = normaliser(valeur.slice(1).trim());
+    // Slash optionnel : taper « banque » filtre aussi bien que
+    // « /banque », et un simple tap dans le champ liste tout.
+    const q = normaliser(saisie.value.replace(/^\//, "").trim());
     visibles = commandes.filter((c) =>
       !q || normaliser(c.nom.slice(1)).includes(q) ||
       normaliser(c.desc).includes(q));
@@ -7039,9 +7834,7 @@ document.addEventListener("DOMContentLoaded", () => {
     marquer();
   };
   saisie.addEventListener("input", ouvrir);
-  saisie.addEventListener("focus", () => {
-    if (saisie.value.startsWith("/")) ouvrir();
-  });
+  saisie.addEventListener("focus", ouvrir);
   saisie.addEventListener("blur", fermer);
   saisie.addEventListener("keydown", (e) => {
     if (e.key === "ArrowDown" || e.key === "ArrowUp") {
@@ -7065,14 +7858,177 @@ document.addEventListener("DOMContentLoaded", () => {
 """
 
 
-# JS du sélecteur de langue (toutes les pages) : envoi dès le
-# changement, choix mémorisé en localStorage + cookie boukibot_langue.
-# Sans ?lang= ni cookie, un choix localStorage antérieur est réappliqué
-# une fois (le serveur pose alors le cookie). Aucune donnée envoyée.
+# JS des listes déroulantes maison (toutes les pages) + sélecteur de
+# langue de l'admin uniquement : envoi dès le changement, choix mémorisé
+# en localStorage + cookie boukibot_langue. Sans sélecteur (public,
+# statut, légal), aucune redirection : la langue vient du navigateur
+# (Accept-Language) ou du paramètre ?lang=, côté serveur.
 _JS_LANGUE = r"""
 "use strict";
+// Listes déroulantes maison (aucun <select> natif) + langue immédiate.
+// Chaque liste : champ caché (valeur), bouton, options role=option.
+// Clavier : flèches, Début/Fin, Entrée/Espace, Échap, saisie initiale.
+window.BoukiListes = (() => {
+  const listes = new Map();
+  const normaliser = (t) => String(t || "").toLowerCase()
+    .normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+  function fermer(liste, refocus) {
+    liste.options.hidden = true;
+    liste.bouton.setAttribute("aria-expanded", "false");
+    if (refocus) liste.bouton.focus();
+  }
+  function fermerToutes(sauf) {
+    for (const liste of listes.values()) {
+      if (liste !== sauf) fermer(liste, false);
+    }
+  }
+  function options(liste) {
+    return Array.from(liste.options.querySelectorAll(".liste-option"));
+  }
+  function maj(liste) {
+    let contenu = null;
+    for (const option of options(liste)) {
+      const choisi = option.dataset.valeur === liste.champ.value;
+      option.setAttribute("aria-selected", String(choisi));
+      if (choisi) contenu = option.querySelector(".liste-option-texte");
+    }
+    const valeur = liste.bouton.querySelector(".liste-valeur");
+    // Clone le préfixe éventuel (drapeau SVG) avec le libellé : le
+    // bouton fermé montre la même chose que l'option choisie.
+    valeur.replaceChildren(...(contenu
+      ? Array.from(contenu.childNodes, (n) => n.cloneNode(true))
+      : []));
+  }
+  function choisir(liste, valeur, emettre) {
+    liste.champ.value = valeur;
+    maj(liste);
+    if (emettre !== false) {
+      liste.champ.dispatchEvent(new Event("input", { bubbles: true }));
+      liste.champ.dispatchEvent(new Event("change", { bubbles: true }));
+    }
+  }
+  function ouvrir(liste, index) {
+    document.dispatchEvent(new CustomEvent("bouki:menu-ouvert",
+      { detail: "liste" }));
+    fermerToutes(liste);
+    const rect = liste.bouton.getBoundingClientRect();
+    liste.options.classList.toggle("vers-haut",
+      window.innerHeight - rect.bottom < 260 && rect.top > 260);
+    liste.options.hidden = false;
+    liste.bouton.setAttribute("aria-expanded", "true");
+    const opts = options(liste);
+    if (!opts.length) return;
+    const courant = opts.findIndex((o) =>
+      o.dataset.valeur === liste.champ.value);
+    const cible = index !== undefined ? index
+      : (courant >= 0 ? courant : 0);
+    opts[Math.max(0, Math.min(cible, opts.length - 1))].focus();
+  }
+  function brancher(racine) {
+    const champ = racine.querySelector("input[type=hidden]");
+    const liste = { racine, champ,
+      bouton: racine.querySelector(".liste-bouton"),
+      options: racine.querySelector(".liste-options") };
+    listes.set(champ.id, liste);
+    maj(liste);
+    liste.bouton.addEventListener("click", () => {
+      if (liste.options.hidden) ouvrir(liste);
+      else fermer(liste, true);
+    });
+    liste.bouton.addEventListener("keydown", (e) => {
+      if (["ArrowDown", "ArrowUp", "Enter", " "].includes(e.key)) {
+        e.preventDefault();
+        ouvrir(liste);
+      }
+    });
+    liste.options.addEventListener("click", (e) => {
+      const option = e.target.closest(".liste-option");
+      if (!option) return;
+      choisir(liste, option.dataset.valeur);
+      fermer(liste, true);
+    });
+    liste.options.addEventListener("keydown", (e) => {
+      const opts = options(liste);
+      const index = opts.indexOf(document.activeElement);
+      if (e.key === "Escape") { e.preventDefault(); fermer(liste, true); }
+      else if (e.key === "ArrowDown") {
+        e.preventDefault();
+        opts[Math.min(index + 1, opts.length - 1)].focus();
+      } else if (e.key === "ArrowUp") {
+        e.preventDefault();
+        opts[Math.max(index - 1, 0)].focus();
+      } else if (e.key === "Home") { e.preventDefault(); opts[0].focus(); }
+      else if (e.key === "End") {
+        e.preventDefault(); opts[opts.length - 1].focus();
+      } else if (e.key === "Tab") { fermer(liste, false); }
+      else if (e.key.length === 1) {
+        const lettre = normaliser(e.key);
+        const suite = opts.slice(index + 1).concat(opts.slice(0, index + 1));
+        const trouve = suite.find((o) => normaliser(
+          o.textContent.trim()).startsWith(lettre));
+        if (trouve) trouve.focus();
+      }
+    });
+    racine.addEventListener("focusout", (e) => {
+      if (!racine.contains(e.relatedTarget)) fermer(liste, false);
+    });
+    return liste;
+  }
+  document.addEventListener("click", (e) => {
+    if (!e.target.closest("[data-liste-deroulante]")) fermerToutes(null);
+  });
+  document.addEventListener("bouki:menu-ouvert", (e) => {
+    if (e.detail !== "liste") fermerToutes(null);
+  });
+  return {
+    init() {
+      document.querySelectorAll("[data-liste-deroulante]")
+        .forEach(brancher);
+    },
+    definir(id, valeur) {
+      const liste = listes.get(id);
+      if (liste) choisir(liste, valeur, false);
+      else { const champ = document.getElementById(id);
+             if (champ) champ.value = valeur; }
+    },
+    definirOptions(id, nouvelles) {
+      const liste = listes.get(id);
+      if (!liste) return;
+      const actuelle = liste.champ.value;
+      liste.options.replaceChildren();
+      for (const { valeur, libelle } of nouvelles) {
+        const bouton = document.createElement("button");
+        bouton.type = "button";
+        bouton.className = "liste-option";
+        bouton.setAttribute("role", "option");
+        bouton.dataset.valeur = valeur;
+        const texte = document.createElement("span");
+        texte.className = "liste-option-texte";
+        texte.textContent = libelle;
+        const coche = document.createElement("span");
+        coche.className = "liste-coche";
+        coche.setAttribute("aria-hidden", "true");
+        coche.textContent = "✓";
+        bouton.append(texte, coche);
+        liste.options.appendChild(bouton);
+      }
+      const garde = nouvelles.some((o) => o.valeur === actuelle);
+      choisir(liste, garde ? actuelle
+        : (nouvelles.length ? nouvelles[0].valeur : ""), false);
+      liste.bouton.disabled = !nouvelles.length;
+    },
+    libelle(id) {
+      const liste = listes.get(id);
+      return liste ? liste.bouton.querySelector(
+        ".liste-valeur").textContent : "";
+    },
+  };
+})();
+
 document.addEventListener("DOMContentLoaded", () => {
-  const selecteur = document.getElementById("selecteur-langue");
+  window.BoukiListes.init();
+  const champ = document.getElementById("selecteur-langue");
+  if (!champ) return;  // public/statut/légal : langue automatique serveur
   const params = new URLSearchParams(location.search);
   const memorisee = (() => {
     try { return localStorage.getItem("boukibot_langue"); }
@@ -7092,15 +8048,18 @@ document.addEventListener("DOMContentLoaded", () => {
     try { localStorage.setItem("boukibot_langue", params.get("lang")); }
     catch (e) { /* stockage refusé : le cookie suffit */ }
   }
-  if (!selecteur) return;
-  selecteur.addEventListener("change", () => {
-    const code = selecteur.value;
+  // Application immédiate au choix, sans bouton de validation.
+  champ.addEventListener("change", () => {
+    const code = champ.value;
     try { localStorage.setItem("boukibot_langue", code); }
     catch (e) { /* idem */ }
     document.cookie = "boukibot_langue=" + encodeURIComponent(code) +
       "; Max-Age=31536000; Path=/; SameSite=Lax" +
       (location.protocol === "https:" ? "; Secure" : "");
-    selecteur.form.submit();
+    const suite = new URLSearchParams(location.search);
+    suite.set("lang", code);
+    location.assign(location.pathname + "?" + suite.toString() +
+                    location.hash);
   });
 });
 """
@@ -7123,6 +8082,22 @@ async def static_public_js(request):
 # ---------------------------------------------------------------------------
 # Application et démarrage
 # ---------------------------------------------------------------------------
+
+async def page_erreur(request):
+    """Page d'erreur pour un statut donné (/erreur/503.html).
+
+    Sert au futur middleware Traefik ``errors`` (query=/erreur/{status}.html)
+    comme aux tests manuels. Accessible sur l'hôte public et l'admin :
+    le routage d'hôte ne bloque pas ce chemin. Statut hors 400-599 :
+    404 stylé.
+    """
+    brut = request.match_info.get("status", "")
+    if brut.endswith(".html"):
+        brut = brut[:-len(".html")]
+    if not brut.isdigit() or not 400 <= int(brut) <= 599:
+        raise web.HTTPNotFound()
+    return _reponse_erreur(request, int(brut))
+
 
 def creer_app(bot, db_handler, env=None, sessions_path=None):
     """Application aiohttp du dashboard (testable sans réseau).
@@ -7161,6 +8136,8 @@ def creer_app(bot, db_handler, env=None, sessions_path=None):
         web.get("/mentions-legales", page_mentions_legales),
         web.get("/conditions", page_conditions),
         web.get("/statut", page_statut),
+        web.get("/erreur/{status}", page_erreur),
+        web.get("/erreur/{status}.html", page_erreur),
         web.get("/static/legal.css", static_legal_css),
         web.get("/static/public.css", static_public_css),
         web.get("/static/app.css", static_css),

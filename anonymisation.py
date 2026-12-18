@@ -11,7 +11,7 @@ du bot fonctionnent par pseudonyme calculé), mais le pseudonyme seul
 ne permet pas de retrouver l'ID Discord sans le secret.
 
 Secret, par ordre de préférence :
-1. DATA_PSEUDONYM_SECRET (recommandé, dédié, à créer dans ton hébergeur) ;
+1. DATA_PSEUDONYM_SECRET (recommandé, dédié, à créer dans Coolify) ;
 2. SESSION_SECRET (déjà présent pour le dashboard) ;
 3. BOT_TOKEN (dernier repli : ATTENTION, régénérer le token du bot
    changerait alors tous les pseudonymes et orphelinerait les données ;

@@ -23,7 +23,7 @@ import dashboard as d
 ENV = {
     "DISCORD_CLIENT_ID": "123456789012345678",
     "DISCORD_CLIENT_SECRET": "secret-oauth-de-test",
-    "DASHBOARD_BASE_URL": "https://admin.boukibot.example.com",
+    "DASHBOARD_BASE_URL": "https://admin-boukibot.example.com",
     "SESSION_SECRET": "secret-de-session-de-test-32-caracteres",
 }
 GUILD = "123456789012345678"
@@ -51,7 +51,7 @@ class _Bot:
 
 def _entetes(sid="sid", csrf=False):
     entetes = {
-        "Host": "admin.boukibot.example.com",
+        "Host": "admin-boukibot.example.com",
         "Cookie": "boukibot_session=" + d.signer_session(
             sid, ENV["SESSION_SECRET"]),
     }

@@ -1,30 +1,28 @@
-# Python
-__pycache__/
+__pycache__
 *.pyc
-
-# Secrets et configuration locale : jamais dans git
-.env
-.env.*
-!.env.example
-
-# Données de production : jamais dans git
-database/database.json
-database/posts.json
-database/guilds/
-database/dashboard_sessions.json
-database.backup.json
-users.json
-guild_configs.json
-presence.json
-*.bak
-*.tmp
-
-# Logs et cache
-cache/
+.git
 *.log
-
-# Divers local
-test 2/
+cache
+test 2
 *.webp
 *.png
-assets/JOem/
+README.md
+start.bat
+.env.example
+assets/JOem/0413.mp4
+
+# Données de production et secrets : jamais dans git
+.env
+database/database.json
+database.backup.json
+database/posts.json
+users.json
+cache/
+*.tmp
+guild_configs.json
+database/guilds/
+database/dashboard_sessions.json
+
+# Données persistantes hors code (BOUKIBOT_DATA_DIR)
+donnees/
+logs_persistants.json

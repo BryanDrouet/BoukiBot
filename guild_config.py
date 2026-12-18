@@ -2,16 +2,14 @@
 
 Chaque serveur Discord a sa propre configuration dans
 database/guild_configs.json (volume persistant, survit aux
-redéploiements). Deux modes :
-
-- « rp » : l'âme historique du Boukistan (République, Bouken, phrases
-  RP). C'est le mode par défaut du serveur historique (GUILD_ID).
-- « generique » : pour tout serveur qui n'est ni RP ni micronation.
-  Footer au nom du serveur, monnaie et phrases neutres. C'est le mode
-  par défaut des autres serveurs.
+redéploiements). Un seul mode, « generique », pour tous les serveurs
+(footer au nom du serveur) : l'option RP/générique a été retirée du
+dashboard et des commandes. Une ancienne valeur « mode » stockée est
+ignorée à la lecture, sans réécrire le fichier : les données et les
+phrases existantes en base sont préservées telles quelles.
 
 Un administrateur règle tout avec /config serveur et /config modules,
-ou depuis le dashboard web (admin.boukibot.example.com) si activé.
+ou depuis le dashboard web (admin-boukibot.example.com) si activé.
 """
 import copy
 import json
@@ -33,7 +31,7 @@ _PATH = _chemin_donnees("guild_configs.json")
 _LEGACY_PATH = os.path.join(_BASE, "guild_configs.json")
 _LOCK = threading.Lock()
 
-MODES = ("rp", "generique")
+MODES = ("generique",)
 
 # Modules activables/désactivables par serveur. Le cœur économique
 # (banque, travail, aventure, classement) n'est pas désactivable.
@@ -45,6 +43,10 @@ MODULES_DEFAUT = {
     "posts": True,      # /post publier/modifier/supprimer
 }
 
+# Défauts d'un nouveau serveur : préfixe « ! », monnaie Pièce 🪙
+# (pluriel automatique), rôles/salons/emojis vides — aux gérants de
+# les compléter dans le dashboard, rien n'est pré-rempli avec les
+# valeurs du Boukistan.
 DEFAULTS = {
     "mode": "generique",
     # "" = automatique : locale Discord de l'utilisateur, sinon français.
@@ -53,6 +55,25 @@ DEFAULTS = {
     "langue": "",
     "nom_serveur": "",
     "modules": dict(MODULES_DEFAUT),
+    "prefix": "!",
+    "role_gerant": "",
+    "role_mafieux": "",
+    "role_banque": "",
+    "role_jos": "",
+    "salon_annonces": "",
+    "salon_logs": "",
+    "salon_posts": "",
+    "role_ping_annonces": "",
+    "monnaie": "🪙",
+    "nom_monnaie": "Pièce",
+    "nom_monnaie_pluriel": "",
+    "emoji_worked": "",
+    "emoji_error": "",
+}
+
+# Serveur historique (GUILD_ID) et contexte sans serveur : les valeurs
+# historiques restent le défaut, pour ne rien casser ni perdre.
+_DEFAUTS_HISTORIQUE = {
     "prefix": BOT_PREFIX,
     "role_gerant": Gerant,
     "role_mafieux": Mafieux,
@@ -64,10 +85,15 @@ DEFAULTS = {
     "role_ping_annonces": ping_annonces_bot,
     "monnaie": monnaie,
     "nom_monnaie": nom_monnaie,
-    "nom_monnaie_pluriel": "",
     "emoji_worked": emoji_worked,
     "emoji_error": emoji_error,
 }
+
+
+def _est_historique(guild_id):
+    home = os.environ.get("GUILD_ID")
+    return guild_id is None or (bool(home)
+                                and str(guild_id) == str(home))
 
 
 def _load_all():
@@ -82,20 +108,15 @@ def _load_all():
 
 
 def _mode_par_defaut(guild_id):
-    """RP pour le serveur historique, générique pour les autres.
-
-    Sans GUILD_ID dans l'environnement (dev local), on garde le RP :
-    c'est le comportement historique du bot.
-    """
-    home = os.environ.get("GUILD_ID")
-    if not home or guild_id is None or str(guild_id) == str(home):
-        return "rp"
+    """Générique pour tous les serveurs, historique compris."""
     return "generique"
 
 
 def get_config(guild_id):
     """Config du serveur, complétée par les valeurs par défaut."""
     cfg = copy.deepcopy(DEFAULTS)
+    if _est_historique(guild_id):
+        cfg.update(copy.deepcopy(_DEFAUTS_HISTORIQUE))
     cfg["mode"] = _mode_par_defaut(guild_id)
     if guild_id is not None:
         stocke = _load_all().get(str(guild_id), {})
@@ -114,13 +135,18 @@ def get_config(guild_id):
                 continue
             if isinstance(defaut, int) and not isinstance(valeur, int):
                 continue
+            # Monnaie/préfixe non remplis : le défaut s'applique.
+            if cle in ("monnaie", "nom_monnaie", "prefix") and \
+                    isinstance(valeur, str) and not valeur.strip():
+                continue
             cfg[cle] = valeur
         if isinstance(modules, dict):
             cfg["modules"].update(
                 {k: bool(v) for k, v in modules.items()
                  if k in MODULES_DEFAUT})
-    if cfg.get("mode") not in MODES:
-        cfg["mode"] = _mode_par_defaut(guild_id)
+    # Mode unique : une ancienne valeur stockée (« rp ») est ignorée,
+    # le fichier n'est pas réécrit (données préservées).
+    cfg["mode"] = "generique"
     if cfg.get("langue") not in LANGUES and cfg.get("langue") != "":
         cfg["langue"] = ""  # valeur stockée invalide : retour à l'auto
     return cfg
@@ -134,13 +160,11 @@ def module_actif(cfg, module):
 def set_config(guild_id, **updates):
     """Met à jour la config d'un serveur (écriture atomique).
 
-    « modules » se fusionne clé par clé, « mode » est validé.
+    « modules » se fusionne clé par clé. « mode » n'est plus réglable :
+    il est ignoré s'il est encore envoyé par un ancien client.
     """
     updates = {k: v for k, v in updates.items()
-               if v is not None and k in DEFAULTS}
-    if "mode" in updates and updates["mode"] not in MODES:
-        raise ValueError(f"mode inconnu : {updates['mode']!r} "
-                         f"(attendu : {' ou '.join(MODES)})")
+               if v is not None and k in DEFAULTS and k != "mode"}
     if "langue" in updates:
         valeur, erreur = valider_langue(updates["langue"])
         if erreur:
@@ -157,6 +181,10 @@ def set_config(guild_id, **updates):
         updates.update(monnaie_updates)
     for champ in ("emoji_worked", "emoji_error"):
         if champ in updates:
+            if isinstance(updates[champ], str) and \
+                    not updates[champ].strip():
+                updates[champ] = ""  # vide par défaut, à compléter
+                continue
             valeur, erreur = valider_emoji_monnaie(updates[champ])
             if erreur:
                 raise ValueError(erreur.replace(

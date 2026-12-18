@@ -19,7 +19,7 @@ import dashboard as d
 ENV = {
     "DISCORD_CLIENT_ID": "123456789012345678",
     "DISCORD_CLIENT_SECRET": "secret-oauth-de-test",
-    "DASHBOARD_BASE_URL": "https://admin.boukibot.example.com",
+    "DASHBOARD_BASE_URL": "https://admin-boukibot.example.com",
     "SESSION_SECRET": "secret-de-session-de-test-32-caracteres",
 }
 GUILD = "123456789012345678"
@@ -97,7 +97,7 @@ class TestOuvertureServeur(unittest.IsolatedAsyncioTestCase):
         self.addAsyncCleanup(client.close)
         cookie = "boukibot_session=" + d.signer_session(
             "sid", ENV["SESSION_SECRET"])
-        return client, {"Host": "admin.boukibot.example.com",
+        return client, {"Host": "admin-boukibot.example.com",
                         "Cookie": cookie}
 
     async def test_detail_serveur_ok(self):
@@ -126,7 +126,7 @@ class TestOuvertureServeur(unittest.IsolatedAsyncioTestCase):
         client, entetes = await self._client(_Db({}))
         reponse = await client.get(
             f"/api/guilds/{GUILD}",
-            headers={"Host": "admin.boukibot.example.com"})
+            headers={"Host": "admin-boukibot.example.com"})
         self.assertEqual(reponse.status, 401)
 
     async def test_ordre_serveurs_coherent(self):

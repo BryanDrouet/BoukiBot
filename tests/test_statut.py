@@ -66,12 +66,12 @@ class TestEtatBot(unittest.TestCase):
         infos = statut.infos_debug(
             bot, dashboard_etat="actif", mode="rp",
             env={"PUBLIC_BASE_URL": "https://boukibot.example.com/x",
-                 "DASHBOARD_BASE_URL": "https://admin.boukibot.example.com",
+                 "DASHBOARD_BASE_URL": "https://admin-boukibot.example.com",
                  "GIT_COMMIT": "abcdef123"})
         self.assertEqual(infos["membres"], 200)
         self.assertEqual(infos["salons"], 4)
         self.assertEqual(infos["site"], "boukibot.example.com")
-        self.assertEqual(infos["admin"], "admin.boukibot.example.com")
+        self.assertEqual(infos["admin"], "admin-boukibot.example.com")
         self.assertEqual(infos["dashboard"], "actif")
         self.assertTrue(infos["python"])
         self.assertIsNotNone(infos["memoire_mo"])
@@ -86,7 +86,7 @@ class TestPageStatut(unittest.IsolatedAsyncioTestCase):
     ENV = {
         "DISCORD_CLIENT_ID": "000000000000000000",
         "DISCORD_CLIENT_SECRET": "secret-de-test",
-        "DASHBOARD_BASE_URL": "https://admin.boukibot.example.com",
+        "DASHBOARD_BASE_URL": "https://admin-boukibot.example.com",
         "PUBLIC_BASE_URL": "https://boukibot.example.com",
         "SESSION_SECRET": "x" * 40,
     }
@@ -113,7 +113,7 @@ class TestPageStatut(unittest.IsolatedAsyncioTestCase):
     async def test_statut_admin_redirige_public(self):
         client = await self._client()
         reponse = await client.get(
-            "/statut", headers={"Host": "admin.boukibot.example.com"},
+            "/statut", headers={"Host": "admin-boukibot.example.com"},
             allow_redirects=False)
         self.assertEqual(reponse.status, 302)
         self.assertEqual(reponse.headers["Location"],

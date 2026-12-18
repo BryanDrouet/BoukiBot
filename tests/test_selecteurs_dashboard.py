@@ -157,7 +157,7 @@ class TestApiStructure(unittest.IsolatedAsyncioTestCase):
     ENV = {
         "DISCORD_CLIENT_ID": "123456789012345678",
         "DISCORD_CLIENT_SECRET": "secret-oauth-de-test",
-        "DASHBOARD_BASE_URL": "https://admin.boukibot.example.com",
+        "DASHBOARD_BASE_URL": "https://admin-boukibot.example.com",
         "SESSION_SECRET": "secret-de-session-de-test-32-caracteres",
     }
 
@@ -182,10 +182,10 @@ class TestApiStructure(unittest.IsolatedAsyncioTestCase):
     async def test_structure_reservee_aux_gerants(self):
         chemin = f"/api/guilds/{GUILD}/structure"
         sans = await self.client.get(
-            chemin, headers={"Host": "admin.boukibot.example.com"})
+            chemin, headers={"Host": "admin-boukibot.example.com"})
         self.assertEqual(sans.status, 401)
         reponse = await self.client.get(chemin, headers={
-            "Host": "admin.boukibot.example.com", "Cookie": self.cookie})
+            "Host": "admin-boukibot.example.com", "Cookie": self.cookie})
         self.assertEqual(reponse.status, 200)
         donnees = await reponse.json()
         self.assertEqual(len(donnees["roles"]), 6)
@@ -236,8 +236,8 @@ class TestCompteEtBrouillon(unittest.TestCase):
         self.assertIn("vue-mes-donnees", compte)
         self.assertIn('id="btn-deconnexion"', compte)
         # Avatar dans l'en-tête, le rail et le profil.
-        for identifiant in ("avatar-utilisateur", "rail-avatar",
-                            "compte-avatar", "btn-compte", "rail-compte"):
+        for identifiant in ("avatar-utilisateur",
+                            "compte-avatar", "btn-compte"):
             self.assertIn(f'id="{identifiant}"', page)
         page_en = d._page_html("BoukiBot", None, "en")
         self.assertIn("My account", page_en)
@@ -257,7 +257,7 @@ class TestCompteEtBrouillon(unittest.TestCase):
         app = d.creer_app(bot=None, db_handler=None, env={
             "DISCORD_CLIENT_ID": "123456789012345678",
             "DISCORD_CLIENT_SECRET": "secret-oauth-de-test",
-            "DASHBOARD_BASE_URL": "https://admin.boukibot.example.com",
+            "DASHBOARD_BASE_URL": "https://admin-boukibot.example.com",
             "SESSION_SECRET": "secret-de-session-de-test-32-caracteres",
         })
         chemins = {route.resource.canonical

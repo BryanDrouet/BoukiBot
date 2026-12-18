@@ -1,5 +1,6 @@
 """Refonte dashboard inspirée structurellement des panels Discord :
-rail serveurs, catégories/recherche, URL lisibles, aperçus, tiroir."""
+rail serveurs, catégories/recherche, URL lisibles, aperçus,
+navigation modules persistante sans burger."""
 import os
 import sys
 import tempfile
@@ -14,7 +15,7 @@ import dashboard as d
 ENV = {
     "DISCORD_CLIENT_ID": "123456789012345678",
     "DISCORD_CLIENT_SECRET": "secret-oauth-de-test",
-    "DASHBOARD_BASE_URL": "https://admin.boukibot.example.com",
+    "DASHBOARD_BASE_URL": "https://admin-boukibot.example.com",
     "PUBLIC_BASE_URL": "https://boukibot.example.com",
     "SESSION_SECRET": "secret-de-session-de-test-32-caracteres",
 }
@@ -55,41 +56,87 @@ class TestStructure(unittest.TestCase):
         page = d._page_html("BoukiBot", "")
         for attendu in (
                 'id="rail-serveurs"', 'id="rail-liste"',
-                'id="rail-ajouter"', 'id="recherche-module"',
-                'class="categorie"', 'id="aucun-module"',
-                'id="btn-menu-modules"', 'id="voile-menu"',
+                'id="rail-ajouter"', 'class="categorie"',
                 'id="maitre-boutique"', 'id="maitre-salaires"',
                 'id="apercu-annonce-titre"',
-                'id="apercu-presence-texte"',
-                'data-modele-config="generique"',
                 'id="modele-item"', 'id="modele-annonce"',
-                'id="modele-presence"', 'id="raccourcis"',
                 'id="bloc-sans-bot"'):
             self.assertIn(attendu, page)
-        self.assertEqual(page.count('class="entete-module"'), 7)
+        # Rail : un seul bouton home/profil (accueil), profil via l'en-tête.
+        self.assertIn('id="rail-accueil"', page)
+        self.assertNotIn('id="rail-compte"', page)
+        # Simplifications : ni raccourcis clavier, ni stats dans la barre,
+        # pas de bouton retour, pas de burger : la navigation modules
+        # est persistante, hors de la vue serveur, donc stable selon
+        # le serveur et la page affichée.
+        self.assertNotIn('id="raccourcis"', page)
+        self.assertNotIn('id="stats-serveur"', page)
+        self.assertNotIn('id="btn-retour"', page)
+        self.assertNotIn('id="cfg-mode"', page)
+        self.assertNotIn('id="btn-menu-modules"', page)
+        # Pas de recherche dans la barre d'onglets défilante.
+        self.assertNotIn('id="recherche-module"', page)
+        self.assertNotIn('id="aucun-module"', page)
+        # Textes courts : descriptions des modules, langue automatique.
+        for court in ("Réglages de ton serveur.", "Soldes des membres.",
+                      "Items à acheter.", "Revenus par rôle.",
+                      "Réglages des activités.",
+                      "Message dans ton salon"):
+            self.assertIn(court, page)
+        self.assertNotIn("locale Discord de chacun", page)
+        self.assertIn("Non désactivable", page)
+        self.assertNotIn("Toujours actif", page)
+        self.assertNotIn('id="voile-menu"', page)
+        self.assertNotIn("☰", page)
+        self.assertLess(page.index('id="barre-modules"'),
+                        page.index('id="vue-serveurs"'))
+        self.assertLess(page.index('id="barre-modules"'),
+                        page.index('id="vue-dashboard"'))
+        # Réglages par serveur uniquement : pas d'onglet général
+        # (présence globale retirée du dashboard).
+        self.assertNotIn('id="onglet-btn-presence"', page)
+        self.assertEqual(page.count('class="entete-module"'), 6)
         self.assertEqual(page.count('class="categorie"'), 4)
 
-    def test_css_1200_rail_tiroir(self):
+    def test_css_1200_rail_nav_persistante(self):
         css = d._CSS
         self.assertIn("--largeur-dashboard:1200px", css)
         self.assertIn("max-width:var(--largeur-dashboard)", css)
         self.assertIn(".rail-bouton.sans-bot", css)
         self.assertIn(".rail-bouton.actif::before", css)
-        self.assertIn(".onglets.ouvert", css)
-        self.assertIn("translateX(-105%)", css)
+        # Icône façon Discord : arrondi resserré + pastille, centrage grid.
+        self.assertIn(".rail-bouton:hover, .rail-bouton:focus-visible "
+                      "{ border-radius:35%;", css)
+        self.assertIn(".rail-bouton.actif { border-radius:35%;", css)
+        self.assertIn("display:grid; place-items:center;", css)
+        self.assertIn("scaleY(1)", css)
+        self.assertIn("scaleX(1)", css)
+        self.assertNotIn(".onglets.ouvert", css)
+        self.assertNotIn("translateX(-105%)", css)
+        # Mobile : barre d'onglets horizontale défilante collante ;
+        # desktop : sidebar persistante à côté du contenu.
+        self.assertIn(".onglets { display:flex; flex-direction:row;",
+                      css)
+        self.assertIn("position:sticky; top:8.5rem;", css)
+        self.assertIn(".zone-panel { display:grid;", css)
+        self.assertIn("grid-template-columns:var(--barre-modules) "
+                      "minmax(0,1fr);", css)
+        self.assertIn(".onglets { flex-direction:column;", css)
         self.assertIn(".avec-apercu", css)
         self.assertIn(".grille-champs", css)
 
-    def test_js_url_recherche_raccourcis(self):
+    def test_js_url_recherche_sans_raccourcis(self):
         js = d._JS
         for attendu in ("function rendreRail()", "function routeDepuisUrl()",
                         "/serveurs/", "history.pushState",
-                        "function filtrerModules()",
                         "function majApercuAnnonce()",
-                        "function majApercuPresence()",
-                        "basculerModuleMaitre", '"k"',
-                        "MODULES[Number(e.key) - 1]", "popstate"):
+                        "basculerModuleMaitre", "popstate"):
             self.assertIn(attendu, js)
+        for absent in ("MODULES[Number(e.key) - 1]", '$("raccourcis")',
+                       "stats-serveur", "btn-menu-modules",
+                       "fermerMenuModules", "voile-menu",
+                       "filtrerModules", "recherche-module"):
+            self.assertNotIn(absent, js)
 
     def test_invitation_serveur_preselectionne(self):
         url = d.lien_invitation(ENV, SANS_BOT)
@@ -109,7 +156,7 @@ class TestApiEtRoutes(unittest.IsolatedAsyncioTestCase):
         self.addAsyncCleanup(client.close)
         cookie = "boukibot_session=" + d.signer_session(
             "sid", ENV["SESSION_SECRET"])
-        return client, {"Host": "admin.boukibot.example.com",
+        return client, {"Host": "admin-boukibot.example.com",
                         "Cookie": cookie}
 
     async def test_guilds_sans_bot_grises_avec_invitation(self):

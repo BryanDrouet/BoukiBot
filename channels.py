@@ -12,8 +12,6 @@ intents.guilds = True
 bot = discord.Client(intents=intents)
 
 def load_data():
-    if not os.path.exists("channels.json"):
-        return {"channels": []}
     with open("channels.json", "r", encoding="utf-8") as f:
         return json.load(f)
 

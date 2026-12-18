@@ -68,7 +68,7 @@ class TestFabrique(unittest.TestCase):
         # Vrai footer signé, horodatage natif, aucune ligne -#.
         self.assertNotIn("-#", embed.description)
         self.assertEqual(embed.footer.text,
-                         "BoukiBot • République du Boukistan")
+                         "BoukiBot • Économie du serveur")
         self.assertIsNotNone(embed.timestamp)
         self.assertEqual(embed.color, p.CATEGORIES["banque"][0])
 
@@ -90,7 +90,7 @@ class TestFabrique(unittest.TestCase):
         self.assertIn("1\u202f234\u202f567", embed.fields[0].value)
         self.assertNotIn("-#", embed.description)
         self.assertEqual(embed.footer.text,
-                         "BoukiBot • République du Boukistan")
+                         "BoukiBot • Économie du serveur")
         self.assertIsNotNone(embed.timestamp)
         # La couleur d'origine est conservée sans catégorie imposée.
         self.assertEqual(embed.color, discord.Color.green())
@@ -100,7 +100,7 @@ class TestFabrique(unittest.TestCase):
         embed.set_footer(text="Taper ``cancel`` pour quitter")
         p.harmoniser(embed)
         self.assertIn("Tape ``cancel``", embed.footer.text)
-        self.assertIn("BoukiBot • République du Boukistan",
+        self.assertIn("BoukiBot • Économie du serveur",
                       embed.footer.text)
         self.assertNotIn("<t:", embed.footer.text)
         self.assertNotIn("-# BoukiBot", embed.description)
@@ -113,7 +113,7 @@ class TestFabrique(unittest.TestCase):
         self.assertNotIn("-#", embed.description or "")
         self.assertEqual(embed.footer.text.count("BoukiBot"), 1)
         self.assertEqual(
-            embed.footer.text.count("République du Boukistan"), 1)
+            embed.footer.text.count("Économie du serveur"), 1)
         self.assertIsNotNone(embed.timestamp)
 
     def test_footer_idempotent_et_empile(self):
@@ -129,7 +129,7 @@ class TestFabrique(unittest.TestCase):
             (embed.description, embed.footer.text, embed.timestamp),
             premier)
         self.assertEqual(embed.footer.text,
-                         "BoukiBot • République du Boukistan")
+                         "BoukiBot • Économie du serveur")
 
     def test_footer_pagination_conservee(self):
         embed = discord.Embed(description="Classement")
@@ -162,7 +162,7 @@ class TestFabrique(unittest.TestCase):
         # vrai footer, date en horodatage natif.
         self.assertNotIn("-#", embed.description)
         self.assertEqual(embed.footer.text,
-                         "BoukiBot • République du Boukistan")
+                         "BoukiBot • Économie du serveur")
         self.assertIsNotNone(embed.timestamp)
 
     def test_log_demarrage_sobre(self):
@@ -174,7 +174,7 @@ class TestFabrique(unittest.TestCase):
         self.assertEqual(embed.fields, [])
         self.assertIsNone(embed.thumbnail.url)
         self.assertEqual(embed.footer.text,
-                         "BoukiBot • République du Boukistan")
+                         "BoukiBot • Économie du serveur")
         self.assertIsNotNone(embed.timestamp)
         sans_commit = p.embed_log_demarrage(18, 1)
         self.assertTrue(sans_commit.description.endswith("1 serveur"))
@@ -193,7 +193,7 @@ class TestFabrique(unittest.TestCase):
             "commit": "abcdef1", "mode": "rp", "python": "3.11.9",
             "discord_py": "2.5.2", "memoire_mo": 128,
             "dashboard": "actif", "site": "boukibot.example.com",
-            "admin": "admin.boukibot.example.com", "pid": 42,
+            "admin": "admin-boukibot.example.com", "pid": 42,
             "plateforme": "Linux x86_64", "intents_membres": True,
             "intents_messages": True, "utilisateurs_cache": 99,
         }
@@ -254,7 +254,7 @@ class TestFabrique(unittest.TestCase):
         p.harmoniser(embed)
         self.assertIsNone(embed.description)
         self.assertEqual(embed.footer.text,
-                         "BoukiBot • République du Boukistan")
+                         "BoukiBot • Économie du serveur")
         self.assertIsNotNone(embed.timestamp)
         long = discord.Embed(description="x" * 4090)
         p.harmoniser(long)
@@ -269,7 +269,7 @@ class TestFabrique(unittest.TestCase):
         p.harmoniser(embed)
         self.assertEqual(embed.description, "Corps")
         self.assertEqual(embed.footer.text,
-                         "BoukiBot • République du Boukistan")
+                         "BoukiBot • Économie du serveur")
 
 
 if __name__ == "__main__":
@@ -280,9 +280,10 @@ class TestAide(unittest.TestCase):
     def tearDown(self):
         p.set_contexte_serveur({"mode": "rp"})
 
-    def test_vue_ensemble_rp(self):
+    def test_vue_ensemble_generique(self):
         embed = p.embed_aide(cfg={"mode": "rp"})
-        self.assertIn("Boukistan", embed.title)
+        self.assertIn("Bienvenue", embed.title)
+        self.assertNotIn("Boukistan", embed.title)
         self.assertEqual(len(embed.fields), len(p.AIDE))
 
     def test_categories(self):
@@ -308,7 +309,7 @@ class TestModeGenerique(unittest.TestCase):
     def tearDown(self):
         p.set_contexte_serveur({"mode": "rp"})
 
-    def test_footer_et_neutralisation(self):
+    def test_footer_et_phrases_preservees(self):
         p.set_contexte_serveur(
             {"mode": "generique", "nom_serveur": "Serveur Test",
              "nom_monnaie": "Pièce", "monnaie": "🪙"})
@@ -318,18 +319,20 @@ class TestModeGenerique(unittest.TestCase):
                         "<:Bouken:123> pour la République")
         self.assertEqual(embed.footer.text, "BoukiBot • Serveur Test")
         self.assertNotIn("-#", embed.description)
-        self.assertNotIn("Boukistan", embed.description)
+        # Phrases existantes préservées telles quelles, jamais
+        # neutralisées, même en générique.
+        self.assertIn("Citoyens du Boukistan", embed.description)
         self.assertIn("Pièces", embed.description)
         self.assertIn("5 Pièce", embed.description)
         self.assertIn("<:Bouken:123>", embed.description)
 
-    def test_rp_inchange(self):
+    def test_ancien_mode_rp_devient_generique(self):
         p.set_contexte_serveur({"mode": "rp"})
         embed = p.creer_embed(
             "banque", titre="Solde",
             description="Citoyens du Boukistan, vos Boukens")
         self.assertEqual(embed.footer.text,
-                         "BoukiBot • République du Boukistan")
+                         "BoukiBot • Économie du serveur")
         self.assertNotIn("-#", embed.description)
         self.assertIn("Boukistan", embed.description)
 

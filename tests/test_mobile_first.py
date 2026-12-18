@@ -16,7 +16,7 @@ class TestMobileFirst(unittest.TestCase):
             self.assertIn("@media (min-width:721px)", css)
 
     def test_base_une_colonne(self):
-        self.assertIn(".pied-grille", d._CSS_BASE)
+        self.assertIn(".bouton-info", d._CSS_BASE)
         self.assertIn("grid-template-columns:1fr; }", d._CSS_BASE)
         self.assertIn(".fonction { display:grid; grid-template-columns:1fr;",
                       d._CSS_PUBLIC)
@@ -25,11 +25,24 @@ class TestMobileFirst(unittest.TestCase):
         self.assertIn(".grille-champs", d._CSS)
         self.assertIn("overflow-x:clip", d._CSS_BASE)
 
-    def test_tiroir_et_rail_mobile(self):
-        # Tiroir modules fermé par défaut, bouton visible, rail compact.
-        self.assertIn("transform:translateX(-105%)", d._CSS)
-        self.assertIn("#btn-menu-modules { display:inline-flex; }", d._CSS)
-        self.assertIn("grid-template-columns:56px minmax(0,1fr)", d._CSS)
+    def test_nav_modules_et_rail_mobile(self):
+        # Pas de burger ni de tiroir : barre d'onglets modules
+        # horizontale défilante, rail horizontal en haut sur mobile,
+        # vertical à partir de 861px.
+        self.assertNotIn("transform:translateX(-105%)", d._CSS)
+        self.assertNotIn("#btn-menu-modules", d._CSS)
+        self.assertIn(".onglets { display:flex; flex-direction:row;",
+                      d._CSS)
+        self.assertIn("overflow-x:auto; overflow-y:hidden;\n"
+                      "  scroll-padding-inline:var(--espace-2); }",
+                      d._CSS)
+        self.assertIn(".coquille { display:grid; "
+                      "grid-template-columns:minmax(0,1fr);", d._CSS)
+        self.assertIn("flex-direction:row; align-items:center; "
+                      "gap:var(--espace-3);\n  padding:var(--espace-2) "
+                      "var(--espace-3);", d._CSS)
+        self.assertIn("overflow-x:auto; overflow-y:hidden", d._CSS)
+        self.assertIn(".rail { top:5.5rem; flex-direction:column;", d._CSS)
         self.assertIn("@media (min-width:861px)", d._CSS)
         self.assertIn("@media (min-width:1021px)", d._CSS)
 

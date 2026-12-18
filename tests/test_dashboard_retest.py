@@ -29,15 +29,12 @@ class TestMojibake(unittest.TestCase):
 
 
 class TestInterfaceRetest(unittest.TestCase):
-    def test_presence_lecture_seule_et_emojis(self):
+    def test_emojis_dynamiques_sans_onglet_general(self):
         js = d._JS
-        self.assertIn("appliquerEtatPresence", js)
-        self.assertIn('btn-presence-enregistrer").disabled', js)
-        self.assertIn('btn-presence-defaut").disabled', js)
-        self.assertIn("presence-lecture-seule", js)
+        # Présence = réglage général : plus d'onglet dans le dashboard.
+        self.assertNotIn("appliquerEtatPresence", js)
         self.assertIn("cdn.discordapp.com/emojis/", js)
         self.assertIn("ajouterTexteAvecEmojis", js)
-        self.assertIn("deja_defaut", js)
 
 
 class TestVariablesDefaut(unittest.TestCase):
