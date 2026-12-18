@@ -37,7 +37,7 @@ class TestEspacesDashboard(unittest.TestCase):
                       "  gap:var(--espace-3); margin-top:var(--espace-2); }",
                       css)
         self.assertIn(".serveur { padding:var(--padding-carte); }", css)
-        self.assertIn(".serveur > span:last-child { gap:var(--espace-1); }",
+        self.assertIn(".serveur .texte-principal { line-height:1.25; }",
                       css)
         # Icônes du rail et onglets au même retrait que les cartes.
         self.assertIn(".rail-contenu { padding:var(--espace-2) "
