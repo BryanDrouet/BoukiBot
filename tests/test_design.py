@@ -193,10 +193,8 @@ class TestPagesServies(unittest.IsolatedAsyncioTestCase):
         # Secondaires traduits assez courts pour une ligne en 390 px,
         # parité des 13 catalogues conservée.
         cles = (
-            "web.public.hero_accroche", "web.public.economie_texte",
-            "web.public.boutique_texte", "web.public.jeux_texte",
-            "web.public.perso_texte", "web.public.commandes_intro",
-            "web.public.panel_texte", "web.statut.latence_vide",
+            "web.public.hero_accroche", "web.public.commandes_intro",
+            "web.public.opensource_texte", "web.statut.latence_vide",
             "web.admin.connexion_texte", "web.admin.mes_donnees_aide",
             "web.admin.presence_aide", "web.config.mode_aide",
             "web.admin.annonce_aide", "web.admin.modules_aide",
@@ -269,15 +267,18 @@ class TestPagesServies(unittest.IsolatedAsyncioTestCase):
         self.assertNotIn("République du Boukistan", texte)
         self.assertNotIn('class="bento"', texte)
         self.assertLess(len(texte.encode()), 14000)
-        # Sections fonctionnalités sans placeholder d'aperçu (Bryan
-        # mettra ses images plus tard), panel mis en avant.
-        self.assertEqual(texte.count('class="fonction'), 4)
+        # Accueil simplifié : ni cartes fonctionnalités, ni section
+        # panel en doublon ; héros, open source, commandes.
+        self.assertNotIn('class="fonction', texte)
+        self.assertNotIn('id="fonctionnalites"', texte)
+        self.assertNotIn('id="panel"', texte)
         self.assertNotIn('apercu-placeholder', texte)
         self.assertNotIn("Aperçu à venir", texte)
         for titre in ("Banque et salaires", "Boutique du serveur",
                       "Jeux et crime", "À ta façon",
                       "Tout se règle depuis le panel"):
-            self.assertIn(titre, texte)
+            self.assertNotIn(titre, texte)
+        self.assertIn("Open source, modifiable librement", texte)
         # En-tête simple : pas d'ancres de navigation, bouton
         # « Connexion » accueillant en haut à droite.
         self.assertNotIn('href="#fonctionnalites"', texte)
@@ -297,14 +298,13 @@ class TestPagesServies(unittest.IsolatedAsyncioTestCase):
         self.assertIn('id="saisie-commande"', texte)
         self.assertIn('type="search"', texte)
         self.assertIn('id="liste-commandes"', texte)
-        self.assertIn('class="chip"', texte)
+        self.assertNotIn('class="chip"', texte)
         self.assertIn('id="mc"', texte)
         self.assertNotIn('class="sim-discord"', texte)
         self.assertNotIn('id="recherche-commande"', texte)
         self.assertNotIn("data-filtre", texte)
         self.assertNotIn("perso-nom", texte)
         self.assertNotIn("Essaie", texte)
-        self.assertIn("À ta façon", texte)
         self.assertRegex(texte, r'<script src="/static/public\.js\?v=[0-9a-f]{12}" defer></script>')
         # Aucun contact inventé, aucun bandeau cookies.
         self.assertNotIn("mailto:", texte)

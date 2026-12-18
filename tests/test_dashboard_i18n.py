@@ -102,9 +102,10 @@ class TestTextesWeb(unittest.TestCase):
         self.assertNotIn("web.", d._texte_web("web.public.hero_titre",
                                               "de"))
         # Placeholders.
-        self.assertEqual(
-            d._texte_web("web.public.ajouter_nom", "en", nom="BoukiBot"),
-            "Add BoukiBot to my server")
+        self.assertIn(
+            "BoukiBot",
+            d._texte_web("web.public.meta_description", "en",
+                         nom="BoukiBot"))
 
     def test_catalogue_prioritaire(self):
         faux = types.SimpleNamespace(

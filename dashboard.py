@@ -233,28 +233,6 @@ _TEXTES_WEB = {
     "web.public.hero_accroche": ('Banque, boutique et jeux. Créé au Boukistan.', 'Bank, shop and games. Made in Boukistan.'),
     "web.public.ajouter_serveur": ("Ajouter à mon serveur",
                                    "Add to my server"),
-    "web.public.economie_titre": ("Banque et salaires", "Bank and salaries"),
-    "web.public.economie_texte": ('Cash, banque, dons et salaires par rôle.', 'Cash, bank, gifts and role salaries.'),
-    "web.public.apercu_solde": ("Solde de membre", "Member balance"),
-    "web.public.apercu_cash_banque": (
-        "Cash&nbsp;: 1&nbsp;250<br>Banque&nbsp;: 8&nbsp;400",
-        "Cash: 1,250<br>Bank: 8,400"),
-    "web.public.boutique_titre": ("Boutique du serveur", "Server shop"),
-    "web.public.boutique_texte": ('Items, prix et stock réglables.', 'Items, prices and stock to set.'),
-    "web.public.apercu_boutique": ("Boutique", "Shop"),
-    "web.public.apercu_blackjack": ("Partie de blackjack",
-                                    "Blackjack game"),
-    "web.public.apercu_items": (
-        "Badge doré — 500<br>Accès VIP — 2&nbsp;000",
-        "Golden badge — 500<br>VIP access — 2,000"),
-    "web.public.jeux_titre": ("Jeux et crime", "Games and crime"),
-    "web.public.jeux_texte": ('Blackjack, roulette, travail, vols.', 'Blackjack, roulette, work, theft.'),
-    "web.public.apercu_main": (
-        "Ta main&nbsp;: 19<br>Croupier&nbsp;: 17 — gagné.",
-        "Your hand: 19<br>Dealer: 17 — you win."),
-    "web.public.perso_titre": ("À ta façon", "Your way"),
-    "web.public.perso_texte": ('Monnaie, photo, modules : tout par serveur.', 'Currency, photo, modules: all per server.'),
-    "web.public.apercu_classement": ("Classement", "Leaderboard"),
     "web.public.commandes_intro": (
         "Cherche ou parcours les commandes.",
         "Search or browse the commands."),
@@ -275,12 +253,6 @@ _TEXTES_WEB = {
     "web.public.exemple": ("Exemple", "Example"),
     "web.public.copie": ("Copié !", "Copied!"),
     "web.public.copie_echec": ("Copie impossible", "Copy failed"),
-    "web.public.panel_titre": ("Tout se règle depuis le panel",
-                               "Everything is set from the panel"),
-    "web.public.panel_texte": ('Monnaie, boutique, salaires, modules.', 'Currency, shop, salaries, modules.'),
-    "web.public.ouvrir_gerants": ("Se connecter", "Log in"),
-    "web.public.ajouter_nom": ("Ajouter {nom} à mon serveur",
-                               "Add {nom} to my server"),
     "web.public.opensource_titre": (
         "Open source, modifiable librement",
         "Open source, free to modify"),
@@ -5120,40 +5092,6 @@ def _page_publique_html(nom_bot, icone, url_invitation, url_admin,
     </p>
   </section>
 
-  <div id="fonctionnalites">
-    <section class="fonction" aria-labelledby="titre-economie">
-      <div>
-        <h2 class="texte-principal" id="titre-economie">{t('web.public.economie_titre')}</h2>
-        <p class="texte-secondaire">{t('web.public.economie_texte')}</p>
-        <p class="chips-commandes"><button type="button" class="chip"><code>/banque solde</code></button> <button type="button" class="chip"><code>/salaire recolter</code></button></p>
-      </div>
-    </section>
-
-    <section class="fonction" aria-labelledby="titre-boutique">
-      <div>
-        <h2 class="texte-principal" id="titre-boutique">{t('web.public.boutique_titre')}</h2>
-        <p class="texte-secondaire">{t('web.public.boutique_texte')}</p>
-        <p class="chips-commandes"><button type="button" class="chip"><code>/boutique catalogue</code></button> <button type="button" class="chip"><code>/boutique acheter</code></button></p>
-      </div>
-    </section>
-
-    <section class="fonction" aria-labelledby="titre-jeux">
-      <div>
-        <h2 class="texte-principal" id="titre-jeux">{t('web.public.jeux_titre')}</h2>
-        <p class="texte-secondaire">{t('web.public.jeux_texte')}</p>
-        <p class="chips-commandes"><button type="button" class="chip"><code>/blackjack</code></button> <button type="button" class="chip"><code>/roulette</code></button> <button type="button" class="chip"><code>/crime</code></button></p>
-      </div>
-    </section>
-
-    <section class="fonction" aria-labelledby="titre-perso">
-      <div>
-        <h2 class="texte-principal" id="titre-perso">{t('web.public.perso_titre')}</h2>
-        <p class="texte-secondaire">{t('web.public.perso_texte')}</p>
-        <p class="chips-commandes"><button type="button" class="chip"><code>/config serveur</code></button> <button type="button" class="chip"><code>/admin monnaie</code></button></p>
-      </div>
-    </section>
-  </div>
-
   <section id="open-source" class="section github" aria-labelledby="titre-open-source">
     <h2 class="texte-principal" id="titre-open-source">{t('web.public.opensource_titre')}</h2>
     <p class="texte-secondaire">{t('web.public.opensource_texte')}</p>
@@ -5174,15 +5112,6 @@ def _page_publique_html(nom_bot, icone, url_invitation, url_admin,
     <p class="visuellement-cache" id="copie-retour" role="status"
        data-copie="{t('web.public.copie')}"
        data-echec="{t('web.public.copie_echec')}"></p>
-  </section>
-
-  <section id="panel" class="section panel" aria-labelledby="titre-panel">
-    <h2 class="texte-principal" id="titre-panel">{t('web.public.panel_titre')}</h2>
-    <p class="accroche texte-secondaire">{brut('web.public.panel_texte')}</p>
-    <p class="actions">
-      <a class="bouton principal" href="{admin}" data-panel>{t('web.public.ouvrir_gerants')}</a>
-      <a class="bouton secondaire" href="{invitation}">{t('web.public.ajouter_nom', nom=nom)}</a>
-    </p>
   </section>
 </main>
 <div id="mc" class="voile-c" hidden><div class="modale-c" role="dialog" aria-modal="true" aria-labelledby="mc-nom" aria-describedby="mc-desc">
@@ -5371,36 +5300,6 @@ main { padding:var(--espace-4) var(--espace-3) var(--espace-7);
 .accroche { color:var(--muet); font-size:var(--texte-s); max-width:42rem;
   margin:0; }
 .actions .bouton { padding:var(--espace-3) var(--espace-6); }
-#fonctionnalites { display:flex; flex-direction:column;
-  gap:var(--espace-4); scroll-margin-top:7.5rem; }
-.fonction { display:grid; grid-template-columns:1fr;
-  gap:var(--espace-4); align-items:center; padding:var(--espace-5) var(--espace-4);
-  background:var(--panneau); border:1px solid var(--bord);
-  border-radius:var(--rayon-l); scroll-margin-top:var(--espace-10); }
-.fonction > div { display:flex; flex-direction:column;
-  gap:var(--espace-3); align-items:stretch; justify-content:center;
-  min-width:0; }
-.fonction h2 { margin:0;
-  font-size:clamp(1.4rem,3vw,1.8rem); }
-.fonction p { color:var(--muet); margin:0; max-width:30rem; }
-.apercu { background:var(--fond); border:1px solid var(--bord);
-  border-radius:var(--rayon-l); padding:var(--espace-4);
-  display:flex; flex-direction:column; gap:var(--espace-2); }
-.apercu-auteur { font-weight:700; margin:0; }
-.apercu-auteur .tag { background:var(--rouge-fonce); color:var(--blanc);
-  font-size:var(--texte-tag); font-weight:800; border-radius:var(--rayon-xs);
-  padding:var(--espace-1) var(--espace-1); vertical-align:middle; }
-.apercu-embed { border-left:3px solid var(--vert);
-  background:var(--panneau2);
-  border-radius:0 var(--rayon-l) var(--rayon-l) 0;
-  padding:var(--espace-3) var(--espace-4); display:flex;
-  flex-direction:column; gap:var(--espace-1); }
-.apercu-embed.rouge { border-left-color:var(--rouge); }
-.apercu-embed p { margin:0; }
-.apercu-embed .apercu-titre { font-weight:700;
-  color:var(--vert-clair); margin:0; }
-.panel { background:var(--panneau); border:1px solid var(--bord);
-  border-radius:var(--rayon-l); padding:var(--espace-5) var(--espace-4); }
 .statut-etat { display:flex; align-items:center; gap:var(--espace-2);
   font-size:var(--texte-l); font-weight:700; margin:0; min-width:0;
   overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
@@ -5417,7 +5316,6 @@ main { padding:var(--espace-4) var(--espace-3) var(--espace-7);
 .statut-carte .texte-principal { color:var(--texte); }
 .statut-carte .valeur { color:var(--texte); font-size:1.5rem;
   font-weight:700; }
-.panel .accroche { max-width:42rem; }
 /* Open source / GitHub : bordure et bouton verts, étoile rouge en
    accent, compteur en pastille ; empilé pleine largeur sur mobile. */
 .section.github { border-color:var(--bord-vert); }
@@ -5433,7 +5331,6 @@ main { padding:var(--espace-4) var(--espace-3) var(--espace-7);
   display:flex; flex-direction:column; gap:var(--espace-4);
   background:var(--panneau); border:1px solid var(--bord);
   border-radius:var(--rayon-l); }
-.section.panel { padding:var(--espace-5) var(--espace-4); }
 .section h2 { margin:0; font-size:clamp(1.4rem,3vw,1.8rem); }
 .recherche-commandes { width:100%; min-height:var(--cible);
   background:var(--panneau2); border:1px solid var(--bord);
@@ -5460,15 +5357,8 @@ main { padding:var(--espace-4) var(--espace-3) var(--espace-7);
 .bouton-copier.copie-ok { color:var(--vert); border-color:var(--vert); }
 [dir="rtl"] .bouton-copier { margin-left:0; margin-right:auto; }
 
-/* Commandes cliquables : chips des sections et lignes de la liste
-   ouvrent la modal de description. */
-.chips-commandes { display:flex; flex-wrap:wrap; gap:var(--espace-2); }
-.chip { min-height:var(--cible); padding:var(--espace-1);
-  background:transparent; border:0; border-radius:var(--rayon-l); }
-.chip code { transition:border-color var(--transition),
-  background-color var(--transition); }
-.chip:hover code, .chip:focus-visible code { border-color:var(--vert);
-  background:var(--succes-fond); }
+/* Commandes cliquables : les lignes de la liste ouvrent la modal
+   de description. */
 .liste-repli li { grid-template-columns:minmax(0,1fr) auto; }
 .liste-repli li > button:first-child { display:grid;
   grid-template-columns:auto minmax(0,1fr); gap:var(--espace-3);
@@ -5545,7 +5435,7 @@ main { padding:var(--espace-4) var(--espace-3) var(--espace-7);
   padding:var(--espace-1) var(--espace-3); }
 .barre .marque { font-size:var(--texte-m); }
 .barre .logo { width:34px; height:34px; }
-.section, .fonction { scroll-margin-top:7.5rem; }
+.section { scroll-margin-top:7.5rem; }
 @media (min-width:721px) {
   .barre { gap:var(--espace-3) var(--espace-6);
     padding:var(--espace-2) var(--espace-6); }
@@ -5553,16 +5443,13 @@ main { padding:var(--espace-4) var(--espace-3) var(--espace-7);
   .barre .logo { width:42px; height:42px; }
   main { padding:var(--espace-5) var(--espace-4) var(--espace-8);
     gap:var(--espace-4); }
-  .hero, .fonction, .section, .section.panel {
+  .hero, .section {
     padding:var(--espace-6); }
-  .section, .fonction { scroll-margin-top:5.5rem; }
+  .section { scroll-margin-top:5.5rem; }
 }
 @media (min-width:561px) {
   .statut-grille {
     grid-template-columns:repeat(auto-fit,minmax(11rem,1fr)); }
-}
-@media (min-width:721px) {
-  #fonctionnalites { display:grid; grid-template-columns:1fr 1fr; }
 }
 """
 
@@ -8436,7 +8323,7 @@ document.addEventListener("DOMContentLoaded", () => {
       }
       ouvrir(nom, desc, detail, bouton);
     }
-    document.querySelectorAll(".chip, .liste-repli li > button")
+    document.querySelectorAll(".liste-repli li > button")
       .forEach((bouton) => {
         if (bouton.classList.contains("bouton-copier")) return;
         bouton.addEventListener("click", () => depuisBouton(bouton));

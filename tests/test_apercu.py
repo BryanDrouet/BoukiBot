@@ -131,7 +131,7 @@ class TestI18n(unittest.TestCase):
                     "core.apercu.admin_requis",
                     "web.public.commande.admin_apercu",
                     "core.apercu.blackjack_mise",
-                    "web.public.apercu_blackjack"):
+                    "web.public.commande_detail.admin_apercu"):
             for langue in LANGUES:
                 self.assertTrue(catalogues[langue][cle].strip(),
                                 (langue, cle))
