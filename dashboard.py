@@ -991,11 +991,16 @@ def lien_invitation(env, guild_id=None):
 
 
 def _url_admin(request):
-    """Lien de connexion (dashboard) depuis la page publique."""
+    """Lien du bouton « Connexion » / « Panel de gestion » public.
+
+    Direct vers /login, qui redirige aussitôt vers Discord : pas de
+    page de connexion intermédiaire. Si une session valide existe
+    déjà, /login renvoie directement au panel (voir login()).
+    """
     env = request.app["env"]
     if type_hote(request.host, env) == "local":
-        return "/admin"
-    return _admin_base_url(env) + "/"
+        return "/login"
+    return _admin_base_url(env) + "/login"
 
 
 # ---------------------------------------------------------------------------
@@ -1055,13 +1060,78 @@ def _est_entier(valeur):
     return isinstance(valeur, int) and not isinstance(valeur, bool)
 
 
+# Libellés grand public des champs : les erreurs affichées ne montrent
+# jamais le nom technique (role_jos, cash_delta…), seulement les mots
+# de l'écran que la personne est en train de remplir.
+_LIBELLES_CHAMPS = {
+    "mode": "Le mode du serveur",
+    "langue": "La langue du serveur",
+    "nom_serveur": "Le nom du serveur",
+    "nom_monnaie": "Le nom de la monnaie",
+    "nom_monnaie_pluriel": "Le pluriel de la monnaie",
+    "monnaie": "L'emoji de la monnaie",
+    "role_gerant": "Le rôle gérant",
+    "role_mafieux": "Le rôle mafieux",
+    "role_banque": "Le rôle banque",
+    "role_jos": "Le rôle JOs",
+    "role_ping_annonces": "Le rôle pingé aux annonces",
+    "salon_annonces": "Le salon d'annonces",
+    "salon_logs": "Le salon de logs",
+    "salon_posts": "Le salon des posts",
+    "emoji_worked": "L'emoji de succès",
+    "emoji_error": "L'emoji d'erreur",
+    "modules": "Les modules",
+    "cash_delta": "L'ajustement en cash",
+    "bank_delta": "L'ajustement en banque",
+    "name": "Le nom de l'article",
+    "display_name": "Le nom affiché de l'article",
+    "price": "Le prix de l'article",
+    "description": "La description de l'article",
+    "duration": "La durée de l'article (en jours)",
+    "stock": "Le stock de l'article",
+    "max_amount": "La quantité maximum par membre",
+    "maximum_balance": "Le solde maximum",
+    "reply_message": "Le message affiché après l'achat",
+    "item_img_url": "L'image de l'article",
+    "vendeur": "Le vendeur de l'article",
+    "required_roles": "Les rôles requis",
+    "given_roles": "Les rôles donnés",
+    "removed_roles": "Les rôles retirés",
+    "excluded_roles": "Les rôles exclus",
+    "role_id": "Le rôle du salaire",
+    "role_income": "Le montant du salaire",
+    "titre": "Le titre de l'annonce",
+    "message": "Le texte de l'annonce",
+    "variable": "Le réglage",
+    "valeur": "La valeur du réglage",
+    "textes": "Les textes de statut",
+}
+
+
+def _libelle(champ):
+    return _LIBELLES_CHAMPS.get(champ, "Ce champ")
+
+
+def _role_canonique(nom, noms_roles):
+    """Vrai nom du rôle sur le serveur, ou None (voir guild_config)."""
+    from guild_config import nom_role_canonique
+    return nom_role_canonique(nom, noms_roles)
+
+
 def _texte(valeur, mini, maxi, champ):
     if not isinstance(valeur, str):
-        return None, f"« {champ} » doit être un texte."
+        return None, f"{_libelle(champ)} doit être écrit en texte."
     valeur = valeur.strip()
     if not mini <= len(valeur) <= maxi:
-        return None, (f"« {champ} » doit faire entre {mini} et {maxi} "
-                      "caractères.")
+        if mini and not valeur:
+            libelle = _libelle(champ)
+            for article in ("Le ", "La ", "Les ", "L'"):
+                if libelle.startswith(article):
+                    libelle = libelle[len(article):]
+                    break
+            return None, f"Remplis le champ « {libelle} »."
+        return None, (f"{_libelle(champ)} doit faire entre {mini} et "
+                      f"{maxi} caractères.")
     return valeur, None
 
 
@@ -1080,7 +1150,7 @@ def valider_config(payload):
     le handler avant set_config.
     """
     if not isinstance(payload, dict) or not payload:
-        return None, "Corps JSON vide ou invalide."
+        return None, "Rien à enregistrer : aucun réglage reçu."
     autorises = {"mode", "langue", "nom_monnaie", "nom_monnaie_pluriel",
                  "monnaie",
                  "role_gerant", "role_mafieux", "role_banque",
@@ -1089,15 +1159,16 @@ def valider_config(payload):
                  "emoji_error", "modules", "nom_serveur"}
     inconnus = set(payload) - autorises
     if inconnus:
-        return None, f"Champ(s) inconnu(s) : {', '.join(sorted(inconnus))}."
+        return None, ("Certains réglages envoyés ne sont pas "
+                      "reconnus, recharge la page puis réessaie.")
     updates = {}
     if "mode" in payload:
         if payload["mode"] in _MODES:
             updates["mode"] = payload["mode"]
         else:
-            return None, ("« mode » doit valoir « normal » (commandes "
-                          "en message privé possibles) ou « rp » "
-                          "(commandes sur le serveur uniquement).")
+            return None, ("Choisis le mode du serveur : normal "
+                          "(commandes en message privé possibles) ou "
+                          "RP (commandes sur le serveur uniquement).")
     if "langue" in payload:
         # "" = automatique (locale Discord de chacun) ; sinon un code
         # de i18n.LANGUES imposé au serveur (voir guild_config).
@@ -1107,9 +1178,9 @@ def valider_config(payload):
                 _code_langue_valide(payload["langue"]) == payload["langue"]:
             updates["langue"] = payload["langue"]
         else:
-            return None, ("« langue » doit valoir « » (automatique) ou "
-                          "un code de langue connu (fr, en, es, de, pt, "
-                          "it, nl, pl, ru, ja, ko, zh, ar).")
+            return None, ("Cette langue n'est pas proposée, "
+                          "choisis-en une dans la liste ou laisse en "
+                          "automatique.")
     # Monnaie : même validation que /admin monnaie et /config serveur
     # (nom 1-30, pluriel optionnel, emoji unicode ou <:nom:id>).
     if any(k in payload for k in
@@ -1138,17 +1209,19 @@ def valider_config(payload):
                 updates[champ] = ""  # vide par défaut, à compléter
                 continue
             from guild_config import valider_emoji_monnaie
-            valeur, erreur = valider_emoji_monnaie(payload[champ])
+            valeur, erreur = valider_emoji_monnaie(
+                payload[champ],
+                "de succès" if champ == "emoji_worked" else "d'erreur")
             if erreur:
-                return None, erreur.replace("de la monnaie",
-                                            "succès/erreur")
+                return None, erreur
             updates[champ] = valeur
     for champ in ("salon_annonces", "salon_logs", "salon_posts",
                   "role_ping_annonces"):
         if champ in payload:
             valeur = _id_valide(payload[champ])
             if valeur is None:
-                return None, f"« {champ} » doit être un ID Discord valide."
+                return None, (f"{_libelle(champ)} choisi n'est pas "
+                              "reconnu, choisis-le dans la liste.")
             updates[champ] = int(valeur)
     for champ, mini, maxi in (("role_gerant", 1, 100),
                               ("role_mafieux", 1, 100),
@@ -1163,14 +1236,15 @@ def valider_config(payload):
     if "modules" in payload:
         modules = payload["modules"]
         if not isinstance(modules, dict) or not modules:
-            return None, "« modules » doit être un objet non vide."
+            return None, "Choisis au moins un module à régler."
         inconnus = set(modules) - set(_MODULES_CONFIG)
         if inconnus:
-            return None, ("Module(s) inconnu(s) : "
-                          f"{', '.join(sorted(inconnus))}.")
+            return None, ("Un des modules envoyés n'est pas "
+                          "reconnu, recharge la page puis réessaie.")
         for nom, actif in modules.items():
             if not isinstance(actif, bool):
-                return None, f"« modules.{nom} » doit être un booléen."
+                return None, ("Chaque module est soit activé, soit "
+                              "désactivé.")
         updates["modules"] = dict(modules)
     return updates, None
 
@@ -1186,8 +1260,8 @@ def _id_valide(valeur):
 
 def _entier_borne(valeur, champ, mini, maxi):
     if not _est_entier(valeur) or not mini <= valeur <= maxi:
-        return None, (f"« {champ} » doit être un entier entre {mini} "
-                      f"et {maxi}.")
+        return None, (f"{_libelle(champ)} doit être un nombre "
+                      f"entier entre {mini} et {maxi}.")
     return valeur, None
 
 
@@ -1280,7 +1354,7 @@ def _verifier_routage_hote(request):
     chemin = request.path
     if hote == "public":
         if chemin.startswith("/api/"):
-            raise ErreurApi(404, "Introuvable.")
+            raise ErreurApi(404, "Cette page n'existe pas.")
         if chemin == "/login" and request.method == "GET":
             raise web.HTTPFound(_avec_langue(
                 _admin_base_url(env) + "/login",
@@ -1288,7 +1362,10 @@ def _verifier_routage_hote(request):
                 toujours=bool(_code_langue_valide(
                     request.query.get("lang")))))
         if chemin == "/admin" or chemin.startswith("/admin/"):
-            suffixe = chemin[len("/admin"):] or "/"
+            # /admin tout court : connexion directe, sans rebond
+            # par la racine admin (déjà connecté, /login
+            # mène au panel).
+            suffixe = chemin[len("/admin"):] or "/login"
             raise web.HTTPFound(_avec_langue(
                 _admin_base_url(env) + suffixe,
                 _langue_requete(request, automatique=True),
@@ -1397,8 +1474,8 @@ async def _avec_base(request, guild_id, fonction):
     import database
     db_handler = request.app["db_handler"]
     if db_handler is None:
-        raise ErreurApi(503, "Base de données temporairement "
-                             "indisponible, réessaie dans un instant.")
+        raise ErreurApi(503, "Les données du serveur sont temporairement "
+                             "indisponibles, réessaie dans un instant.")
     # Même verrou par serveur que les commandes Discord : un
     # ajustement dashboard ne peut plus écraser une commande en cours.
     database.set_current_guild(guild_id)
@@ -1412,13 +1489,13 @@ async def _avec_base(request, guild_id, fonction):
         except Exception:
             logger.exception("Dashboard : base illisible serveur %s",
                              guild_id)
-            raise ErreurApi(503, "Base de données du serveur "
-                                 "temporairement illisible, réessaie "
-                                 "dans un instant.")
+            raise ErreurApi(503, "Les données du serveur sont temporairement "
+                                 "indisponibles, réessaie dans un "
+                                 "instant.")
         if not isinstance(content, dict):
-            raise ErreurApi(503, "Base de données du serveur "
-                                 "temporairement illisible, réessaie "
-                                 "dans un instant.")
+            raise ErreurApi(503, "Les données du serveur sont temporairement "
+                                 "indisponibles, réessaie dans un "
+                                 "instant.")
         for cle, defaut in (("userdata", []), ("variables", []),
                             ("items", []), ("income_roles", []),
                             ("symbols", [])):
@@ -1620,22 +1697,23 @@ def _renouveler_session(request, reponse):
 def _exiger_session(request):
     session = _session(request)
     if session is None:
-        raise ErreurApi(401, "Non connecté.")
+        raise ErreurApi(401, "Connecte-toi avec Discord pour continuer.")
     return session
 
 
 def _exiger_csrf(request, session):
     if not verifier_csrf(session, request.headers.get("X-CSRF-Token")):
-        raise ErreurApi(403, "Jeton CSRF absent ou invalide.")
+        raise ErreurApi(403, "Ta session a expiré, recharge la page "
+                         "puis reconnecte-toi.")
 
 
 async def _corps_json(request):
     try:
         corps = await request.json()
     except Exception:
-        raise ErreurApi(400, "Corps JSON invalide.")
+        raise ErreurApi(400, "La demande envoyée est illisible, réessaie.")
     if not isinstance(corps, dict):
-        raise ErreurApi(400, "Corps JSON invalide : objet attendu.")
+        raise ErreurApi(400, "La demande envoyée est illisible, réessaie.")
     return corps
 
 
@@ -1679,8 +1757,9 @@ async def _peut_gerer_serveur(request, session, guild_oauth):
     except Exception:
         logger.exception("Dashboard : config illisible serveur %s",
                          guild_id)
-        raise ErreurApi(503, "Configuration du serveur temporairement "
-                             "illisible, réessaie dans un instant.")
+        raise ErreurApi(503, "Les réglages du serveur sont "
+                             "temporairement indisponibles, réessaie "
+                             "dans un instant.")
     if not isinstance(config, dict):
         config = {}
     # Revérification en direct : l'instantané OAuth de la session peut
@@ -1734,7 +1813,7 @@ async def _autoriser(request):
         _exiger_csrf(request, session)
     guild_id = _id_valide(request.match_info.get("guild_id", ""))
     if guild_id is None:
-        raise ErreurApi(400, "Identifiant de serveur invalide.")
+        raise ErreurApi(400, "Choisis un serveur dans la liste.")
     guild_oauth = next(
         (g for g in session["guilds"] if str(g.get("id")) == guild_id), None)
     if guild_oauth is None:
@@ -1777,6 +1856,18 @@ def _config_publique(config, guild):
                 "role_jos", "monnaie", "nom_monnaie",
                 "nom_monnaie_pluriel", "emoji_worked", "emoji_error"):
         publique[cle] = config.get(cle)
+    # Ancien réglage écrit avec un double espace ou un séparateur
+    # voisin : on affiche le vrai nom du rôle du serveur, la chip
+    # n'apparaît plus en rouge « introuvable » et le prochain
+    # enregistrement stocke le nom exact, sans rien perdre.
+    if guild is not None:
+        noms_roles = [str(getattr(r, "name", "") or "")
+                      for r in getattr(guild, "roles", []) or []]
+        for cle in ("role_gerant", "role_mafieux", "role_banque",
+                    "role_jos"):
+            canonique = _role_canonique(publique.get(cle), noms_roles)
+            if canonique:
+                publique[cle] = canonique
     for cle in ("salon_annonces", "salon_logs", "salon_posts",
                 "role_ping_annonces"):
         valeur = config.get(cle)
@@ -1954,7 +2045,7 @@ def _autoriser_mes_donnees(request, mutation=False):
         _exiger_csrf(request, session)
     guild_id = _id_valide(request.match_info.get("guild_id", ""))
     if guild_id is None:
-        raise ErreurApi(400, "Identifiant de serveur invalide.")
+        raise ErreurApi(400, "Choisis un serveur dans la liste.")
     bot = request.app["bot"]
     guild = bot.get_guild(int(guild_id)) if bot is not None else None
     if guild is None:
@@ -2024,9 +2115,8 @@ async def api_supprimer_mes_donnees(request):
     corps = await _corps_json(request)
     if corps.get("confirmation") != "SUPPRIMER":
         raise ErreurApi(
-            400, "Confirmation manquante : envoie "
-                 "{\"confirmation\": \"SUPPRIMER\"} pour confirmer la "
-                 "suppression définitive de tes données sur ce serveur.")
+            400, "Écris SUPPRIMER pour confirmer la suppression "
+                 "définitive de tes données sur ce serveur.")
     _exporter, supprimer = _fonctions_rgpd()
     try:
         # Même verrou par serveur que les commandes Discord.
@@ -2267,17 +2357,23 @@ def _valider_choix_structure(guild, updates):
     roles = [r for r in getattr(guild, "roles", []) or []
              if _id_valide(getattr(r, "id", None))]
     if roles:
-        noms = {str(getattr(r, "name", "") or "") for r in roles}
+        noms = [str(getattr(r, "name", "") or "") for r in roles]
         ids_roles = {str(r.id) for r in roles}
         for champ in ("role_gerant", "role_mafieux", "role_banque",
                       "role_jos"):
-            if champ in updates and updates[champ] not in noms:
-                return (f"« {champ} » : ce rôle n'existe pas sur "
-                        "ce serveur, choisis-le dans la liste.")
+            if champ not in updates:
+                continue
+            canonique = _role_canonique(updates[champ], noms)
+            if canonique is None:
+                return (f"{_libelle(champ)} choisi n'existe plus sur "
+                        "le serveur, choisis-en un autre dans la "
+                        "liste.")
+            updates[champ] = canonique
         if ("role_ping_annonces" in updates
                 and str(updates["role_ping_annonces"]) not in ids_roles):
-            return ("« role_ping_annonces » : ce rôle n'existe pas sur "
-                    "ce serveur, choisis-le dans la liste.")
+            return ("Le rôle pingé aux annonces choisi n'existe plus "
+                    "sur le serveur, choisis-en un autre dans la "
+                    "liste.")
     salons = {str(c.id): c for c in getattr(guild, "channels", []) or []
               if _id_valide(getattr(c, "id", None))}
     if salons:
@@ -2286,14 +2382,15 @@ def _valider_choix_structure(guild, updates):
                 continue
             salon = salons.get(str(updates[champ]))
             if salon is None:
-                return (f"« {champ} » : ce salon n'existe pas sur "
-                        "ce serveur, choisis-le dans la liste.")
+                return (f"{_libelle(champ)} choisi n'existe plus sur "
+                        "le serveur, choisis-en un autre dans la "
+                        "liste.")
             type_brut = getattr(getattr(salon, "type", None), "name", "")
             types_ok = ("text", "news", "forum") \
                 if champ == "salon_posts" else ("text", "news")
             if type_brut and type_brut not in types_ok:
-                return (f"« {champ} » : choisis un salon textuel "
-                        "du serveur.")
+                return (f"Pour {_libelle(champ).lower()}, choisis un "
+                        "salon où l'on peut écrire des messages.")
     return None
 
 
@@ -2429,14 +2526,16 @@ async def api_adjust(request):
     elif _id_valide(brut):
         user_id = anonymisation.pseudonyme(brut)
     else:
-        raise ErreurApi(400, "Identifiant d'utilisateur invalide.")
+        raise ErreurApi(400, "Choisis un membre dans la liste.")
     payload = await _corps_json(request)
     inconnus = set(payload) - {"cash_delta", "bank_delta"}
     if inconnus:
-        raise ErreurApi(400, f"Champ(s) inconnu(s) : "
-                             f"{', '.join(sorted(inconnus))}.")
+        raise ErreurApi(400, "Certains réglages envoyés ne sont "
+                             "pas reconnus, recharge la page puis "
+                             "réessaie.")
     if not payload:
-        raise ErreurApi(400, "cash_delta et/ou bank_delta requis.")
+        raise ErreurApi(400, "Indique de combien ajuster le cash "
+                         "et/ou la banque.")
     deltas = {}
     for champ in ("cash_delta", "bank_delta"):
         if champ in payload:
@@ -2487,7 +2586,7 @@ def _valider_roles_id(valeur, champ):
     if valeur is None:
         return ["none"], None
     if not isinstance(valeur, list) or len(valeur) > 25:
-        return None, f"« {champ} » doit être une liste de 25 IDs maximum."
+        return None, (f"{_libelle(champ)} : 25 rôles maximum.")
     resultat = []
     for element in valeur:
         if element == "none":
@@ -2495,7 +2594,8 @@ def _valider_roles_id(valeur, champ):
             continue
         role_id = _id_valide(element)
         if role_id is None:
-            return None, f"« {champ} » contient un ID de rôle invalide."
+            return None, (f"Un des rôles de « {_libelle(champ)[4:]} » "
+                          "n'est pas reconnu, choisis-le dans la liste.")
         resultat.append(role_id)
     return resultat or ["none"], None
 
@@ -2509,11 +2609,13 @@ def _valider_item(payload):
                  "item_img_url", "vendeur"}
     inconnus = set(payload) - autorises
     if inconnus:
-        return None, f"Champ(s) inconnu(s) : {', '.join(sorted(inconnus))}."
+        return None, ("Certains réglages envoyés ne sont pas "
+                      "reconnus, recharge la page puis réessaie.")
     nom = payload.get("name")
     if not isinstance(nom, str) or not _NOM_ITEM_RE.match(nom.strip()):
-        return None, ("« name » est requis : un seul mot, 100 caractères "
-                      "maximum (tirets et underscores acceptés).")
+        return None, ("Le nom de l'article est requis : un seul "
+                      "mot, 100 caractères maximum (tirets et "
+                      "underscores acceptés).")
     nom = nom.strip()
     display_name, erreur = _texte(payload.get("display_name", nom), 1, 200,
                                   "display_name")
@@ -2567,7 +2669,8 @@ def _valider_item(payload):
     if item_img_url != "EMPTY":
         item_img_url, erreur = _texte(item_img_url, 1, 500, "item_img_url")
         if erreur or not item_img_url.startswith("https://"):
-            return None, "« item_img_url » doit être une URL https."
+            return None, ("L'image de l'article doit être un lien "
+                          "qui commence par https://")
     vendeur, erreur = _texte(payload.get("vendeur", "none"), 1, 100,
                              "vendeur")
     if erreur:
@@ -2624,8 +2727,9 @@ async def api_post_item(request):
             for role_id in item[champ]:
                 if role_id != "none" and role_id not in ids_roles:
                     raise ErreurApi(
-                        400, f"« {champ} » : un rôle choisi n'existe "
-                             "pas sur ce serveur.")
+                        400, f"Un des rôles de "
+                             f"« {_libelle(champ)[4:]} » n'existe plus "
+                             "sur le serveur, choisis-en un autre.")
 
     def creer(content):
         existants = _items_valides(content)
@@ -2641,13 +2745,13 @@ async def api_delete_item(request):
     _s, guild_id, _g, _c = await _autoriser(request)
     nom = request.match_info.get("nom", "")
     if not _NOM_ITEM_RE.match(nom):
-        raise ErreurApi(400, "Nom d'item invalide.")
+        raise ErreurApi(400, "Le nom de cet article n'est pas reconnu.")
 
     def supprimer(content):
         existants = _items_valides(content)
         restants = [i for i in existants if i["name"] != nom]
         if len(restants) == len(existants):
-            raise ErreurApi(404, "Item non trouvé.")
+            raise ErreurApi(404, "Cet article n'existe plus dans la boutique.")
         content["items"] = restants
         # Comme remove_item : retirer aussi des inventaires des membres.
         for user in content["userdata"]:
@@ -2700,18 +2804,21 @@ async def api_post_income_role(request):
     payload = await _corps_json(request)
     inconnus = set(payload) - {"role_id", "role_income", "income"}
     if inconnus:
-        raise ErreurApi(400, f"Champ(s) inconnu(s) : "
-                             f"{', '.join(sorted(inconnus))}.")
+        raise ErreurApi(400, "Certains réglages envoyés ne sont "
+                             "pas reconnus, recharge la page puis "
+                             "réessaie.")
     role_id = _id_valide(payload.get("role_id"))
     if role_id is None:
-        raise ErreurApi(400, "« role_id » doit être un ID Discord numérique.")
+        raise ErreurApi(400, "Choisis le rôle du salaire dans la "
+                             "liste.")
     revenu, erreur = _entier_borne(
         payload.get("role_income", payload.get("income")),
         "role_income", 1, 10 ** 12)
     if erreur:
         raise ErreurApi(400, erreur)
     if hasattr(guild, "get_role") and guild.get_role(int(role_id)) is None:
-        raise ErreurApi(400, "Ce rôle n'existe pas sur ce serveur.")
+        raise ErreurApi(400, "Le rôle choisi pour ce salaire n'existe "
+                         "plus sur le serveur, choisis-en un autre.")
 
     def creer(content):
         existants = _income_roles_valides(content)
@@ -2738,13 +2845,13 @@ async def api_delete_income_role(request):
     _s, guild_id, _g, _c = await _autoriser(request)
     role_id = _id_valide(request.match_info.get("role_id", ""))
     if role_id is None:
-        raise ErreurApi(400, "Identifiant de rôle invalide.")
+        raise ErreurApi(400, "Choisis un rôle dans la liste.")
 
     def supprimer(content):
         existants = _income_roles_valides(content)
         restants = [r for r in existants if str(r["role_id"]) != role_id]
         if len(restants) == len(existants):
-            raise ErreurApi(404, "Rôle à salaire non trouvé.")
+            raise ErreurApi(404, "Ce salaire n'existe plus.")
         content["income_roles"] = restants
         return {"ok": True, "deleted": role_id}, True
 
@@ -2786,16 +2893,17 @@ async def api_post_module(request):
     _s, guild_id, _g, _c = await _autoriser(request)
     nom = request.match_info.get("nom", "")
     if nom not in _MODULES_VARIABLES:
-        raise ErreurApi(400, "Module inconnu (slut, crime, work, rob, "
-                             "adventure).")
+        raise ErreurApi(400, "Cette activité n'est pas proposée, "
+                             "choisis-en une dans la liste.")
     payload = await _corps_json(request)
     inconnus = set(payload) - {"variable", "valeur"}
     if inconnus:
-        raise ErreurApi(400, f"Champ(s) inconnu(s) : "
-                             f"{', '.join(sorted(inconnus))}.")
+        raise ErreurApi(400, "Certains réglages envoyés ne sont "
+                             "pas reconnus, recharge la page puis "
+                             "réessaie.")
     variable = payload.get("variable")
     if not isinstance(variable, str) or not variable or len(variable) > 64:
-        raise ErreurApi(400, "« variable » est requise.")
+        raise ErreurApi(400, "Choisis le réglage à modifier.")
     from variables_modules import valider_variable
     valeur, erreur = valider_variable(variable, payload.get("valeur"))
     if erreur:
@@ -2807,8 +2915,8 @@ async def api_post_module(request):
         if module is None or variable not in module or \
                 isinstance(module[variable], bool) or \
                 not isinstance(module[variable], (int, float, str)):
-            raise ErreurApi(400, f"Variable numérique « {variable} » "
-                                 f"introuvable dans le module {nom}.")
+            raise ErreurApi(400, "Ce réglage n'existe pas pour "
+                                 "cette activité.")
         from variables_modules import valider_variable
         valeur, erreur = valider_variable(variable, valeur, module)
         if erreur:
@@ -2826,8 +2934,9 @@ async def api_announce(request):
     payload = await _corps_json(request)
     inconnus = set(payload) - {"titre", "message"}
     if inconnus:
-        raise ErreurApi(400, f"Champ(s) inconnu(s) : "
-                             f"{', '.join(sorted(inconnus))}.")
+        raise ErreurApi(400, "Certains réglages envoyés ne sont "
+                             "pas reconnus, recharge la page puis "
+                             "réessaie.")
     titre, erreur = _texte(payload.get("titre"), 1, 256, "titre")
     if erreur:
         raise ErreurApi(400, erreur)
@@ -2842,8 +2951,9 @@ async def api_announce(request):
         if channel is None and request.app["bot"] is not None:
             channel = request.app["bot"].get_channel(int(salon_id))
     if channel is None:
-        raise ErreurApi(400, "Salon d'annonces introuvable pour ce serveur "
-                             "(vérifie /setup).")
+        raise ErreurApi(400, "Aucun salon d'annonces n'est réglé "
+                             "pour ce serveur : choisis-le dans "
+                             "Configuration, puis réessaie.")
     from presentation import creer_embed, harmoniser, set_contexte_serveur
     set_contexte_serveur(config, getattr(guild, "name", None))
     embed = harmoniser(creer_embed("annonce", titre=titre,
@@ -2862,8 +2972,9 @@ async def api_announce(request):
     except Exception as erreur_envoi:
         logger.warning("Dashboard : envoi d'annonce refusé (%s)",
                        type(erreur_envoi).__name__)
-        raise ErreurApi(502, "Discord a refusé l'envoi de l'annonce "
-                             "(permissions du bot dans le salon ?).")
+        raise ErreurApi(502, "Discord a refusé l'envoi de "
+                             "l'annonce : vérifie que BoukiBot peut "
+                             "écrire dans le salon d'annonces.")
     logger.info("Dashboard : annonce publiée sur le serveur %s par %s",
                 _guild_id, session["user"]["id"])
     return _json({"ok": True,
@@ -2910,8 +3021,9 @@ async def api_post_presence(request):
     payload = await _corps_json(request)
     inconnus = set(payload) - {"textes"}
     if inconnus:
-        raise ErreurApi(400, f"Champ(s) inconnu(s) : "
-                             f"{', '.join(sorted(inconnus))}.")
+        raise ErreurApi(400, "Certains réglages envoyés ne sont "
+                             "pas reconnus, recharge la page puis "
+                             "réessaie.")
     from presence_config import charger_textes, enregistrer_textes
     deja_defaut = not charger_textes() and not payload.get("textes")
     try:
@@ -3081,6 +3193,13 @@ async def page_accueil(request):
 
 
 async def page_admin(request):
+    # Sans session, pas de page de connexion intermédiaire : direction
+    # Discord via /login. Exception : le retour d'une connexion
+    # annulée ou échouée (?erreur=…) affiche le panel avec le message
+    # en grand public et le bouton pour réessayer, sans boucle.
+    if "erreur" not in request.query and _session(request) is None:
+        raise web.HTTPFound(
+            "/login" + _suffixe_langue(_langue_requete(request)))
     nom_bot, icone = _nom_bot_et_icone()
     return _reponse_html(request, _page_html(
         nom_bot, icone, _langue_requete(request), request.path))
@@ -3148,7 +3267,15 @@ async def healthz(request):
 async def login(request):
     env = request.app["env"]
     if not dashboard_active(env):
-        raise ErreurApi(503, "Dashboard non configuré.")
+        # Page d'erreur stylée en grand public, pas de JSON technique.
+        raise web.HTTPServiceUnavailable()
+    if _session(request) is not None:
+        # Déjà connecté : le bouton « Panel de gestion » (et tout lien
+        # /login) mène directement au panel, sans repasser par Discord.
+        retour = "/admin" if type_hote(request.host, env) == "local" \
+            else "/"
+        raise web.HTTPFound(
+            retour + _suffixe_langue(_langue_requete(request)))
     _purger_expires(request.app)
     etat = secrets.token_urlsafe(32)
     request.app["oauth_states"][etat] = time.time() + _DUREE_STATE_OAUTH
@@ -3159,7 +3286,15 @@ async def login(request):
         "scope": "identify guilds",
         "state": etat,
     })
-    raise web.HTTPFound(f"{_DISCORD_OAUTH}?{parametres}")
+    redirection = web.HTTPFound(f"{_DISCORD_OAUTH}?{parametres}")
+    code_langue = _code_langue_valide(request.query.get("lang"))
+    if code_langue:
+        # La langue choisie sur le site public survit au passage par
+        # Discord : cookie posé avant la redirection.
+        redirection.set_cookie(
+            _COOKIE_LANGUE, code_langue, max_age=_DUREE_COOKIE_LANGUE,
+            path="/", samesite="Lax", secure=_contexte_https(request))
+    raise redirection
 
 
 async def auth_callback(request):
@@ -3169,6 +3304,10 @@ async def auth_callback(request):
     etat = request.query.get("state", "")
     # State à usage unique : retiré qu'il soit valide ou non.
     expiration = request.app["oauth_states"].pop(etat, None)
+    if request.query.get("error") == "access_denied":
+        # Annulation sur Discord : retour propre, message simple,
+        # pas de relance automatique de la connexion.
+        raise web.HTTPFound(f"{retour}?erreur=annulation")
     code = request.query.get("code", "")
     if not etat or expiration is None or not code:
         raise web.HTTPFound(f"{retour}?erreur=connexion")
@@ -3305,7 +3444,8 @@ async def api_session_deconnexion(request):
         return reponse
     if not _origine_publique_autorisee(request) or \
             request.headers.get("X-BoukiBot-Public") != "1":
-        raise ErreurApi(403, "Origine non autorisée.")
+        raise ErreurApi(403, "Cette demande n'est pas autorisée, "
+                         "recharge la page puis réessaie.")
     _exiger_session(request)
     return _entetes_cors_public(request, _revoquer_session(request))
 
@@ -6419,11 +6559,23 @@ function normaliserValeurId(valeur) {
   return texte;
 }
 
+function normaliserNomRole(nom) {
+  // Même tolérance que le serveur : double espace ou séparateur
+  // voisin (•, ・, ·) dans un ancien réglage = même rôle.
+  return String(nom || "").replace(/[・·∙]/g, "•")
+    .replace(/\s*•\s*/g, "•")
+    .split(/\s+/).filter(Boolean).join(" ");
+}
 function trouverOption(sel, valeur) {
   const cible = sel.valeur === "nom" ? String(valeur || "")
     : normaliserValeurId(valeur);
-  return optionsSelecteur(sel).find((option) =>
-    String(valeurOption(sel, option)) === cible) || null;
+  const exacte = optionsSelecteur(sel).find((option) =>
+    String(valeurOption(sel, option)) === cible);
+  if (exacte || sel.valeur !== "nom") return exacte || null;
+  const cibleNorm = normaliserNomRole(cible);
+  const candidats = optionsSelecteur(sel).filter((option) =>
+    normaliserNomRole(option.name) === cibleNorm);
+  return candidats.length === 1 ? candidats[0] : null;
 }
 
 function optionIntrouvable(sel, valeur) {
@@ -7083,8 +7235,9 @@ async function api(chemin, options) {
       }
       const transitoire = [502, 503, 504].includes(reponse.status);
       if (!lecture || !transitoire || tentative >= delais.length) {
-        const erreur = new Error(donnees.error ||
-          (T("Erreur ", "Error ") + reponse.status));
+        const erreur = new Error(donnees.error || T(
+          "Une erreur est survenue, réessaie dans un instant.",
+          "Something went wrong, try again in a moment."));
         erreur.statut = reponse.status;
         if (reponse.status === 401 && etat.csrf) sessionExpiree();
         throw erreur;
@@ -8077,7 +8230,9 @@ function brancherFormulaires() {
       const reponse = await fetch(baseMesDonnees() + "/export",
                                   { credentials: "same-origin" });
       if (!reponse.ok) {
-        let erreur = T("Erreur ", "Error ") + reponse.status;
+        let erreur = T(
+          "L'export de tes données a échoué, réessaie dans un instant.",
+          "Exporting your data failed, try again in a moment.");
         try { erreur = (await reponse.json()).error || erreur; }
         catch (e) { /* réponse non JSON */ }
         if (reponse.status === 401 && etat.csrf) sessionExpiree();
@@ -8305,7 +8460,14 @@ function brancherFormulaires() {
 
 async function demarrer() {
   brancherFormulaires();
-  if (new URLSearchParams(location.search).get("erreur")) {
+  const erreurRetour =
+    new URLSearchParams(location.search).get("erreur");
+  if (erreurRetour === "annulation") {
+    message(T("Connexion annulée, tu peux réessayer quand tu veux.",
+              "Sign-in cancelled, you can try again whenever " +
+              "you like."), "attention");
+    history.replaceState(null, "", location.pathname);
+  } else if (erreurRetour) {
     message(T("La connexion Discord a échoué, réessaie.",
               "Discord sign-in failed, please try again."), "erreur");
     history.replaceState(null, "", location.pathname);

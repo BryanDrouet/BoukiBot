@@ -9,6 +9,7 @@ l'absence de régression design/CSP.
 """
 import os
 import sys
+import time
 import types
 import unittest
 
@@ -205,6 +206,14 @@ class TestPagesI18n(unittest.IsolatedAsyncioTestCase):
     async def asyncSetUp(self):
         from aiohttp.test_utils import TestClient, TestServer
         app = d.creer_app(bot=None, db_handler=None, env=ENV)
+        # Session valide : sans elle, l'admin redirige vers Discord.
+        app["sessions"]["session-test"] = {
+            "user": {"id": "987654321098765432"}, "guilds": [],
+            "csrf": "jeton", "expires": time.time() + 3600,
+            "auth_time": time.time(),
+        }
+        self.cookie = "boukibot_session=" + d.signer_session(
+            "session-test", ENV["SESSION_SECRET"])
         self.client = TestClient(TestServer(app))
         await self.client.start_server()
 
@@ -213,6 +222,8 @@ class TestPagesI18n(unittest.IsolatedAsyncioTestCase):
 
     async def get(self, chemin, hote=PUBLIC, **headers):
         entetes = {"Host": hote}
+        if hote == ADMIN:
+            entetes["Cookie"] = self.cookie
         entetes.update(headers)
         reponse = await self.client.get(chemin, headers=entetes,
                                         allow_redirects=False)
@@ -232,7 +243,8 @@ class TestPagesI18n(unittest.IsolatedAsyncioTestCase):
                       reponse.headers["Content-Security-Policy"])
         self.assertNotIn("<script>", texte)  # aucun JS inline (CSP)
         self.assertIn("/statut?lang=en", texte)
-        self.assertIn("https://admin-boukibot.example.com/?lang=en", texte)
+        self.assertIn(
+            "https://admin-boukibot.example.com/login?lang=en", texte)
 
     async def test_public_cookie_ignore_et_accept_language(self):
         # Cookie de préférence admin : ignoré côté public.

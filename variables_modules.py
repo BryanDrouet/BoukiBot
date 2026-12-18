@@ -7,6 +7,19 @@ variable, y compris un délai ou un pourcentage.
 """
 import math
 
+# Libellés grand public (mêmes mots que le dashboard) : les erreurs
+# ne montrent jamais le nom technique de la variable.
+LIBELLES = {
+    "delay": "Le délai entre deux utilisations (en minutes)",
+    "proba": "La chance de réussite (en %)",
+    "min_revenue": "Le gain minimum",
+    "max_revenue": "Le gain maximum",
+    "min_gain_amount_percentage": "Le gain minimum (en % du cash de la victime)",
+    "max_gain_amount_percentage": "Le gain maximum (en % du cash de la victime)",
+    "min_lose_amount_percentage": "La perte minimum en cas d'échec (en %)",
+    "max_lose_amount_percentage": "La perte maximum en cas d'échec (en %)",
+}
+
 # variable -> (minimum, maximum)
 BORNES = {
     "delay": (0, 10080),  # minutes : une semaine maximum
@@ -33,8 +46,8 @@ def valider_variable(variable, valeur, module=None):
     cohérence min <= max avec la nouvelle valeur.
     """
     if variable not in BORNES:
-        return None, (f"Variable « {variable} » non réglable "
-                      f"(autorisées : {', '.join(sorted(BORNES))}).")
+        return None, ("Ce réglage n'existe pas pour cette activité, "
+                      "choisis-en un dans la liste.")
     if isinstance(valeur, bool):
         return None, "La valeur doit être un nombre entier."
     if isinstance(valeur, str):
@@ -50,8 +63,8 @@ def valider_variable(variable, valeur, module=None):
     valeur = int(valeur)
     minimum, maximum = BORNES[variable]
     if not minimum <= valeur <= maximum:
-        return None, (f"« {variable} » doit être entre {minimum} "
-                      f"et {maximum}.")
+        return None, (f"{LIBELLES[variable]} doit être entre "
+                      f"{minimum} et {maximum}.")
     if isinstance(module, dict):
         for bas, haut in _PAIRES:
             if variable not in (bas, haut):
@@ -62,9 +75,11 @@ def valider_variable(variable, valeur, module=None):
             except (TypeError, ValueError):
                 continue
             if variable == bas and valeur > autre:
-                return None, f"« {bas} » ne peut pas dépasser « {haut} » ({autre})."
+                return None, (f"{LIBELLES[bas]} ne peut pas dépasser "
+                              f"{LIBELLES[haut].lower()} ({autre}).")
             if variable == haut and valeur < autre:
-                return None, f"« {haut} » ne peut pas être sous « {bas} » ({autre})."
+                return None, (f"{LIBELLES[haut]} ne peut pas être sous "
+                              f"{LIBELLES[bas].lower()} ({autre}).")
     return valeur, None
 
 

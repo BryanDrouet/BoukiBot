@@ -130,11 +130,35 @@ def normaliser_mode(valeur, guild_id=None):
     return _mode_par_defaut(guild_id)
 
 
+def nom_role_canonique(nom, noms_roles):
+    """Vrai nom du rôle sur le serveur, ou None s'il n'y est pas.
+
+    Tolérant aux écarts d'écriture d'un ancien réglage : double
+    espace ou séparateur voisin (•, ・, ·) désigne le même rôle,
+    par exemple « GJO •  Gérant JOem » stocké avec deux espaces.
+    La casse reste significative, et une correspondance ambiguë
+    (deux rôles qui ne diffèrent que par les espaces) ne tranche pas.
+    """
+    if nom in noms_roles:
+        return nom
+    def cle(valeur):
+        texte = str(valeur or "")
+        for separateur in ("・", "·", "∙", "•"):
+            texte = texte.replace(separateur, "•")
+        # « GBB・Gérant » et « GBB • Gérant » : même rôle.
+        texte = re.sub(r"\s*•\s*", "•", texte)
+        return " ".join(texte.split())
+    candidats = [n for n in noms_roles if cle(n) == cle(nom)]
+    return candidats[0] if len(candidats) == 1 else None
+
+
 def valider_mode(valeur):
     """(mode nettoyé, erreur|None) pour /config et le dashboard."""
     if isinstance(valeur, str) and valeur.strip().lower() in MODES:
         return valeur.strip().lower(), None
-    return None, "Le mode doit valoir « normal » ou « rp »."
+    return None, ("Choisis le mode du serveur : normal (commandes en "
+                  "message privé possibles) ou RP (commandes sur le "
+                  "serveur uniquement).")
 
 
 def get_config(guild_id):
@@ -174,6 +198,13 @@ def get_config(guild_id):
                  if k in MODULES_DEFAUT})
     # Anciennes valeurs : « generique » -> normal, « rp » préservé,
     # inconnu -> défaut du serveur. Fichier jamais réécrit à la lecture.
+    # Ancien réglage avec un double espace dans un nom de rôle :
+    # relu proprement (le fichier n'est réécrit qu'au prochain
+    # enregistrement, avec le vrai nom du rôle).
+    for cle in ("role_gerant", "role_mafieux", "role_banque",
+                "role_jos"):
+        if isinstance(cfg.get(cle), str):
+            cfg[cle] = " ".join(cfg[cle].split())
     cfg["mode"] = normaliser_mode(cfg.get("mode"), guild_id)
     if cfg.get("langue") not in LANGUES and cfg.get("langue") != "":
         cfg["langue"] = ""  # valeur stockée invalide : retour à l'auto
@@ -222,10 +253,11 @@ def set_config(guild_id, **updates):
                     not updates[champ].strip():
                 updates[champ] = ""  # vide par défaut, à compléter
                 continue
-            valeur, erreur = valider_emoji_monnaie(updates[champ])
+            valeur, erreur = valider_emoji_monnaie(
+                updates[champ],
+                "de succès" if champ == "emoji_worked" else "d'erreur")
             if erreur:
-                raise ValueError(erreur.replace(
-                    "de la monnaie", "succès/erreur"))
+                raise ValueError(erreur)
             updates[champ] = valeur
     with _LOCK:
         data = _load_all()
@@ -258,25 +290,29 @@ _EMOJI_UNICODE = re.compile(
 def valider_nom_monnaie(valeur, champ="nom de la monnaie"):
     """(nom nettoyé, erreur|None) : 1 à 30 caractères, sans mention/lien."""
     if not isinstance(valeur, str):
-        return None, f"Le {champ} doit être un texte."
+        return None, f"Écris le {champ} en texte."
     valeur = " ".join(valeur.split())
     if not 1 <= len(valeur) <= 30:
         return None, f"Le {champ} doit faire entre 1 et 30 caractères."
     if any(c in valeur for c in "<>@#`\n\r"):
-        return None, f"Le {champ} ne doit contenir ni mention ni balise."
+        return None, (f"Le {champ} ne doit contenir ni @, ni #, "
+                      "ni lien.")
     return valeur, None
 
 
-def valider_emoji_monnaie(valeur):
-    """(emoji nettoyé, erreur|None) : unicode ou <:nom:id> / <a:nom:id>."""
+def valider_emoji_monnaie(valeur, libelle="de la monnaie"):
+    """(emoji nettoyé, erreur|None) : unicode ou <:nom:id> / <a:nom:id>.
+
+    ``libelle`` dit de quel emoji on parle dans l'erreur affichée
+    (monnaie, succès, erreur), en mots de tous les jours.
+    """
     if not isinstance(valeur, str):
-        return None, "L'emoji de la monnaie doit être un texte."
+        return None, f"Choisis un emoji {libelle}."
     valeur = valeur.strip()
     if _EMOJI_PERSONNALISE.match(valeur) or _EMOJI_UNICODE.match(valeur):
         return valeur, None
-    return None, ("L'emoji de la monnaie doit être un emoji unicode "
-                  "(ex. 🪙) ou un emoji personnalisé Discord "
-                  "(ex. <:Piece:123456789012345678>).")
+    return None, (f"Choisis un vrai emoji {libelle}, par exemple "
+                  "🪙, ou un emoji personnalisé du serveur.")
 
 
 def pluriel_monnaie(cfg):
@@ -315,7 +351,7 @@ def valider_monnaie(nom=None, emoji=None, pluriel=None):
             return None, erreur
         updates["monnaie"] = valeur
     if not updates:
-        return None, "Précise au moins un élément : nom, emoji ou pluriel."
+        return None, "Précise au moins le nom, l'emoji ou le pluriel de la monnaie."
     return updates, None
 
 
@@ -329,7 +365,7 @@ def valider_langue(valeur):
     if valeur is None:
         return "", None
     if not isinstance(valeur, str):
-        return None, "La langue doit être un texte."
+        return None, "Choisis une langue dans la liste."
     valeur = valeur.strip().replace("_", "-")
     if valeur in ("", "auto"):
         return "", None
@@ -337,5 +373,5 @@ def valider_langue(valeur):
         return valeur, None
     if valeur in LOCALES_DISCORD:
         return LOCALES_DISCORD[valeur], None
-    return None, (f"Langue inconnue : {valeur!r} (attendu : auto ou "
-                  f"{', '.join(LANGUES)}).")
+    return None, ("Cette langue n'est pas proposée, choisis-en une "
+                  "dans la liste ou laisse en automatique.")
