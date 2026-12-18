@@ -919,6 +919,16 @@ def _public_base_url(env):
     return _PUBLIC_BASE_URL_DEFAUT
 
 
+def _url_accueil_public(env=None, langue="fr", langue_explicite=False):
+    """Accueil du site public, en absolu.
+
+    Le logo mène toujours là, jamais à « / » de l'hôte courant :
+    sur l'admin, « / » sans session redirige vers /login (Discord).
+    """
+    return (_public_base_url(env or {}) + "/"
+            + _suffixe_langue(langue, langue_explicite))
+
+
 def _admin_base_url(env):
     """URL du dashboard ; DASHBOARD_BASE_URL doit pointer sur admin-boukibot.*."""
     valeur = (env.get("DASHBOARD_BASE_URL") or "").strip().rstrip("/")
@@ -1403,7 +1413,7 @@ def _reponse_erreur(request, status):
     return web.Response(
         text=_page_erreur_html(
             status, langue,
-            url_accueil="/" + _suffixe_langue(langue)),
+            url_accueil=_url_accueil_public(request.app["env"], langue)),
         content_type="text/html", charset="utf-8", status=status,
         headers={"Content-Security-Policy": _CSP_ERREUR})
 
@@ -3204,7 +3214,10 @@ async def page_admin(request):
             "/login" + _suffixe_langue(_langue_requete(request)))
     nom_bot, icone = _nom_bot_et_icone()
     return _reponse_html(request, _page_html(
-        nom_bot, icone, _langue_requete(request), request.path))
+        nom_bot, icone, _langue_requete(request), request.path,
+        url_accueil=_url_accueil_public(
+            request.app["env"], _langue_requete(request),
+            langue_explicite=True)))
 
 
 async def page_publique(request):
@@ -3215,7 +3228,11 @@ async def page_publique(request):
         _langue_requete(request, automatique=True), request.path,
         langue_explicite=bool(_code_langue_valide(
             request.query.get("lang"))),
-        stats_github=_stats_github(request.app)),
+        stats_github=_stats_github(request.app),
+        url_accueil=_url_accueil_public(
+            env, _langue_requete(request, automatique=True),
+            langue_explicite=bool(_code_langue_valide(
+                request.query.get("lang"))))),
         memoriser=False)
 
 
@@ -3231,7 +3248,12 @@ async def page_statut(request):
         nom_bot, icone, etat, _url_admin(request),
         _langue_requete(request, automatique=True), request.path,
         langue_explicite=bool(_code_langue_valide(
-            request.query.get("lang")))),
+            request.query.get("lang"))),
+        url_accueil=_url_accueil_public(
+            request.app["env"],
+            _langue_requete(request, automatique=True),
+            langue_explicite=bool(_code_langue_valide(
+                request.query.get("lang"))))),
         memoriser=False)
 
 
@@ -3513,7 +3535,7 @@ def _pied_de_page_html(nom_echappe, langue="fr", chemin=None,
 
 
 def _page_legale_html(titre, corps, nom_bot, langue="fr", chemin="/",
-                      langue_explicite=False):
+                      langue_explicite=False, url_accueil=None):
     nom = html.escape(nom_bot)
     titre_echappe = html.escape(titre)
     # Liens internes des textes légaux : garder la langue courante
@@ -3541,7 +3563,7 @@ def _page_legale_html(titre, corps, nom_bot, langue="fr", chemin="/",
 <body>
 <a class="lien-evitement" href="#contenu">{_t_html("web.commun.aller_contenu", langue)}</a>
 <header class="barre">
-  <a class="marque" href="/{_suffixe_langue(langue, langue_explicite)}">{nom}</a>
+  <a class="marque" href="{html.escape(url_accueil or _url_accueil_public(langue=langue, langue_explicite=langue_explicite), quote=True)}">{nom}</a>
 </header>
 <main id="contenu" tabindex="-1">
 <article aria-labelledby="titre-page">
@@ -4351,7 +4373,11 @@ async def page_confidentialite(request):
         _texte_web("web.legal.titre_confidentialite", langue),
         _corps_confidentialite(langue), nom_bot, langue, request.path,
         langue_explicite=bool(_code_langue_valide(
-            request.query.get("lang")))),
+            request.query.get("lang"))),
+        url_accueil=_url_accueil_public(
+            request.app["env"], langue,
+            langue_explicite=bool(_code_langue_valide(
+                request.query.get("lang"))))),
         memoriser=False)
 
 
@@ -4362,7 +4388,11 @@ async def page_mentions_legales(request):
         _texte_web("web.legal.titre_mentions", langue),
         _corps_mentions_legales(langue), nom_bot, langue, request.path,
         langue_explicite=bool(_code_langue_valide(
-            request.query.get("lang")))),
+            request.query.get("lang"))),
+        url_accueil=_url_accueil_public(
+            request.app["env"], langue,
+            langue_explicite=bool(_code_langue_valide(
+                request.query.get("lang"))))),
         memoriser=False)
 
 
@@ -4373,7 +4403,11 @@ async def page_conditions(request):
         _texte_web("web.legal.titre_conditions", langue),
         _corps_conditions(langue), nom_bot, langue, request.path,
         langue_explicite=bool(_code_langue_valide(
-            request.query.get("lang")))),
+            request.query.get("lang"))),
+        url_accueil=_url_accueil_public(
+            request.app["env"], langue,
+            langue_explicite=bool(_code_langue_valide(
+                request.query.get("lang"))))),
         memoriser=False)
 
 
@@ -5343,7 +5377,7 @@ _COMMANDES_PUBLIQUES = (
 
 def _page_publique_html(nom_bot, icone, url_invitation, url_admin,
                         langue="fr", chemin="/", langue_explicite=False,
-                        stats_github=None):
+                        stats_github=None, url_accueil=None):
     nom = html.escape(nom_bot)
     img = (f'<img class="logo" src="{html.escape(icone, quote=True)}" '
            f'alt="" width="42" height="42" decoding="async">') if icone else ""
@@ -5396,7 +5430,7 @@ def _page_publique_html(nom_bot, icone, url_invitation, url_admin,
 <body>
 <a class="lien-evitement" href="#contenu">{t('web.commun.aller_contenu')}</a>
 <header class="barre">
-  <a class="marque" href="/{_suffixe_langue(langue, langue_explicite)}">{img}<span>{nom}</span></a>
+  <a class="marque" href="{html.escape(url_accueil or _url_accueil_public(langue=langue, langue_explicite=langue_explicite), quote=True)}">{img}<span>{nom}</span></a>
   {_bouton_gerants(admin, langue)}
 </header>
 <main id="contenu" tabindex="-1">
@@ -5497,7 +5531,8 @@ def _graphique_latence_html(points, langue="fr"):
 
 
 def _page_statut_html(nom_bot, icone, etat, url_admin, langue="fr",
-                      chemin="/statut", langue_explicite=False):
+                      chemin="/statut", langue_explicite=False,
+                      url_accueil=None):
     nom = html.escape(nom_bot)
     img = (f'<img class="logo" src="{html.escape(icone, quote=True)}" '
            f'alt="" width="42" height="42" decoding="async">') if icone else ""
@@ -5505,7 +5540,6 @@ def _page_statut_html(nom_bot, icone, etat, url_admin, langue="fr",
                                      toujours=langue_explicite),
                         quote=True)
     t = lambda cle, **v: _t_html(cle, langue, **v)  # noqa: E731
-    suffixe = _suffixe_langue(langue, langue_explicite)
     pied = _pied_de_page_html(nom, langue=langue, chemin=chemin,
                               langue_explicite=langue_explicite)
     partiel = "" if etat["etat"] == "en ligne" else " partiel"
@@ -5556,7 +5590,7 @@ def _page_statut_html(nom_bot, icone, etat, url_admin, langue="fr",
 <body>
 <a class="lien-evitement" href="#contenu">{t('web.commun.aller_contenu')}</a>
 <header class="barre">
-  <a class="marque" href="/{suffixe}">{img}<span>{nom}</span></a>
+  <a class="marque" href="{html.escape(url_accueil or _url_accueil_public(langue=langue, langue_explicite=langue_explicite), quote=True)}">{img}<span>{nom}</span></a>
   {_bouton_gerants(admin, langue)}
 </header>
 <main id="contenu" tabindex="-1">
@@ -5778,7 +5812,7 @@ _CSS_PUBLIC = _CSS_BASE + _CSS_PUBLIC_SPECIFIQUE
 
 
 
-def _page_html(nom_bot, icone, langue="fr", chemin="/"):
+def _page_html(nom_bot, icone, langue="fr", chemin="/", url_accueil=None):
     nom = html.escape(nom_bot)
     img = (f'<img class="logo" src="{html.escape(icone, quote=True)}" '
            f'alt="" width="42" height="42" decoding="async">') if icone else ""
@@ -5814,7 +5848,7 @@ def _page_html(nom_bot, icone, langue="fr", chemin="/"):
 <body>
 <a class="lien-evitement" href="#contenu">{t('web.commun.aller_contenu')}</a>
 <header class="barre">
-  <h1 class="marque-titre"><a class="marque" id="marque-accueil" href="/{suffixe}">{img}<span>{nom}</span></a></h1>
+  <h1 class="marque-titre"><a class="marque" id="marque-accueil" href="{html.escape(url_accueil or _url_accueil_public(langue=langue, langue_explicite=True), quote=True)}">{img}<span>{nom}</span></a></h1>
   <p class="sous-titre texte-secondaire">{t('web.admin.sous_titre')}</p>
   <div class="header-droite">
     <button id="btn-compte" type="button" class="chip-utilisateur" hidden
@@ -8320,8 +8354,8 @@ function brancherFormulaires() {
   const onglets = Array.from(
     document.querySelectorAll(".onglets button[data-onglet]"));
   $("rail-accueil").addEventListener("click", () => ouvrirSelection());
-  // Logo d'en-tête : même retour sélection, sans recharger la page
-  // quand on est connecté (sinon le lien racine fait son travail).
+  // Logo d'en-tête : connecté, retour sélection sans recharger ;
+  // sinon le lien mène à l'accueil publique, jamais au login.
   $("marque-accueil").addEventListener("click", (e) => {
     if ($("coquille").hidden) return;
     e.preventDefault();
