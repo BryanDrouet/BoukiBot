@@ -161,10 +161,10 @@ class TestPagesServies(unittest.IsolatedAsyncioTestCase):
         self.assertIn('<label for="annonce-message">', texte)
         self.assertIn('scope="col"', texte)
         self.assertIn("<caption", texte)
-        self.assertIn('id="message-texte" role="status"', texte)
+        self.assertIn('id="message" class="toast-conteneur"', texte)
         self.assertIn('id="chargement" class="etat-chargement" '
                       'role="status"', texte)
-        self.assertIn('aria-label="Fermer le message"', texte)
+        self.assertIn('aria-live="polite"', texte)
 
     async def test_texte_principal_secondaire_une_ligne(self):
         # Modèle Bryan : principal clair, secondaire d'une ligne max.

@@ -261,7 +261,7 @@ class TestPagesI18n(unittest.IsolatedAsyncioTestCase):
         self.assertIn("Sign in with Discord", texte)
         self.assertIn("Server language", texte)
         self.assertIn('id="selecteur-langue"', texte)
-        self.assertIn('aria-label="Close message"', texte)
+        self.assertIn('id="message" class="toast-conteneur"', texte)
 
     async def test_statut_en(self):
         _r, texte = await self.get("/statut?lang=en")
