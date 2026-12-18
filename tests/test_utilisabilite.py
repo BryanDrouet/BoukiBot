@@ -23,11 +23,13 @@ class TestUtilisabilite(unittest.TestCase):
         self.assertIn("li.hidden", d._JS_PUBLIC)
 
     def test_config_enregistrement_partiel(self):
-        # Plus de blocage si un rôle/salon n'est pas encore choisi.
+        # Plus de blocage si un rôle/salon n'est pas encore choisi,
+        # et un champ vidé est envoyé tel quel pour que la
+        # suppression soit persistée.
         self.assertNotIn("Choisis un rôle et un salon dans chaque liste",
                          d._JS)
-        self.assertIn('...($("cfg-role-gerant").value', d._JS)
-        self.assertIn('...($("cfg-salon-logs").value', d._JS)
+        self.assertIn('role_gerant: $("cfg-role-gerant").value', d._JS)
+        self.assertIn('salon_logs: $("cfg-salon-logs").value', d._JS)
 
     def test_barre_enregistrer_collante(self):
         self.assertIn(".barre-enregistrer { position:sticky;",

@@ -156,7 +156,7 @@ class TestDashboardDynamique(unittest.TestCase):
         updates, erreur = d.valider_config({
             "nom_monnaie": "Pièce", "nom_monnaie_pluriel": "Pièces",
             "monnaie": "<:Piece:123456789012345678>",
-            "role_banque": "Banque", "role_jos": "JOs",
+            "role_banque": "Banque",
             "salon_logs": "123456789012345678",
             "emoji_worked": "✅", "emoji_error": "⛔"})
         self.assertIsNone(erreur)

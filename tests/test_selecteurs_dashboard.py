@@ -199,8 +199,8 @@ class TestApiStructure(unittest.IsolatedAsyncioTestCase):
 class TestInterfaceSelecteurs(unittest.TestCase):
     def test_html_et_js(self):
         page = d._page_html("BoukiBot", None, "fr")
-        # 4 rôles config + ping + 3 salons + 4 rôles item + salaire.
-        self.assertEqual(page.count("data-selecteur="), 13)
+        # 3 rôles config + ping + 3 salons + 4 rôles item + salaire.
+        self.assertEqual(page.count("data-selecteur="), 12)
         self.assertIn('id="alerte-hierarchie"', page)
         self.assertNotIn("nom exact", page)
         self.assertNotIn("ID du salon", page)

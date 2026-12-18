@@ -374,7 +374,6 @@ _TEXTES_WEB = {
     "web.config.role_gerant": ("Rôle gérant", "Manager role"),
     "web.config.role_mafieux": ("Rôle mafieux", "Mafia role"),
     "web.config.role_banque": ("Rôle banque", "Bank role"),
-    "web.config.role_jos": ("Rôle JOs", "JOs role"),
     "web.config.role_ping": ("Rôle pingé aux annonces",
                              "Role pinged for announcements"),
     "web.config.salon_annonces": ("Salon d'annonces",
@@ -1073,7 +1072,7 @@ def _est_entier(valeur):
 
 
 # Libellés grand public des champs : les erreurs affichées ne montrent
-# jamais le nom technique (role_jos, cash_delta…), seulement les mots
+# jamais le nom technique (role_gerant, cash_delta…), seulement les mots
 # de l'écran que la personne est en train de remplir.
 _LIBELLES_CHAMPS = {
     "mode": "Le mode du serveur",
@@ -1085,7 +1084,6 @@ _LIBELLES_CHAMPS = {
     "role_gerant": "Le rôle gérant",
     "role_mafieux": "Le rôle mafieux",
     "role_banque": "Le rôle banque",
-    "role_jos": "Le rôle JOs",
     "role_ping_annonces": "Le rôle pingé aux annonces",
     "salon_annonces": "Le salon d'annonces",
     "salon_logs": "Le salon de logs",
@@ -1154,7 +1152,7 @@ def valider_config(payload):
     possibles, "rp" = commandes sur le serveur uniquement), langue
     ("" = automatique ou code i18n),
     nom_monnaie, nom_monnaie_pluriel, monnaie,
-    rôles (gérant, mafieux, banque, JOs, ping annonces), salons
+    rôles (gérant, mafieux, banque, ping annonces), salons
     (annonces, logs, posts), emoji_worked, emoji_error, modules,
     nom_serveur. Tout champ inconnu ou invalide
     rejette l'ensemble (validation stricte, rien n'est appliqué à moitié).
@@ -1166,7 +1164,7 @@ def valider_config(payload):
     autorises = {"mode", "langue", "nom_monnaie", "nom_monnaie_pluriel",
                  "monnaie",
                  "role_gerant", "role_mafieux", "role_banque",
-                 "role_jos", "role_ping_annonces", "salon_annonces",
+                 "role_ping_annonces", "salon_annonces",
                  "salon_logs", "salon_posts", "emoji_worked",
                  "emoji_error", "modules", "nom_serveur"}
     inconnus = set(payload) - autorises
@@ -1230,15 +1228,21 @@ def valider_config(payload):
     for champ in ("salon_annonces", "salon_logs", "salon_posts",
                   "role_ping_annonces"):
         if champ in payload:
+            # Champ vidé dans le dashboard : la suppression est un
+            # réglage à part entière, elle doit être persistée
+            # (avant, le champ vide était omis et l'ancien choix
+            # revenait après l'enregistrement).
+            if payload[champ] in ("", None):
+                updates[champ] = ""
+                continue
             valeur = _id_valide(payload[champ])
             if valeur is None:
                 return None, (f"{_libelle(champ)} choisi n'est pas "
                               "reconnu, choisis-le dans la liste.")
             updates[champ] = int(valeur)
-    for champ, mini, maxi in (("role_gerant", 1, 100),
-                              ("role_mafieux", 1, 100),
-                              ("role_banque", 1, 100),
-                              ("role_jos", 1, 100),
+    for champ, mini, maxi in (("role_gerant", 0, 100),
+                              ("role_mafieux", 0, 100),
+                              ("role_banque", 0, 100),
                               ("nom_serveur", 0, 100)):
         if champ in payload:
             valeur, erreur = _texte(payload[champ], mini, maxi, champ)
@@ -1865,7 +1869,7 @@ def _config_publique(config, guild):
             getattr(guild, "id", None)),
     }
     for cle in ("role_gerant", "role_mafieux", "role_banque",
-                "role_jos", "monnaie", "nom_monnaie",
+                "monnaie", "nom_monnaie",
                 "nom_monnaie_pluriel", "emoji_worked", "emoji_error"):
         publique[cle] = config.get(cle)
     # Ancien réglage écrit avec un double espace ou un séparateur
@@ -1875,8 +1879,7 @@ def _config_publique(config, guild):
     if guild is not None:
         noms_roles = [str(getattr(r, "name", "") or "")
                       for r in getattr(guild, "roles", []) or []]
-        for cle in ("role_gerant", "role_mafieux", "role_banque",
-                    "role_jos"):
+        for cle in ("role_gerant", "role_mafieux", "role_banque"):
             canonique = _role_canonique(publique.get(cle), noms_roles)
             if canonique:
                 publique[cle] = canonique
@@ -2371,10 +2374,9 @@ def _valider_choix_structure(guild, updates):
     if roles:
         noms = [str(getattr(r, "name", "") or "") for r in roles]
         ids_roles = {str(r.id) for r in roles}
-        for champ in ("role_gerant", "role_mafieux", "role_banque",
-                      "role_jos"):
-            if champ not in updates:
-                continue
+        for champ in ("role_gerant", "role_mafieux", "role_banque"):
+            if champ not in updates or not updates[champ]:
+                continue  # champ vidé : suppression, rien à vérifier
             canonique = _role_canonique(updates[champ], noms)
             if canonique is None:
                 return (f"{_libelle(champ)} choisi n'existe plus sur "
@@ -2382,6 +2384,7 @@ def _valider_choix_structure(guild, updates):
                         "liste.")
             updates[champ] = canonique
         if ("role_ping_annonces" in updates
+                and updates["role_ping_annonces"]
                 and str(updates["role_ping_annonces"]) not in ids_roles):
             return ("Le rôle pingé aux annonces choisi n'existe plus "
                     "sur le serveur, choisis-en un autre dans la "
@@ -2390,8 +2393,8 @@ def _valider_choix_structure(guild, updates):
               if _id_valide(getattr(c, "id", None))}
     if salons:
         for champ in ("salon_annonces", "salon_logs", "salon_posts"):
-            if champ not in updates:
-                continue
+            if champ not in updates or not updates[champ]:
+                continue  # champ vidé : suppression, rien à vérifier
             salon = salons.get(str(updates[champ]))
             if salon is None:
                 return (f"{_libelle(champ)} choisi n'existe plus sur "
@@ -6030,7 +6033,6 @@ def _page_html(nom_bot, icone, langue="fr", chemin="/", url_accueil=None):
         <div class="champ-selecteur"><span class="etiquette-selecteur" id="cfg-role-gerant-etiquette">{t('web.config.role_gerant')}</span><div class="selecteur" data-selecteur="role" data-cible="cfg-role-gerant" data-valeur="nom"><input type="hidden" id="cfg-role-gerant"></div></div>
         <div class="champ-selecteur"><span class="etiquette-selecteur" id="cfg-role-mafieux-etiquette">{t('web.config.role_mafieux')}</span><div class="selecteur" data-selecteur="role" data-cible="cfg-role-mafieux" data-valeur="nom"><input type="hidden" id="cfg-role-mafieux"></div></div>
         <div class="champ-selecteur"><span class="etiquette-selecteur" id="cfg-role-banque-etiquette">{t('web.config.role_banque')}</span><div class="selecteur" data-selecteur="role" data-cible="cfg-role-banque" data-valeur="nom"><input type="hidden" id="cfg-role-banque"></div></div>
-        <div class="champ-selecteur"><span class="etiquette-selecteur" id="cfg-role-jos-etiquette">{t('web.config.role_jos')}</span><div class="selecteur" data-selecteur="role" data-cible="cfg-role-jos" data-valeur="nom"><input type="hidden" id="cfg-role-jos"></div></div>
         </div></details>
         <details class="section-repliable"><summary>{t('web.admin.section_salons')}</summary>
         <div class="grille-champs">
@@ -7759,7 +7761,6 @@ function remplirConfig(config, nomDiscord) {
   $("cfg-role-gerant").value = config.role_gerant || "";
   $("cfg-role-mafieux").value = config.role_mafieux || "";
   $("cfg-role-banque").value = config.role_banque || "";
-  $("cfg-role-jos").value = config.role_jos || "";
   $("cfg-role-ping").value = config.role_ping_annonces || "";
   $("cfg-salon-annonces").value = config.salon_annonces || "";
   $("cfg-salon-logs").value = config.salon_logs || "";
@@ -8542,9 +8543,9 @@ function brancherFormulaires() {
   }
   $("form-config").addEventListener("submit", async (evenement) => {
     evenement.preventDefault();
-    // Enregistrement partiel : les rôles/salons non choisis sont
-    // simplement omis (le serveur garde l'existant), on peut donc
-    // régler la monnaie ou les modules avant d'avoir tout configuré.
+    // Tous les champs sont envoyés, même vidés : vider un rôle ou
+    // un salon puis enregistrer doit persister le vide (avant, le
+    // champ vide était omis et l'ancien choix revenait).
     occuper(evenement.submitter, true);
     const modules = {};
     for (const nom of ["crime", "posts", "boutique", "salaires", "jeux"]) {
@@ -8560,22 +8561,13 @@ function brancherFormulaires() {
           nom_monnaie: $("cfg-nom-monnaie").value,
           nom_monnaie_pluriel: $("cfg-pluriel-monnaie").value,
           monnaie: $("cfg-monnaie").value,
-          ...($("cfg-role-gerant").value
-            ? { role_gerant: $("cfg-role-gerant").value } : {}),
-          ...($("cfg-role-mafieux").value
-            ? { role_mafieux: $("cfg-role-mafieux").value } : {}),
-          ...($("cfg-role-banque").value
-            ? { role_banque: $("cfg-role-banque").value } : {}),
-          ...($("cfg-role-jos").value
-            ? { role_jos: $("cfg-role-jos").value } : {}),
-          ...($("cfg-role-ping").value
-            ? { role_ping_annonces: $("cfg-role-ping").value } : {}),
-          ...($("cfg-salon-annonces").value
-            ? { salon_annonces: $("cfg-salon-annonces").value } : {}),
-          ...($("cfg-salon-logs").value
-            ? { salon_logs: $("cfg-salon-logs").value } : {}),
-          ...($("cfg-salon-posts").value
-            ? { salon_posts: $("cfg-salon-posts").value } : {}),
+          role_gerant: $("cfg-role-gerant").value,
+          role_mafieux: $("cfg-role-mafieux").value,
+          role_banque: $("cfg-role-banque").value,
+          role_ping_annonces: $("cfg-role-ping").value,
+          salon_annonces: $("cfg-salon-annonces").value,
+          salon_logs: $("cfg-salon-logs").value,
+          salon_posts: $("cfg-salon-posts").value,
           emoji_worked: $("cfg-emoji-succes").value,
           emoji_error: $("cfg-emoji-erreur").value,
           modules: modules,

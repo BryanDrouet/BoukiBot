@@ -52,8 +52,9 @@ class TestGuildConfig(unittest.TestCase):
             self.assertEqual(cfg["nom_monnaie"], "Pièce")
             self.assertEqual(cfg["monnaie"], "🪙")
             self.assertEqual(g.pluriel_monnaie(cfg), "Pièces")
+            self.assertNotIn("role_jos", cfg)
             for champ in ("role_gerant", "role_mafieux", "role_banque",
-                          "role_jos", "salon_annonces", "salon_logs",
+                          "salon_annonces", "salon_logs",
                           "salon_posts", "role_ping_annonces",
                           "emoji_worked", "emoji_error"):
                 self.assertEqual(cfg[champ], "", champ)
