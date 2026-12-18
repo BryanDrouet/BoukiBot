@@ -66,9 +66,8 @@ class TestStructure(unittest.TestCase):
         self.assertIn('id="rail-accueil"', page)
         self.assertNotIn('id="rail-compte"', page)
         # Simplifications : ni raccourcis clavier, ni stats dans la barre,
-        # pas de bouton retour, pas de burger : la navigation modules
-        # est persistante, hors de la vue serveur, donc stable selon
-        # le serveur et la page affichée.
+        # pas de bouton retour, pas de burger : les catégories
+        # n'apparaissent qu'avec un serveur sélectionné.
         self.assertNotIn('id="raccourcis"', page)
         self.assertNotIn('id="stats-serveur"', page)
         self.assertNotIn('id="btn-retour"', page)
@@ -129,13 +128,13 @@ class TestStructure(unittest.TestCase):
         self.assertNotIn("translateX(-105%)", css)
         # Mobile : barre d'onglets horizontale défilante collante ;
         # desktop : sidebar persistante à côté du contenu.
-        self.assertIn(".onglets { display:flex; flex-direction:row;",
+        self.assertIn(".onglets-contenu { display:flex; flex-direction:row;",
                       css)
-        self.assertIn("position:sticky; top:8.5rem;", css)
+        self.assertIn("top:calc(3.3125rem + 62px);", css)
         self.assertIn(".zone-panel { display:grid;", css)
         self.assertIn("grid-template-columns:var(--barre-modules) "
                       "minmax(0,1fr);", css)
-        self.assertIn(".onglets { flex-direction:column;", css)
+        self.assertIn(".onglets-contenu { flex-direction:column;", css)
         self.assertIn(".avec-apercu", css)
         self.assertIn(".grille-champs", css)
 

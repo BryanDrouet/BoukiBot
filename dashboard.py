@@ -4206,7 +4206,8 @@ h1, h2, h3, h4, p, ul, ol, figure { margin:0; }
 html { scroll-behavior:smooth; }
 /* Défilement fluide uniformisé sur les zones défilantes (sauf saisie). */
 .tableau-conteneur, .selecteur-liste, .liste-options, .panneau-emojis,
-.liste-repli, .onglets, .rail, #liste-items, #liste-salaires {
+.liste-repli, .onglets-contenu, .rail-contenu,
+#liste-items, #liste-salaires {
   scroll-behavior:smooth; }
 body { margin:0; color:var(--texte); background:var(--fond);
   font-family:var(--police); line-height:1.55; font-size:1rem;
@@ -4480,7 +4481,8 @@ tbody tr:hover { background:var(--panneau2); }
    bordure transparente ; la piste s'arrête avant les coins arrondis
    des panneaux pour ne jamais les traverser. */
 html, textarea, .tableau-conteneur, .selecteur-liste,
-.liste-options, .panneau-emojis, .liste-repli, .onglets, .rail,
+.liste-options, .panneau-emojis, .liste-repli,
+  .onglets-contenu, .rail-contenu,
 #liste-items, #liste-salaires {
   scrollbar-width:none; -ms-overflow-style:none;
   overscroll-behavior:contain; }
@@ -4489,23 +4491,26 @@ html::-webkit-scrollbar, textarea::-webkit-scrollbar,
 .selecteur-liste::-webkit-scrollbar,
 .liste-options::-webkit-scrollbar,
 .panneau-emojis::-webkit-scrollbar, .liste-repli::-webkit-scrollbar,
-.onglets::-webkit-scrollbar, .rail::-webkit-scrollbar {
+.onglets-contenu::-webkit-scrollbar,
+  .rail-contenu::-webkit-scrollbar {
   width:0; height:0; display:none; }
 @media (hover:hover) and (pointer:fine) {
   html, textarea, .tableau-conteneur, .selecteur-liste,
-  .liste-options, .panneau-emojis, .liste-repli, .onglets, .rail {
+  .liste-options, .panneau-emojis, .liste-repli,
+    .onglets-contenu, .rail-contenu {
     scrollbar-width:thin;
     scrollbar-color:var(--scrollbar-pouce) transparent; }
   /* Gouttière réservée : le contenu ne saute pas quand la barre
      apparaît, et reste espacé d'elle. */
   textarea, .selecteur-liste, .liste-options, .panneau-emojis,
-  .liste-repli, .onglets { scrollbar-gutter:stable; }
+  .liste-repli, .onglets-contenu { scrollbar-gutter:stable; }
   html::-webkit-scrollbar, textarea::-webkit-scrollbar,
   .tableau-conteneur::-webkit-scrollbar,
   .selecteur-liste::-webkit-scrollbar,
   .liste-options::-webkit-scrollbar,
   .panneau-emojis::-webkit-scrollbar, .liste-repli::-webkit-scrollbar,
-  .onglets::-webkit-scrollbar, .rail::-webkit-scrollbar {
+  .onglets-contenu::-webkit-scrollbar,
+  .rail-contenu::-webkit-scrollbar {
     width:var(--scrollbar-epaisseur);
     height:var(--scrollbar-epaisseur); display:block; }
   html::-webkit-scrollbar-track, textarea::-webkit-scrollbar-track,
@@ -4514,7 +4519,8 @@ html::-webkit-scrollbar, textarea::-webkit-scrollbar,
   .liste-options::-webkit-scrollbar-track,
   .panneau-emojis::-webkit-scrollbar-track,
   .liste-repli::-webkit-scrollbar-track,
-  .onglets::-webkit-scrollbar-track, .rail::-webkit-scrollbar-track {
+  .onglets-contenu::-webkit-scrollbar-track,
+  .rail-contenu::-webkit-scrollbar-track {
     background:transparent; border-radius:var(--rayon-rond); }
   /* Piste verticale : marge haute/basse = rayon du panneau. */
   textarea::-webkit-scrollbar-track,
@@ -4522,18 +4528,19 @@ html::-webkit-scrollbar, textarea::-webkit-scrollbar,
   .liste-options::-webkit-scrollbar-track,
   .panneau-emojis::-webkit-scrollbar-track,
   .liste-repli::-webkit-scrollbar-track,
-  .onglets::-webkit-scrollbar-track {
+  .onglets-contenu::-webkit-scrollbar-track {
     margin-block:var(--rayon-m); }
   /* Piste horizontale : marge gauche/droite = rayon du panneau. */
   .tableau-conteneur::-webkit-scrollbar-track,
-  .rail::-webkit-scrollbar-track { margin-inline:var(--rayon-l); }
+  .rail-contenu::-webkit-scrollbar-track { margin-inline:var(--rayon-l); }
   html::-webkit-scrollbar-thumb, textarea::-webkit-scrollbar-thumb,
   .tableau-conteneur::-webkit-scrollbar-thumb,
   .selecteur-liste::-webkit-scrollbar-thumb,
   .liste-options::-webkit-scrollbar-thumb,
   .panneau-emojis::-webkit-scrollbar-thumb,
   .liste-repli::-webkit-scrollbar-thumb,
-  .onglets::-webkit-scrollbar-thumb, .rail::-webkit-scrollbar-thumb {
+  .onglets-contenu::-webkit-scrollbar-thumb,
+  .rail-contenu::-webkit-scrollbar-thumb {
     background:var(--scrollbar-pouce);
     border:2px solid transparent; background-clip:padding-box;
     border-radius:var(--rayon-rond); min-height:2.5rem; min-width:2.5rem; }
@@ -4544,8 +4551,8 @@ html::-webkit-scrollbar, textarea::-webkit-scrollbar,
   .liste-options::-webkit-scrollbar-thumb:hover,
   .panneau-emojis::-webkit-scrollbar-thumb:hover,
   .liste-repli::-webkit-scrollbar-thumb:hover,
-  .onglets::-webkit-scrollbar-thumb:hover,
-  .rail::-webkit-scrollbar-thumb:hover {
+  .onglets-contenu::-webkit-scrollbar-thumb:hover,
+  .rail-contenu::-webkit-scrollbar-thumb:hover {
     background:var(--scrollbar-pouce-survol);
     background-clip:padding-box; }
   html::-webkit-scrollbar-corner, textarea::-webkit-scrollbar-corner,
@@ -4554,7 +4561,8 @@ html::-webkit-scrollbar, textarea::-webkit-scrollbar,
   .liste-options::-webkit-scrollbar-corner,
   .panneau-emojis::-webkit-scrollbar-corner,
   .liste-repli::-webkit-scrollbar-corner,
-  .onglets::-webkit-scrollbar-corner, .rail::-webkit-scrollbar-corner {
+  .onglets-contenu::-webkit-scrollbar-corner,
+  .rail-contenu::-webkit-scrollbar-corner {
     background:transparent; }
 }
 
@@ -4564,9 +4572,19 @@ html::-webkit-scrollbar, textarea::-webkit-scrollbar,
    selon la position réelle : aucun fondu quand tout tient ou
    quand on est arrivé au bout. Sans JS, aucun masque, le contenu
    reste entièrement lisible. */
+@property --f-haut { syntax:"<length>"; inherits:false;
+  initial-value:0px; }
+@property --f-bas { syntax:"<length>"; inherits:false;
+  initial-value:0px; }
+@property --f-gauche { syntax:"<length>"; inherits:false;
+  initial-value:0px; }
+@property --f-droite { syntax:"<length>"; inherits:false;
+  initial-value:0px; }
 .fondu-debordement {
   --fondu:2rem; --f-haut:0px; --f-bas:0px;
   --f-gauche:0px; --f-droite:0px;
+  transition:--f-haut 240ms ease, --f-bas 240ms ease,
+    --f-gauche 240ms ease, --f-droite 240ms ease;
   -webkit-mask-image:
     linear-gradient(to bottom, transparent 0,
       #000 var(--f-haut), #000 calc(100% - var(--f-bas)),
@@ -4590,6 +4608,9 @@ html::-webkit-scrollbar, textarea::-webkit-scrollbar,
 .fondu-debordement.fondu-droite { --f-droite:var(--fondu); }
 @media (forced-colors: active) {
   .fondu-debordement { -webkit-mask-image:none; mask-image:none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .fondu-debordement { transition:none; }
 }
 
 /* Sélecteurs rôles/salons façon panel : recherche, chips, couleurs. */
@@ -4759,7 +4780,7 @@ html::-webkit-scrollbar, textarea::-webkit-scrollbar,
 }
 @media (prefers-reduced-motion: reduce) {
   html, .tableau-conteneur, .selecteur-liste, .liste-options,
-  .panneau-emojis, .liste-repli, .onglets, .rail,
+  .panneau-emojis, .liste-repli, .onglets-contenu, .rail-contenu,
   #liste-items, #liste-salaires { scroll-behavior:auto; }
   *, *::before, *::after { animation:none !important;
     transition:none !important; }
@@ -5421,6 +5442,7 @@ def _page_html(nom_bot, icone, langue="fr", chemin="/"):
 
   <div id="coquille" class="coquille" hidden>
   <nav id="rail-serveurs" class="rail" aria-label="{t('web.admin.rail_aria')}">
+   <div class="rail-contenu">
     <button id="rail-accueil" type="button" class="rail-bouton"
             title="{t('web.admin.rail_accueil')}"
             aria-label="{t('web.admin.rail_accueil')}">⌂</button>
@@ -5429,10 +5451,12 @@ def _page_html(nom_bot, icone, langue="fr", chemin="/"):
     <a id="rail-ajouter" class="rail-bouton rail-plus" href="#"
        title="{t('web.admin.rail_ajouter')}"
        aria-label="{t('web.admin.rail_ajouter')}">+</a>
+   </div>
   </nav>
-  <div class="zone-panel">
-    <nav id="barre-modules" class="onglets" role="tablist"
+  <div class="zone-panel sans-onglets">
+    <nav id="barre-modules" class="onglets" role="tablist" hidden
                  aria-label="{t('web.admin.sections_aria')}">
+     <div class="onglets-contenu">
       <details class="categorie" open>
         <summary>{t('web.admin.cat_serveur')}</summary>
         <div class="categorie-boutons">
@@ -5471,6 +5495,7 @@ def _page_html(nom_bot, icone, langue="fr", chemin="/"):
               aria-controls="onglet-modules">{t('web.admin.onglet_modules')}</button>
         </div>
       </details>
+     </div>
     </nav>
   <section id="vue-serveurs" aria-labelledby="titre-serveurs" hidden>
     <h2 class="texte-principal" id="titre-serveurs">{t('web.admin.serveurs_titre')}</h2>
@@ -5816,17 +5841,24 @@ fieldset { display:flex; flex-direction:column; gap:var(--espace-3); }
   overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 .disposition { display:grid; grid-template-columns:1fr;
   gap:var(--espace-5); align-items:start; margin:0; }
-/* Navigation modules persistante : jamais de burger, jamais masquée
-   selon le serveur ou la page. Mobile : barre d'onglets horizontale
-   défilante collée sous le rail ; desktop : sidebar (voir 861px). */
-.onglets { display:flex; flex-direction:row; align-items:center;
-  gap:var(--espace-2); position:sticky; top:8.5rem; z-index:8;
-  padding:var(--espace-2); background:var(--panneau);
+/* Catégories : seulement avec un serveur sélectionné. La mère
+   reste opaque et collante ; seul le contenu interne défile et
+   porte le fondu, pour ne jamais voir la page au travers.
+   Mobile : barre horizontale sous le rail ; desktop : sidebar. */
+.onglets { position:sticky; top:calc(3.3125rem + 62px); z-index:8;
+  display:flex; background:var(--panneau);
+  box-shadow:0 0 0 var(--espace-2) var(--fond);
   border:1px solid var(--bord); border-radius:var(--rayon-l);
+  overflow:hidden; }
+.onglets[hidden] { display:none; }
+.onglets-contenu { display:flex; flex-direction:row;
+  align-items:center; gap:var(--espace-2); flex:1; min-width:0;
+  padding:var(--espace-2);
   overflow-x:auto; overflow-y:hidden;
   scroll-padding-inline:var(--espace-2); }
 .onglets .categorie { flex:none; flex-direction:row; }
 .onglets .categorie-boutons { flex-direction:row; gap:var(--espace-2); }
+.onglets .categorie-boutons button { width:auto; }
 .onglets .categorie summary { display:none; }
 .onglets button { flex:none; width:auto; white-space:nowrap;
   justify-content:center; border-color:var(--bord);
@@ -5859,11 +5891,14 @@ tbody tr:nth-child(even) { background:var(--panneau-voile); }
 .zone-panel { min-width:0; display:flex; flex-direction:column;
   gap:var(--espace-5); }
 /* Mobile : barre des serveurs horizontale en haut, défilante. */
-.rail { position:sticky; top:3.75rem; z-index:9; display:flex;
-  flex-direction:row; align-items:center; gap:var(--espace-3);
-  padding:var(--espace-2) var(--espace-3);
+.rail { position:sticky; top:3.3125rem; z-index:9; display:flex;
   background:var(--panneau); border:1px solid var(--bord);
-  border-radius:var(--rayon-l); overflow-x:auto; overflow-y:hidden;
+  box-shadow:0 0 0 var(--espace-2) var(--fond);
+  border-radius:var(--rayon-l); overflow:hidden; }
+.rail-contenu { display:flex; flex-direction:row;
+  align-items:center; gap:var(--espace-3); flex:1; min-width:0;
+  padding:var(--espace-2) var(--espace-3);
+  overflow-x:auto; overflow-y:hidden;
   scroll-padding-inline:var(--espace-3); }
 .rail-liste { display:flex; flex-direction:row; align-items:center;
   gap:var(--espace-3); }
@@ -6024,9 +6059,11 @@ label.case.maitre { margin:0; }
 @media (min-width:861px) {
   .coquille { grid-template-columns:var(--rail) minmax(0,1fr);
     gap:var(--espace-5); }
-  .rail { top:5.5rem; flex-direction:column;
+  .rail { top:5.5rem; max-height:calc(100dvh - 7rem); }
+  .rail-contenu { flex-direction:column;
     padding:var(--espace-3) var(--espace-2);
-    max-height:calc(100dvh - 7rem); overflow-x:hidden; overflow-y:auto; }
+    min-height:0; overflow-x:hidden; overflow-y:auto;
+    scroll-padding-block:var(--espace-3); }
   .rail-liste { flex-direction:column; }
   .rail-separateur { width:2rem; height:auto;
     border-left:0; border-top:1px solid var(--bord-fort); }
@@ -6040,16 +6077,18 @@ label.case.maitre { margin:0; }
     grid-template-columns:var(--barre-modules) minmax(0,1fr);
     gap:var(--espace-5); align-items:start; }
   .zone-panel > section { min-width:0; }
-  .onglets { flex-direction:column; align-items:stretch;
-    top:5.5rem; padding:var(--espace-3);
-    max-height:calc(100dvh - 7rem); overflow-x:hidden; overflow-y:auto;
+  .onglets { top:5.5rem; max-height:calc(100dvh - 7rem); }
+  .onglets-contenu { flex-direction:column; align-items:stretch;
+    padding:var(--espace-3); min-height:0;
+    overflow-x:hidden; overflow-y:auto;
     scroll-padding-block:var(--espace-3); }
+  .zone-panel.sans-onglets { grid-template-columns:minmax(0,1fr); }
   .onglets .categorie { flex-direction:column; }
   .onglets .categorie-boutons { flex-direction:column;
     gap:var(--espace-1); }
   .onglets .categorie summary { display:flex; }
   .onglets button { justify-content:flex-start; text-align:left;
-    border-color:transparent; border-radius:var(--rayon-m); }
+    width:100%; border-color:transparent; border-radius:var(--rayon-m); }
 }
 /* Enregistrement toujours sous le pouce : le formulaire de
    configuration fait plusieurs écrans sur mobile. */
@@ -6864,8 +6903,12 @@ function montrer(vue) {
     $(id).hidden = id !== vue;
   }
   $("coquille").hidden = vue === "vue-login";
-  // La navigation modules est persistante : elle ne bouge pas selon
-  // le serveur ou la page affichée.
+  // Catégories seulement quand un serveur est sélectionné :
+  // sans serveur, seule la sélection de serveur s'affiche.
+  const avecServeur = vue === "vue-dashboard" && Boolean(etat.serveurId);
+  $("barre-modules").hidden = !avecServeur;
+  document.querySelector(".zone-panel")
+    .classList.toggle("sans-onglets", !avecServeur);
   marquerRail();
 }
 
@@ -7132,8 +7175,19 @@ function activerOnglet(nom, depuisUtilisateur) {
   }
   const boutonActif = document.querySelector(
     ".onglets button.actif");
-  if (boutonActif) boutonActif.scrollIntoView(
-    { block:"nearest", inline:"nearest" });
+  const contenuOnglets = document.querySelector(".onglets-contenu");
+  if (boutonActif && contenuOnglets &&
+      !$("barre-modules").hidden) {
+    const zone = contenuOnglets.getBoundingClientRect();
+    const bouton = boutonActif.getBoundingClientRect();
+    contenuOnglets.scrollTo({
+      left: contenuOnglets.scrollLeft + bouton.left - zone.left -
+        (zone.width - bouton.width) / 2,
+      top: contenuOnglets.scrollTop + bouton.top - zone.top -
+        (zone.height - bouton.height) / 2,
+      behavior: "smooth",
+    });
+  }
   if (!etat.serveurId) {
     if (depuisUtilisateur && !$("coquille").hidden) {
       montrer("vue-serveurs");
@@ -8333,12 +8387,14 @@ window.BoukiListes = (() => {
 // (public, statut, légal, dashboard) ; le contenu dynamique du
 // dashboard est suivi par observateurs, sans boucle de rendu.
 window.BoukiFondu = (() => {
-  const SELECTEUR = ".liste-repli, .rail, .onglets, " +
+  const SELECTEUR = ".liste-repli, .rail-contenu, " +
+    ".onglets-contenu, " +
     ".selecteur-liste, .liste-options, .panneau-emojis, " +
     ".selecteur-boite, .tableau-conteneur, " +
     "#liste-items, #liste-salaires";
   const zones = new Set();
   const MARGE = 2;  // tolérance d'arrondi des navigateurs
+  const FONDU_MAX = 32;  // 2rem, atteint progressivement
   function maj(zone) {
     const resteBas = zone.scrollHeight - zone.clientHeight -
       zone.scrollTop;
@@ -8346,13 +8402,19 @@ window.BoukiFondu = (() => {
     const rtl = getComputedStyle(zone).direction === "rtl";
     const posX = Math.min(maxX, Math.max(0,
       rtl ? -zone.scrollLeft : zone.scrollLeft));
-    zone.classList.toggle("fondu-haut", zone.scrollTop > MARGE);
-    zone.classList.toggle("fondu-bas", resteBas > MARGE);
     // En RTL le contenu caché au départ est à gauche, pas à droite.
-    zone.classList.toggle("fondu-gauche",
-      (rtl ? maxX - posX : posX) > MARGE);
-    zone.classList.toggle("fondu-droite",
-      (rtl ? posX : maxX - posX) > MARGE);
+    const distances = {
+      haut: zone.scrollTop, bas: resteBas,
+      gauche: rtl ? maxX - posX : posX,
+      droite: rtl ? posX : maxX - posX,
+    };
+    for (const [bord, distance] of Object.entries(distances)) {
+      // Proportionnel au reste à défiler : le fondu grandit et
+      // s'efface en douceur, jamais d'apparition d'un coup.
+      const taille = Math.max(0, Math.min(FONDU_MAX, distance));
+      zone.style.setProperty("--f-" + bord, taille + "px");
+      zone.classList.toggle("fondu-" + bord, distance > MARGE);
+    }
   }
   const observateurTaille = "ResizeObserver" in window
     ? new ResizeObserver((entrees) => {
