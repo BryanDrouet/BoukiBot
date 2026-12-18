@@ -23,10 +23,12 @@ class TestLangueDrapeaux(unittest.TestCase):
         page = dashboard._page_html("BoukiBot", "")
         # 13 langues Mon compte + 14 options serveur (auto incluse)
         # + les 2 boutons fermés affichant le choix courant.
-        self.assertEqual(page.count('class="drapeau-langue"'), 29)
+        self.assertEqual(page.count('class="drapeau-langue"')
+                         + page.count("drapeau-langue-auto"), 29)
         config = page.split('id="cfg-langue-options"', 1)[1]
         config = config.split("</div></div>", 1)[0]
-        self.assertEqual(config.count('class="drapeau-langue"'), 14)
+        self.assertEqual(config.count('class="drapeau-langue"')
+                         + config.count("drapeau-langue-auto"), 14)
         self.assertIn("Français", config)
 
     def test_js_clone_le_drapeau_dans_le_bouton(self):

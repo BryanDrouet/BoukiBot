@@ -88,7 +88,7 @@ class TestScrollsEtMenus(unittest.TestCase):
         self.assertIn("overscroll-behavior-x:contain; "
                       "overscroll-behavior-y:auto;", d._CSS)
         # Menus en superposition : contenus, au-dessus de la barre.
-        self.assertIn(".selecteur-liste, .liste-options {\n  "
+        self.assertIn(".selecteur-liste-contenu, .liste-options-contenu {\n  "
                       "overscroll-behavior:contain; }", d._CSS)
         self.assertIn("--menu-z:45;", d._CSS_BASE)
 

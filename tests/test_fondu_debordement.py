@@ -8,8 +8,9 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import dashboard as d
 
 ZONES = (".liste-repli", ".rail-contenu", ".onglets-contenu",
-         ".selecteur-liste",
-         ".liste-options", ".panneau-emojis", ".selecteur-contenu",
+         ".selecteur-liste-contenu",
+         ".liste-options-contenu", ".panneau-emojis-contenu",
+         ".selecteur-contenu",
          ".tableau-conteneur", "#liste-items", "#liste-salaires")
 
 
