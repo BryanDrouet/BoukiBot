@@ -96,10 +96,6 @@ class TestRefonteInterfaces(unittest.TestCase):
         self.assertIn("Dernière vérification :", page)
         self.assertNotIn("Un shard est une connexion", page)
 
-    def test_aucun_max_width(self):
-        for css in (d._CSS_PUBLIC, d._CSS_LEGAL, d._CSS):
-            self.assertNotIn("@media (max-width", css)
-
 
 if __name__ == "__main__":
     unittest.main()

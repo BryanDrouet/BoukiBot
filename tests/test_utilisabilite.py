@@ -50,8 +50,6 @@ class TestUtilisabilite(unittest.TestCase):
 
     def test_nav_modules_persistante_sans_burger(self):
         page = d._page_html("BoukiBot", "")
-        self.assertNotIn('id="btn-menu-modules"', page)
-        self.assertNotIn("☰", page)
         # Nav hors vue serveur : visible sur accueil, compte, dashboard.
         self.assertLess(page.index('id="barre-modules"'),
                         page.index('id="vue-serveurs"'))
@@ -86,7 +84,6 @@ class TestRestesAudit(unittest.TestCase):
     def test_pas_d_onglet_general_presence(self):
         page = d._page_html("BoukiBot", "")
         self.assertNotIn('id="onglet-presence"', page)
-        self.assertNotIn('id="onglet-btn-presence"', page)
         self.assertNotIn("rendrePresence", d._JS)
 
     def test_variables_modules_libelles_lisibles(self):

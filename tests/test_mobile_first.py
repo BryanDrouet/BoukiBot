@@ -52,6 +52,14 @@ class TestMobileFirst(unittest.TestCase):
         self.assertNotIn("min-height:2rem", d._CSS_BASE)
         self.assertNotIn("width:42px; height:42px; min-height:42px", d._CSS)
 
+    def test_panneaux_pleine_largeur_et_cartes_sans_icone(self):
+        # Fusionne depuis test_responsive_alignements (doublons CSS).
+        self.assertIn(".recherche-commandes { width:100%", d._CSS_PUBLIC)
+        self.assertNotIn(".recherche-commandes { max-width:42rem",
+                         d._CSS_PUBLIC)
+        self.assertIn(".statut-grille", d._CSS_PUBLIC)
+        self.assertIn("serveur-initiales", d._CSS)
+
     def test_viewport_toutes_pages(self):
         pages = [
             d._page_publique_html("BoukiBot", "", "https://x", "https://y"),
