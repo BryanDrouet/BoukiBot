@@ -235,7 +235,6 @@ _TEXTES_WEB = {
                                    "Add to my server"),
     "web.public.economie_titre": ("Banque et salaires", "Bank and salaries"),
     "web.public.economie_texte": ('Cash, banque, dons et salaires par rôle.', 'Cash, bank, gifts and role salaries.'),
-    "web.public.apercu_a_venir": ("Aperçu à venir", "Preview coming soon"),
     "web.public.apercu_solde": ("Solde de membre", "Member balance"),
     "web.public.apercu_cash_banque": (
         "Cash&nbsp;: 1&nbsp;250<br>Banque&nbsp;: 8&nbsp;400",
@@ -272,6 +271,8 @@ _TEXTES_WEB = {
     "web.public.toutes_commandes": ("Toutes les commandes (32)",
                                     "All commands (32)"),
     "web.public.copier": ("Copier la commande", "Copy command"),
+    "web.public.fermer": ("Fermer", "Close"),
+    "web.public.exemple": ("Exemple", "Example"),
     "web.public.copie": ("Copié !", "Copied!"),
     "web.public.copie_echec": ("Copie impossible", "Copy failed"),
     "web.public.panel_titre": ("Tout se règle depuis le panel",
@@ -1342,7 +1343,8 @@ def _verifier_routage_hote(request):
             suffixe = chemin[len("/admin"):] or "/"
             raise web.HTTPFound(
                 suffixe + _suffixe_langue(_langue_requete(request)))
-        if chemin in ("/static/public.css", "/static/public.js"):
+        if chemin in ("/static/public.css", "/static/public.js",
+                      "/commandes.json"):
             raise web.HTTPNotFound()
 
 
@@ -3142,6 +3144,21 @@ async def page_statut(request):
         memoriser=False)
 
 
+async def commandes_details(request):
+    """Détails des commandes pour la modal du site public.
+
+    Chargés en JSON au premier clic plutôt qu'embarqués dans la page :
+    l'accueil reste léger, le détail arrive en une requête cachée.
+    """
+    langue = _langue_requete(request, automatique=True)
+    reponse = _json({
+        commande: _texte_web("web.public.commande_detail." + slug,
+                             langue, (dfr, den))
+        for commande, slug, _fr, _en, dfr, den in _COMMANDES_PUBLIQUES})
+    reponse.headers["Cache-Control"] = "public, max-age=3600"
+    return reponse
+
+
 async def static_public_css(request):
     return _reponse_statique(request, _CSS_PUBLIC, "text/css")
 
@@ -4914,6 +4931,127 @@ article li + li { margin-top:var(--espace-2); }
 _CSS_LEGAL = _CSS_BASE + _CSS_LEGAL_SPECIFIQUE
 
 
+# Commandes du site public : (commande, slug, description fr, en,
+# détail fr, en). Descriptions : clés web.public.commande.<slug> et
+# web.public.commande_detail.<slug>, repli (fr, en) intégré.
+_COMMANDES_PUBLIQUES = (
+    ("/banque solde", "banque_solde", "Ton solde, ou celui d'un membre",
+     "Your balance, or a member's",
+     "Cash, banque et total en un coup d'œil.", "Cash, bank and total at a glance."),
+    ("/banque deposer", "banque_deposer",
+     "Déposer ton cash à la banque", "Deposit your cash in the bank",
+     "Mets ton cash à l'abri à la banque.", "Keep your cash safe in the bank."),
+    ("/banque retirer", "banque_retirer",
+     "Retirer de l'argent de ta banque",
+     "Withdraw money from your bank",
+     "Reprends du cash depuis ta banque.", "Take cash back out of your bank."),
+    ("/banque donner", "banque_donner",
+     "Donner de l'argent à un membre", "Give money to a member",
+     "Envoie de l'argent à un autre membre.", "Send money to another member."),
+    ("/banque stats", "banque_stats",
+     "Statistiques économiques du serveur",
+     "Server economy statistics",
+     "Masse monétaire et membres du serveur.", "Server money supply and members."),
+    ("/work", "work", "Travailler et gagner de l'argent",
+     "Work and earn money",
+     "Petit gain régulier, avec délai entre deux.", "Small regular gain, with a cooldown."),
+    ("/adventure", "adventure",
+     "Aventure : gain ou mésaventure",
+     "Adventure: gain or mishap",
+     "Récompense ou mésaventure, au hasard.", "Reward or mishap, at random."),
+    ("/salaire recolter", "salaire_recolter",
+     "Récolter le salaire de tes rôles",
+     "Collect your roles' salary",
+     "Un salaire par rôle, une fois par jour.", "One salary per role, once a day."),
+    ("/salaire roles", "salaire_roles",
+     "Les rôles à salaire du serveur", "The server's salary roles",
+     "Montants et rôles concernés.", "Amounts and roles concerned."),
+    ("/boutique catalogue", "boutique_catalogue",
+     "La boutique du serveur", "The server shop",
+     "Items, prix et stock du serveur.", "Server items, prices and stock."),
+    ("/boutique acheter", "boutique_acheter",
+     "Acheter un item", "Buy an item",
+     "Payé en cash, ajouté à ton inventaire.", "Paid in cash, added to your inventory."),
+    ("/boutique utiliser", "boutique_utiliser",
+     "Utiliser un item de ton inventaire",
+     "Use an item from your inventory",
+     "Active l'effet d'un item possédé.", "Activate an owned item's effect."),
+    ("/boutique inventaire", "boutique_inventaire",
+     "Ton inventaire, ou celui d'un membre",
+     "Your inventory, or a member's",
+     "Tes items et leurs quantités.", "Your items and their quantities."),
+    ("/boutique donner", "boutique_donner",
+     "Donner un de tes items à un membre",
+     "Give one of your items to a member",
+     "Transfère un item à un autre membre.", "Transfer an item to another member."),
+    ("/leaderboard", "leaderboard",
+     "Classement des fortunes du serveur",
+     "Server wealth leaderboard",
+     "Les plus grosses fortunes en premier.", "Biggest fortunes first."),
+    ("/blackjack", "blackjack", "Blackjack contre le croupier",
+     "Blackjack against the dealer",
+     "Mise de 5 à 100, proche de 21.", "Bet 5 to 100, get close to 21."),
+    ("/roulette", "roulette", "Mise sur une case ou une couleur",
+     "Bet on a number or a colour",
+     "Mise de 5 à 100, numéro ou couleur.", "Bet 5 to 100 on a number or colour."),
+    ("/crime", "crime", "Commettre un crime (rôle mafieux)",
+     "Commit a crime (mafia role)",
+     "Gain possible, perte plafonnée si raté.", "Possible gain, capped loss if it fails."),
+    ("/rob", "rob", "Voler un membre (rôle mafieux)",
+     "Rob a member (mafia role)",
+     "Vole une partie du cash d'un membre.", "Steal part of a member's cash."),
+    ("/slut", "slut", "Travail de nuit (rôle mafieux)",
+     "Night work (mafia role)",
+     "Gain ou perte, plafonnés des deux côtés.", "Gain or loss, capped both ways."),
+    ("/config serveur", "config_serveur",
+     "Mode, monnaie, rôles, salons",
+     "Mode, currency, roles, channels",
+     "Réglages principaux du serveur, gérants.", "Main server settings, managers."),
+    ("/config modules", "config_modules",
+     "Activer ou désactiver les modules",
+     "Enable or disable modules",
+     "Boutique, jeux, salaires, posts…", "Shop, games, salaries, posts…"),
+    ("/config personnaliser", "config_personnaliser",
+     "Nom, photo et description du bot",
+     "Bot name, picture and description",
+     "L'identité du bot sur ton serveur.", "The bot's identity on your server."),
+    ("/config presence", "config_presence",
+     "Textes « joue à » du bot", "Bot “playing” texts",
+     "Statut affiché du bot, gérants.", "Bot displayed status, managers."),
+    ("/admin monnaie", "admin_monnaie",
+     "Nom, emoji et pluriel de la monnaie",
+     "Currency name, emoji and plural",
+     "Le nom de ta monnaie partout.", "Your currency name everywhere."),
+    ("/admin apercu", "admin_apercu",
+     "Aperçu démo générique (gérants)",
+     "Generic demo preview (managers)",
+     "Exemple générique, sans effet réel.", "Generic example, no real effect."),
+    ("/annonce maintenance", "annonce_maintenance",
+     "Annonces du bot (gérants)", "Bot announcements (managers)",
+     "Prévient les membres, gérants uniquement.", "Warn members, managers only."),
+    ("/post publier", "post_publier", "Créer un post RP/HRP",
+     "Create an RP/OOC post",
+     "Post propre dans le salon prévu.", "Clean post in the dedicated channel."),
+    ("/help", "help",
+     "Aide et commandes par catégorie",
+     "Help and commands by category",
+     "Toutes les commandes, par catégorie.", "Every command, by category."),
+    ("/ping", "ping", "Latence du bot", "Bot latency",
+     "Temps de réponse du bot en millisecondes.", "Bot response time in milliseconds."),
+    ("/statuts", "statuts", "État du bot et de ses shards",
+     "Bot and shard status",
+     "Serveurs, shards et latence en direct.", "Servers, shards and live latency."),
+    ("/donnees exporter", "donnees_exporter",
+     "Exporter tes données personnelles",
+     "Export your personal data",
+     "Tes données en fichier JSON, en privé.", "Your data as a JSON file, privately."),
+    ("/donnees supprimer", "donnees_supprimer",
+     "Supprimer tes données personnelles",
+     "Delete your personal data",
+     "Efface tes données, avec confirmation.", "Erases your data, with confirmation."),
+    )
+
+
 def _page_publique_html(nom_bot, icone, url_invitation, url_admin,
                         langue="fr", chemin="/", langue_explicite=False,
                         stats_github=None):
@@ -4926,110 +5064,16 @@ def _page_publique_html(nom_bot, icone, url_invitation, url_admin,
                         quote=True)
     t = lambda cle, **v: _t_html(cle, langue, **v)  # noqa: E731
     brut = lambda cle, **v: _texte_web(cle, langue, **v)  # noqa: E731
-    # Descriptions des commandes : clés web.public.commande.<slug>,
-    # repli (fr, en) intégré si le catalogue ne les a pas encore.
-    commandes = (
-        ("/banque solde", "banque_solde", "Ton solde, ou celui d'un membre",
-         "Your balance, or a member's"),
-        ("/banque deposer", "banque_deposer",
-         "Déposer ton cash à la banque", "Deposit your cash in the bank"),
-        ("/banque retirer", "banque_retirer",
-         "Retirer de l'argent de ta banque",
-         "Withdraw money from your bank"),
-        ("/banque donner", "banque_donner",
-         "Donner de l'argent à un membre", "Give money to a member"),
-        ("/banque stats", "banque_stats",
-         "Statistiques économiques du serveur",
-         "Server economy statistics"),
-        ("/work", "work", "Travailler et gagner de l'argent",
-         "Work and earn money"),
-        ("/adventure", "adventure",
-         "Aventure : gain ou mésaventure",
-         "Adventure: gain or mishap"),
-        ("/salaire recolter", "salaire_recolter",
-         "Récolter le salaire de tes rôles",
-         "Collect your roles' salary"),
-        ("/salaire roles", "salaire_roles",
-         "Les rôles à salaire du serveur", "The server's salary roles"),
-        ("/boutique catalogue", "boutique_catalogue",
-         "La boutique du serveur", "The server shop"),
-        ("/boutique acheter", "boutique_acheter",
-         "Acheter un item", "Buy an item"),
-        ("/boutique utiliser", "boutique_utiliser",
-         "Utiliser un item de ton inventaire",
-         "Use an item from your inventory"),
-        ("/boutique inventaire", "boutique_inventaire",
-         "Ton inventaire, ou celui d'un membre",
-         "Your inventory, or a member's"),
-        ("/boutique donner", "boutique_donner",
-         "Donner un de tes items à un membre",
-         "Give one of your items to a member"),
-        ("/leaderboard", "leaderboard",
-         "Classement des fortunes du serveur",
-         "Server wealth leaderboard"),
-        ("/blackjack", "blackjack", "Blackjack contre le croupier",
-         "Blackjack against the dealer"),
-        ("/roulette", "roulette", "Mise sur une case ou une couleur",
-         "Bet on a number or a colour"),
-        ("/crime", "crime", "Commettre un crime (rôle mafieux)",
-         "Commit a crime (mafia role)"),
-        ("/rob", "rob", "Voler un membre (rôle mafieux)",
-         "Rob a member (mafia role)"),
-        ("/slut", "slut", "Travail de nuit (rôle mafieux)",
-         "Night work (mafia role)"),
-        ("/config serveur", "config_serveur",
-         "Mode, monnaie, rôles, salons",
-         "Mode, currency, roles, channels"),
-        ("/config modules", "config_modules",
-         "Activer ou désactiver les modules",
-         "Enable or disable modules"),
-        ("/config personnaliser", "config_personnaliser",
-         "Nom, photo et description du bot",
-         "Bot name, picture and description"),
-        ("/config presence", "config_presence",
-         "Textes « joue à » du bot", "Bot “playing” texts"),
-        ("/admin monnaie", "admin_monnaie",
-         "Nom, emoji et pluriel de la monnaie",
-         "Currency name, emoji and plural"),
-        ("/admin apercu", "admin_apercu",
-         "Aperçu démo générique (gérants)",
-         "Generic demo preview (managers)"),
-        ("/annonce maintenance", "annonce_maintenance",
-         "Annonces du bot (gérants)", "Bot announcements (managers)"),
-        ("/post publier", "post_publier", "Créer un post RP/HRP",
-         "Create an RP/OOC post"),
-        ("/help", "help",
-         "Aide et commandes par catégorie",
-         "Help and commands by category"),
-        ("/ping", "ping", "Latence du bot", "Bot latency"),
-        ("/statuts", "statuts", "État du bot et de ses shards",
-         "Bot and shard status"),
-        ("/donnees exporter", "donnees_exporter",
-         "Exporter tes données personnelles",
-         "Export your personal data"),
-        ("/donnees supprimer", "donnees_supprimer",
-         "Supprimer tes données personnelles",
-         "Delete your personal data"),
-    )
-    categories = (
-        ("/banque", "/salaire", "/work", "/adventure"),
-        ("/boutique", "/leaderboard"),
-        ("/blackjack", "/roulette", "/crime", "/rob", "/slut"),
-        ("/config", "/admin", "/annonce", "/post"),
-    )
-    def _categorie(commande):
-        for index, prefixes in enumerate(categories):
-            if commande.startswith(prefixes):
-                return index
-        return len(categories)
+    commandes = _COMMANDES_PUBLIQUES
     copier = _t_html("web.public.copier", langue)
+    # Chaque commande est un bouton : au clic, modal avec description
+    # (principale + détail d'une ligne) ; le bouton ⧉ copie directement.
     liste_commandes = "".join(
-        f'<li data-categorie="{_categorie(commande)}">'
-        f'<code>{commande}</code><span>'
+        f'<li><button type="button"><code>{commande}</code><span>'
         f'{_t_html("web.public.commande." + slug, langue, (fr, en))}'
-        f'</span><button type="button" class="bouton-copier" '
-        f'data-copier="{commande}" title="{copier}">⧉</button></li>'
-        for commande, slug, fr, en in commandes)
+        f'</span></button><button type="button" class="bouton-copier" '
+        f'data-copier="{commande}">⧉</button></li>'
+        for commande, slug, fr, en, _dfr, _den in commandes)
     # Widget GitHub : compteur seulement si le cache serveur a des
     # valeurs ; sinon lien et nom du dépôt seuls (repli propre).
     compteur_github = ""
@@ -5077,40 +5121,36 @@ def _page_publique_html(nom_bot, icone, url_invitation, url_admin,
   </section>
 
   <div id="fonctionnalites">
-    <section class="fonction inverse" aria-labelledby="titre-economie">
+    <section class="fonction" aria-labelledby="titre-economie">
       <div>
         <h2 class="texte-principal" id="titre-economie">{t('web.public.economie_titre')}</h2>
         <p class="texte-secondaire">{t('web.public.economie_texte')}</p>
-        <p><code>/banque solde</code> <code>/salaire recolter</code></p>
+        <p class="chips-commandes"><button type="button" class="chip"><code>/banque solde</code></button> <button type="button" class="chip"><code>/salaire recolter</code></button></p>
       </div>
-      <figure class="apercu-screen apercu-placeholder" style="aspect-ratio:1400/625" role="img" aria-label="{t('web.public.apercu_solde')}"><span>{t('web.public.apercu_a_venir')}</span></figure>
     </section>
 
     <section class="fonction" aria-labelledby="titre-boutique">
       <div>
         <h2 class="texte-principal" id="titre-boutique">{t('web.public.boutique_titre')}</h2>
         <p class="texte-secondaire">{t('web.public.boutique_texte')}</p>
-        <p><code>/boutique catalogue</code> <code>/boutique acheter</code></p>
+        <p class="chips-commandes"><button type="button" class="chip"><code>/boutique catalogue</code></button> <button type="button" class="chip"><code>/boutique acheter</code></button></p>
       </div>
-      <figure class="apercu-screen apercu-placeholder" style="aspect-ratio:1400/785" role="img" aria-label="{t('web.public.apercu_boutique')}"><span>{t('web.public.apercu_a_venir')}</span></figure>
     </section>
 
-    <section class="fonction inverse" aria-labelledby="titre-jeux">
+    <section class="fonction" aria-labelledby="titre-jeux">
       <div>
         <h2 class="texte-principal" id="titre-jeux">{t('web.public.jeux_titre')}</h2>
         <p class="texte-secondaire">{t('web.public.jeux_texte')}</p>
-        <p><code>/blackjack</code> <code>/roulette</code> <code>/crime</code></p>
+        <p class="chips-commandes"><button type="button" class="chip"><code>/blackjack</code></button> <button type="button" class="chip"><code>/roulette</code></button> <button type="button" class="chip"><code>/crime</code></button></p>
       </div>
-      <figure class="apercu-screen apercu-placeholder" style="aspect-ratio:1400/620" role="img" aria-label="{t('web.public.apercu_blackjack')}"><span>{t('web.public.apercu_a_venir')}</span></figure>
     </section>
 
     <section class="fonction" aria-labelledby="titre-perso">
       <div>
         <h2 class="texte-principal" id="titre-perso">{t('web.public.perso_titre')}</h2>
         <p class="texte-secondaire">{t('web.public.perso_texte')}</p>
-        <p><code>/config serveur</code> <code>/admin monnaie</code></p>
+        <p class="chips-commandes"><button type="button" class="chip"><code>/config serveur</code></button> <button type="button" class="chip"><code>/admin monnaie</code></button></p>
       </div>
-      <figure class="apercu-screen apercu-placeholder" style="aspect-ratio:1400/707" role="img" aria-label="{t('web.public.apercu_classement')}"><span>{t('web.public.apercu_a_venir')}</span></figure>
     </section>
   </div>
 
@@ -5127,7 +5167,7 @@ def _page_publique_html(nom_bot, icone, url_invitation, url_admin,
     <input class="recherche-commandes" id="saisie-commande" type="search"
            autocomplete="off" autocapitalize="off" spellcheck="false"
            placeholder="{t('web.public.sim_placeholder')}">
-    <ul class="liste-repli" id="liste-commandes">
+    <ul class="liste-repli" id="liste-commandes" data-l="{t('web.public.copier')}">
       {liste_commandes}
     </ul>
     <p class="muet texte-secondaire" id="commandes-aucune" hidden>{t('web.public.sim_aucune')}</p>
@@ -5145,6 +5185,14 @@ def _page_publique_html(nom_bot, icone, url_invitation, url_admin,
     </p>
   </section>
 </main>
+<div id="mc" class="voile-c" hidden><div class="modale-c" role="dialog" aria-modal="true" aria-labelledby="mc-nom" aria-describedby="mc-desc">
+<button type="button" class="mc-fermer" data-fermer aria-label="{t('web.public.fermer')}">×</button>
+<h2 class="texte-principal"><code id="mc-nom"></code></h2>
+<p class="texte-principal" id="mc-desc"></p>
+<p class="texte-secondaire" id="mc-detail"></p>
+<p class="mc-exemple"><span class="texte-secondaire">{t('web.public.exemple')}</span> <code id="mc-ex"></code></p>
+<p class="actions"><button type="button" class="bouton principal" id="mc-copier" data-copier="">{t('web.public.copier')}</button></p>
+</div></div>
 {pied}
 </body>
 </html>
@@ -5329,7 +5377,6 @@ main { padding:var(--espace-4) var(--espace-3) var(--espace-7);
   gap:var(--espace-4); align-items:center; padding:var(--espace-5) var(--espace-4);
   background:var(--panneau); border:1px solid var(--bord);
   border-radius:var(--rayon-l); scroll-margin-top:var(--espace-10); }
-.fonction.inverse > div:first-child { order:0; }
 .fonction > div { display:flex; flex-direction:column;
   gap:var(--espace-3); align-items:stretch; justify-content:center;
   min-width:0; }
@@ -5350,11 +5397,6 @@ main { padding:var(--espace-4) var(--espace-3) var(--espace-7);
   flex-direction:column; gap:var(--espace-1); }
 .apercu-embed.rouge { border-left-color:var(--rouge); }
 .apercu-embed p { margin:0; }
-.apercu-screen { margin:0 auto; width:min(100%,35rem); }
-.apercu-placeholder { display:flex; align-items:center; justify-content:center;
-  background:var(--panneau2); border:1px dashed var(--bord);
-  border-radius:var(--rayon-l); color:var(--muet);
-  font-weight:700; text-align:center; padding:var(--espace-4); }
 .apercu-embed .apercu-titre { font-weight:700;
   color:var(--vert-clair); margin:0; }
 .panel { background:var(--panneau); border:1px solid var(--bord);
@@ -5417,6 +5459,55 @@ main { padding:var(--espace-4) var(--espace-3) var(--espace-7);
   border-color:var(--vert); background:var(--succes-fond); }
 .bouton-copier.copie-ok { color:var(--vert); border-color:var(--vert); }
 [dir="rtl"] .bouton-copier { margin-left:0; margin-right:auto; }
+
+/* Commandes cliquables : chips des sections et lignes de la liste
+   ouvrent la modal de description. */
+.chips-commandes { display:flex; flex-wrap:wrap; gap:var(--espace-2); }
+.chip { min-height:var(--cible); padding:var(--espace-1);
+  background:transparent; border:0; border-radius:var(--rayon-l); }
+.chip code { transition:border-color var(--transition),
+  background-color var(--transition); }
+.chip:hover code, .chip:focus-visible code { border-color:var(--vert);
+  background:var(--succes-fond); }
+.liste-repli li { grid-template-columns:minmax(0,1fr) auto; }
+.liste-repli li > button:first-child { display:grid;
+  grid-template-columns:auto minmax(0,1fr); gap:var(--espace-3);
+  align-items:center; justify-content:start; text-align:left;
+  background:transparent; border:0; padding:0;
+  border-radius:var(--rayon-l); min-width:0; }
+.liste-repli li > button:first-child:hover span,
+.liste-repli li > button:first-child:focus-visible span {
+  color:var(--texte); }
+.liste-repli li > button:first-child:hover code,
+.liste-repli li > button:first-child:focus-visible code {
+  border-color:var(--vert); }
+/* Modal commande : voile + carte, fondu fluide à l'ouverture et à la
+   fermeture (coupé en animations réduites par la base). */
+.voile-c { position:fixed; inset:0; z-index:60; display:flex;
+  align-items:center; justify-content:center;
+  padding:var(--espace-4); background:rgb(0 0 0 / .6);
+  opacity:0; transition:opacity 200ms ease; }
+.voile-c[hidden] { display:none; }
+.voile-c.visible { opacity:1; }
+.modale-c { position:relative; width:100%; max-width:28rem;
+  display:flex; flex-direction:column; gap:var(--espace-3);
+  padding:var(--espace-5); background:var(--panneau);
+  border:1px solid var(--bord-fort); border-radius:var(--rayon-l);
+  box-shadow:var(--ombre); opacity:0;
+  transform:translateY(var(--espace-2)) scale(.98);
+  transition:opacity 200ms ease, transform 200ms ease; }
+.voile-c.visible .modale-c { opacity:1; transform:none; }
+.modale-c h2 { margin:0; padding-right:var(--cible); }
+.modale-c p { margin:0; }
+.mc-fermer { position:absolute; top:var(--espace-2);
+  right:var(--espace-2); width:var(--cible); min-width:var(--cible);
+  padding:0; font-size:var(--texte-l); line-height:1;
+  background:var(--panneau2); }
+[dir="rtl"] .mc-fermer { right:auto; left:var(--espace-2); }
+.mc-fermer:hover { border-color:var(--rouge); color:var(--rouge); }
+.mc-exemple { display:flex; flex-wrap:wrap; align-items:center;
+  gap:var(--espace-2); }
+.mc-exemple code { overflow-wrap:anywhere; }
 .statut-carte-graphique { padding:var(--espace-3); width:100%;
   box-sizing:border-box; align-self:stretch; }
 .graphique-latence { position:relative; margin:0; width:100%;
@@ -5471,9 +5562,7 @@ main { padding:var(--espace-4) var(--espace-3) var(--espace-7);
     grid-template-columns:repeat(auto-fit,minmax(11rem,1fr)); }
 }
 @media (min-width:721px) {
-  .fonction { grid-template-columns:1fr 1fr;
-    gap:var(--espace-4) var(--espace-7); }
-  .fonction.inverse > div:first-child { order:2; }
+  #fonctionnalites { display:grid; grid-template-columns:1fr 1fr; }
 }
 """
 
@@ -8230,9 +8319,10 @@ document.addEventListener("DOMContentLoaded", () => {
   const liste = document.getElementById("liste-commandes");
   const aucune = document.getElementById("commandes-aucune");
   const retour = document.getElementById("copie-retour");
+  const libelleCopier = liste ? liste.dataset.l : "";
   document.querySelectorAll("[data-copier]").forEach((bouton) => {
-    bouton.setAttribute("aria-label",
-      bouton.title + " : " + bouton.dataset.copier);
+    if (libelleCopier) bouton.setAttribute("aria-label",
+      libelleCopier + " : " + bouton.dataset.copier);
     bouton.addEventListener("click", async () => {
       const texte = bouton.dataset.copier;
       let ok = false;
@@ -8263,6 +8353,110 @@ document.addEventListener("DOMContentLoaded", () => {
       }, 1600);
     });
   });
+
+  // Modal commande : clic sur une chip ou une ligne de la liste ->
+  // description principale, détail d'une ligne, exemple, copie.
+  const voile = document.getElementById("mc");
+  if (voile) {
+    const exemples = {
+      "/banque solde": "/banque solde membre:@Pierre",
+      "/banque deposer": "/banque deposer montant:100",
+      "/banque retirer": "/banque retirer montant:50",
+      "/banque donner": "/banque donner membre:@Pierre montant:100",
+      "/boutique catalogue": "/boutique catalogue item:VIP",
+      "/boutique acheter": "/boutique acheter item:VIP",
+      "/boutique utiliser": "/boutique utiliser item:VIP",
+      "/boutique inventaire": "/boutique inventaire membre:@Pierre",
+      "/boutique donner": "/boutique donner membre:@Pierre item:VIP",
+      "/leaderboard": "/leaderboard page:2",
+      "/blackjack": "/blackjack montant:50",
+      "/roulette": "/roulette montant:50 case:rouge",
+      "/rob": "/rob membre:@Pierre",
+      "/admin monnaie": "/admin monnaie nom:Crédit",
+      "/admin apercu": "/admin apercu type:solde",
+      "/config modules": "/config modules module:boutique",
+    };
+    const nomEl = document.getElementById("mc-nom");
+    const descEl = document.getElementById("mc-desc");
+    const detailEl = document.getElementById("mc-detail");
+    const exEl = document.getElementById("mc-ex");
+    const copierEl = document.getElementById("mc-copier");
+    const fermerEl = voile.querySelector("[data-fermer]");
+    let declencheur = null;
+    let minuteurFermeture = null;
+    let detailsPromise = null;
+    function chargerDetails() {
+      if (!detailsPromise) {
+        detailsPromise = fetch("/commandes.json?lang=" +
+          encodeURIComponent(document.documentElement.lang || "fr"))
+          .then((r) => (r.ok ? r.json() : {}))
+          .catch(() => ({}));
+      }
+      return detailsPromise;
+    }
+    function ouvrir(nom, desc, detail, source) {
+      declencheur = source;
+      nomEl.textContent = nom;
+      descEl.textContent = desc;
+      detailEl.textContent = detail || "";
+      if (!detail) chargerDetails().then((details) => {
+        if (nomEl.textContent === nom && details[nom]) {
+          detailEl.textContent = details[nom];
+        }
+      });
+      exEl.textContent = exemples[nom] || nom;
+      copierEl.dataset.copier = nom;
+      if (libelleCopier) copierEl.setAttribute("aria-label",
+        libelleCopier + " : " + nom);
+      clearTimeout(minuteurFermeture);
+      voile.hidden = false;
+      document.body.style.overflow = "hidden";
+      requestAnimationFrame(() => voile.classList.add("visible"));
+      fermerEl.focus();
+    }
+    function fermer() {
+      voile.classList.remove("visible");
+      document.body.style.overflow = "";
+      clearTimeout(minuteurFermeture);
+      minuteurFermeture = setTimeout(() => { voile.hidden = true; }, 200);
+      if (declencheur) declencheur.focus();
+    }
+    function depuisBouton(bouton) {
+      const nom = bouton.querySelector("code").textContent.trim();
+      let desc = "", detail = "";
+      const span = bouton.querySelector("span");
+      if (span) desc = span.textContent.trim();
+      if (!desc && liste) {
+        liste.querySelectorAll("li > button").forEach((ligne) => {
+          const code = ligne.querySelector("code");
+          if (code && code.textContent.trim() === nom) {
+            desc = ligne.querySelector("span").textContent.trim();
+          }
+        });
+      }
+      ouvrir(nom, desc, detail, bouton);
+    }
+    document.querySelectorAll(".chip, .liste-repli li > button")
+      .forEach((bouton) => {
+        if (bouton.classList.contains("bouton-copier")) return;
+        bouton.addEventListener("click", () => depuisBouton(bouton));
+      });
+    fermerEl.addEventListener("click", fermer);
+    voile.addEventListener("click", (e) => {
+      if (e.target === voile) fermer();
+    });
+    document.addEventListener("keydown", (e) => {
+      if (voile.hidden) return;
+      if (e.key === "Escape") fermer();
+      else if (e.key === "Tab") {
+        const focusables = [fermerEl, copierEl];
+        const index = focusables.indexOf(document.activeElement);
+        e.preventDefault();
+        focusables[(index + (e.shiftKey ? -1 : 1) + focusables.length)
+          % focusables.length].focus();
+      }
+    });
+  }
   // Graphique de latence (page Statut) : maintien du doigt, survol
   // souris ou flèches clavier -> relevé précis du point le plus proche.
   document.querySelectorAll(".graphique-latence").forEach((fig) => {
@@ -8732,6 +8926,7 @@ def creer_app(bot, db_handler, env=None, sessions_path=None,
         web.get("/mentions-legales", page_mentions_legales),
         web.get("/conditions", page_conditions),
         web.get("/statut", page_statut),
+        web.get("/commandes.json", commandes_details),
         web.get("/erreur/{status}", page_erreur),
         web.get("/erreur/{status}.html", page_erreur),
         web.get("/static/legal.css", static_legal_css),
