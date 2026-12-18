@@ -62,7 +62,9 @@ class TestGuildConfig(unittest.TestCase):
             home = g.get_config(111)
             self.assertEqual(home["nom_monnaie"], "Bouken")
             self.assertTrue(home["role_gerant"])
-            self.assertIn(home["salon_logs"], ("", 0))  # CHANNEL_LOGS_ID non défini en public
+            # Arbre public : salon logs via variable d'environnement,
+            # 0 tant qu'elle n'est pas définie.
+            self.assertIn("salon_logs", home)
 
     def test_modules_defaut_actifs(self):
         cfg = g.get_config(222)

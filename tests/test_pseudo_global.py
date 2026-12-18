@@ -41,8 +41,10 @@ class TestPseudoGlobal(unittest.TestCase):
 
     def test_sources_sans_display_name_serveur(self):
         racine = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-        for fichier in ("main.py",
+        for fichier in ("main.py", "bank_commands.py",
                         os.path.join("database", "__init__.py")):
+            if not os.path.exists(os.path.join(racine, fichier)):
+                continue  # fichier absent de l'arbre public
             with open(os.path.join(racine, fichier),
                       encoding="utf-8") as flux:
                 source = flux.read()

@@ -58,12 +58,12 @@ class TestMonnaieDansLesMessages(unittest.TestCase):
         # Même en mode RP, une monnaie configurée remplace Bouken partout.
         p.set_contexte_serveur({
             "mode": "rp", "nom_monnaie": "Pièce",
-            "nom_monnaie_pluriel": "Pièces d'or", "monnaie": "💎"})
+            "nom_monnaie_pluriel": "Pièces d'or", "monnaie": "🪙"})
         texte = p.retoucher_texte(
             "1,234 Boukens, 1 Bouken 🪙")
         self.assertIn("Pièces d'or", texte)
         self.assertIn("1 Pièce", texte)
-        self.assertIn("💎", texte)
+        self.assertIn("🪙", texte)
         self.assertNotIn("Bouken", texte)
 
     def test_defaut_boukistan_inchange(self):
