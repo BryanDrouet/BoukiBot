@@ -197,6 +197,7 @@ _TEXTES_WEB = {
     "web.commun.panel": ("Panel", "Panel"),
     "web.commun.statut": ("Statut", "Status"),
     "web.commun.espace_gerants": ("Connexion", "Login"),
+    "web.commun.panel_gestion": ("Panel de gestion", "Management panel"),
     "web.commun.pages_legales": ("Pages légales", "Legal pages"),
     "web.commun.confidentialite": ("Confidentialité", "Privacy"),
     "web.commun.mentions_legales": ("Mentions légales", "Legal notice"),
@@ -654,8 +655,8 @@ def _page_erreur_html(status, langue="fr", url_accueil="/",
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="color-scheme" content="dark">
-<meta name="theme-color" content="#0a100b">
+<meta name=color-scheme content=dark>
+<meta name=theme-color content=#0a100b>
 <meta name="robots" content="noindex">
 <title>{status} — {html.escape(nom_bot)}</title>
 <style>{_CSS_ERREUR}</style>
@@ -1273,6 +1274,16 @@ def _contexte_https(request):
 
 def _en_tetes_securite(request):
     entetes = dict(_EN_TETES_SECURITE)
+    if type_hote(request.host, request.app["env"]) == "public":
+        # Le site public vérifie la session auprès de l'hôte admin
+        # (cookie propre à cet hôte) pour afficher « Panel de
+        # gestion » au lieu de « Connexion » si déjà connecté.
+        admin = urlparse(_admin_base_url(request.app["env"]))
+        if admin.scheme in ("http", "https") and admin.netloc:
+            entetes["Content-Security-Policy"] = entetes[
+                "Content-Security-Policy"].replace(
+                    "connect-src 'self';",
+                    f"connect-src 'self' {admin.scheme}://{admin.netloc};")
     if _contexte_https(request):
         entetes["Strict-Transport-Security"] = _EN_TETE_HSTS
     return entetes
@@ -1891,6 +1902,19 @@ def _pseudo_discord_global(membre):
         if isinstance(valeur, str) and valeur.strip():
             return valeur
     return None
+
+
+async def api_session(request):
+    """État de connexion minimal, pour le site public.
+
+    Répond ``{"connecte": bool}`` sans aucune donnée utilisateur. Le
+    cookie de session est propre à l'hôte admin : le site public
+    interroge donc cet endpoint en cross-origin (même site,
+    SameSite=Lax laisse passer le cookie), CORS restreint à la seule
+    origine publique configurée.
+    """
+    return _entetes_cors_public(
+        request, _json({"connecte": _session(request) is not None}))
 
 
 async def api_me(request):
@@ -3224,9 +3248,8 @@ async def auth_callback(request):
     raise reponse
 
 
-async def logout(request):
-    session = _exiger_session(request)
-    _exiger_csrf(request, session)
+def _revoquer_session(request):
+    """Révoque la session du cookie et prépare la réponse JSON."""
     sid = verifier_session(request.cookies.get(_COOKIE_SESSION),
                            request.app["env"]["SESSION_SECRET"])
     if sid:
@@ -3244,6 +3267,60 @@ async def logout(request):
                        samesite="Lax",
                        secure=_cookie_secure(request.app["env"]))
     return reponse
+
+
+async def logout(request):
+    session = _exiger_session(request)
+    _exiger_csrf(request, session)
+    return _revoquer_session(request)
+
+
+def _origine_publique_autorisee(request):
+    """Origine de la requête si c'est le site public (ou le local)."""
+    origine = (request.headers.get("Origin") or "").rstrip("/")
+    if not origine:
+        return None
+    if origine == _public_base_url(request.app["env"]):
+        return origine
+    # Développement local : même hôte que la requête.
+    if type_hote(request.host, request.app["env"]) == "local" and \
+            _normaliser_hote(urlparse(origine).netloc) == \
+            _normaliser_hote(request.host):
+        return origine
+    return None
+
+
+def _entetes_cors_public(request, reponse):
+    origine = _origine_publique_autorisee(request)
+    if origine:
+        reponse.headers["Access-Control-Allow-Origin"] = origine
+        reponse.headers["Access-Control-Allow-Credentials"] = "true"
+        reponse.headers["Vary"] = "Origin"
+    return reponse
+
+
+async def api_session_deconnexion(request):
+    """Déconnexion depuis le site public (bouton à côté du panel).
+
+    Protection anti-CSRF sans jeton : origine strictement limitée au
+    site public configuré (ou au même hôte en local) et en-tête
+    personnalisé exigé, ce qui force un préflight CORS qu'un site
+    tiers ne peut pas satisfaire.
+    """
+    if request.method == "OPTIONS":
+        reponse = web.Response(status=204)
+        if _origine_publique_autorisee(request):
+            _entetes_cors_public(request, reponse)
+            reponse.headers["Access-Control-Allow-Methods"] = "POST"
+            reponse.headers["Access-Control-Allow-Headers"] = \
+                "X-BoukiBot-Public"
+            reponse.headers["Access-Control-Max-Age"] = "600"
+        return reponse
+    if not _origine_publique_autorisee(request) or \
+            request.headers.get("X-BoukiBot-Public") != "1":
+        raise ErreurApi(403, "Origine non autorisée.")
+    _exiger_session(request)
+    return _entetes_cors_public(request, _revoquer_session(request))
 
 
 # ---------------------------------------------------------------------------
@@ -3269,13 +3346,23 @@ def _bouton_gerants(admin, langue="fr"):
     face au bouton principal « Ajouter à Discord » du héros.
     """
     return (
-        f'<a class="bouton secondaire bouton-gerants" href="{admin}">'
+        f'<a class="bouton secondaire bouton-gerants" href="{admin}" '
+        'data-panel>'
         '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" '
         'stroke="currentColor" stroke-width="2" stroke-linecap="round" '
         'stroke-linejoin="round" aria-hidden="true">'
         '<path d="M18 20a6 6 0 0 0-12 0"/><circle cx="12" cy="10" r="4"/>'
         '<circle cx="12" cy="12" r="10"/></svg>'
-        f'<span>{_t_html("web.commun.espace_gerants", langue)}</span></a>')
+        f'<span>'
+        f'{_t_html("web.commun.espace_gerants", langue)}</span></a>'
+        f'<button type="button" class="bouton deconnexion" '
+        f'data-deconnexion hidden '
+        f'aria-label="{_t_html("web.admin.deconnexion", langue)}">'
+        '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" '
+        'stroke-width="2" stroke-linecap="round" aria-hidden="true">'
+        '<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/>'
+        '<polyline points="16 17 21 12 16 7"/>'
+        '<line x1="21" x2="9" y1="12" y2="12"/></svg></button>')
 
 
 def _pied_de_page_html(nom_echappe, langue="fr", chemin=None,
@@ -3316,8 +3403,8 @@ def _page_legale_html(titre, corps, nom_bot, langue="fr", chemin="/",
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="color-scheme" content="dark">
-<meta name="theme-color" content="#0a100b">
+<meta name=color-scheme content=dark>
+<meta name=theme-color content=#0a100b>
 <title>{titre_echappe} — {nom}</title>
 <link rel="stylesheet" href="{_asset('/static/legal.css', _CSS_LEGAL)}">
 <script src="{_asset('/static/langue.js', _JS_LANGUE)}" defer></script>
@@ -3521,7 +3608,9 @@ libertés), via son site cnil.fr.</p>
 <h2>8. Cookies</h2>
 <p>Le site public ne dépose aucun cookie : sa langue suit celle de ton
 navigateur, ou le paramètre <code>?lang=</code> de l'adresse si tu en
-utilises un. Le dashboard dépose un cookie de préférence,
+utilises un. Il vérifie seulement, auprès du dashboard, si ta session
+est déjà ouverte, pour afficher « Panel de gestion » au lieu de
+« Connexion » ; aucune donnée personnelle n'est transmise pour ça. Le dashboard dépose un cookie de préférence,
 <code>boukibot_langue</code> (ta langue choisie dans Mon compte
 uniquement, <code>SameSite=Lax</code>, attribut <code>Secure</code>
 quand le site est en https, 1 an), la même préférence dans le stockage
@@ -3933,7 +4022,9 @@ website cnil.fr.</p>
 <h2>8. Cookies</h2>
 <p>The public website sets no cookie: its language follows your
 browser's, or the <code>?lang=</code> parameter in the address if you
-use one. The dashboard sets a preference cookie,
+use one. It only checks with the dashboard whether your session is
+already open, to show “Management panel” instead of “Login”; no
+personal data is sent for this. The dashboard sets a preference cookie,
 <code>boukibot_langue</code> (your language chosen in My account only,
 <code>SameSite=Lax</code>, <code>Secure</code> when the site is on
 https, 1 year), the same preference in your browser's local storage,
@@ -4959,8 +5050,9 @@ def _page_publique_html(nom_bot, icone, url_invitation, url_admin,
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="color-scheme" content="dark">
-<meta name="theme-color" content="#0a100b">
+<meta name=color-scheme content=dark>
+<meta name=theme-color content=#0a100b>
+<meta name="panel" content="{t('web.commun.panel_gestion')}">
 <meta name="description" content="{t('web.public.meta_description', nom=nom)}">
 <title>{nom} — {t('web.public.titre')}</title>
 <link rel="preload" as="style" href="{_asset('/static/public.css', _CSS_PUBLIC)}">
@@ -4980,7 +5072,7 @@ def _page_publique_html(nom_bot, icone, url_invitation, url_admin,
     <p class="accroche texte-secondaire">{t('web.public.hero_accroche')}</p>
     <p class="actions">
       <a class="bouton principal" href="{invitation}">{t('web.public.ajouter_serveur')}</a>
-      <a class="bouton secondaire" href="{admin}">{t('web.commun.espace_gerants')}</a>
+      <a class="bouton secondaire" href="{admin}" data-panel>{t('web.commun.espace_gerants')}</a>
     </p>
   </section>
 
@@ -5048,7 +5140,7 @@ def _page_publique_html(nom_bot, icone, url_invitation, url_admin,
     <h2 class="texte-principal" id="titre-panel">{t('web.public.panel_titre')}</h2>
     <p class="accroche texte-secondaire">{brut('web.public.panel_texte')}</p>
     <p class="actions">
-      <a class="bouton principal" href="{admin}">{t('web.public.ouvrir_gerants')}</a>
+      <a class="bouton principal" href="{admin}" data-panel>{t('web.public.ouvrir_gerants')}</a>
       <a class="bouton secondaire" href="{invitation}">{t('web.public.ajouter_nom', nom=nom)}</a>
     </p>
   </section>
@@ -5157,8 +5249,9 @@ def _page_statut_html(nom_bot, icone, etat, url_admin, langue="fr",
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="color-scheme" content="dark">
-<meta name="theme-color" content="#0a100b">
+<meta name=color-scheme content=dark>
+<meta name=theme-color content=#0a100b>
+<meta name="panel" content="{t('web.commun.panel_gestion')}">
 <meta name="description" content="{t('web.statut.meta_description', nom=nom)}">
 <title>{t('web.commun.statut')} — {nom}</title>
 <link rel="preload" as="style" href="{_asset('/static/public.css', _CSS_PUBLIC)}">
@@ -5210,6 +5303,13 @@ _CSS_PUBLIC_SPECIFIQUE = r"""
 .barre .bouton-gerants:hover { border-color:var(--vert);
   background:var(--succes-fond); color:var(--vert-clair); }
 .barre .bouton-gerants svg { flex:none; }
+.barre .deconnexion { flex:none; padding:0 var(--espace-3);
+  background:var(--panneau); border-color:var(--bord);
+  color:var(--muet); }
+.barre .deconnexion:hover { border-color:var(--rouge);
+  color:var(--rouge); }
+.barre .deconnexion[hidden] { display:none; }
+.barre .deconnexion svg { width:20px; height:20px; }
 main { padding:var(--espace-4) var(--espace-3) var(--espace-7);
   display:flex; flex-direction:column; gap:var(--espace-4); }
 .hero { padding:var(--espace-5) var(--espace-4);
@@ -5408,8 +5508,8 @@ def _page_html(nom_bot, icone, langue="fr", chemin="/"):
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="color-scheme" content="dark">
-<meta name="theme-color" content="#0a100b">
+<meta name=color-scheme content=dark>
+<meta name=theme-color content=#0a100b>
 <title>{nom} — Dashboard</title>
 <link rel="preload" as="style" href="{_asset('/static/app.css', _CSS)}">
 <link rel="stylesheet" href="{_asset('/static/app.css', _CSS)}">
@@ -8075,6 +8175,57 @@ _JS_PUBLIC = r"""
 "use strict";
 
 document.addEventListener("DOMContentLoaded", () => {
+  // Déjà connecté au dashboard ? Les boutons « Connexion » deviennent
+  // « Panel de gestion ». Vérification en arrière-plan, sans bloquer
+  // l'affichage ; en cas d'échec, « Connexion » reste affiché.
+  const boutonsPanel = document.querySelectorAll("[data-panel]");
+  const metaPanel = document.querySelector('meta[name="panel"]');
+  const texteConnecte = metaPanel ? metaPanel.content : "";
+  if (boutonsPanel.length) {
+    (async () => {
+      try {
+        const controleur = new AbortController();
+        const minuteur = setTimeout(() => controleur.abort(), 3000);
+        const reponse = await fetch(
+          new URL("/api/session", boutonsPanel[0].href),
+          { credentials: "include", cache: "no-store",
+            signal: controleur.signal });
+        clearTimeout(minuteur);
+        if (!reponse.ok) return;
+        const donnees = await reponse.json();
+        if (!donnees || donnees.connecte !== true) return;
+        boutonsPanel.forEach((bouton) => {
+          const cible = bouton.querySelector("span") || bouton;
+          bouton.dataset.deconnecte = cible.textContent;
+          cible.textContent = texteConnecte;
+        });
+        const deconnexion = document.querySelector(
+          "[data-deconnexion]");
+        if (deconnexion) {
+          deconnexion.hidden = false;
+          deconnexion.addEventListener("click", async () => {
+            deconnexion.disabled = true;
+            try {
+              const reponse = await fetch(
+                new URL("/api/session/deconnexion",
+                        boutonsPanel[0].href),
+                { method: "POST", credentials: "include",
+                  cache: "no-store",
+                  headers: { "X-BoukiBot-Public": "1" } });
+              if (!reponse.ok) throw new Error("deconnexion");
+              boutonsPanel.forEach((bouton) => {
+                const cible = bouton.querySelector("span") || bouton;
+                cible.textContent = bouton.dataset.deconnecte;
+              });
+              deconnexion.hidden = true;
+            } catch (e) {
+              deconnexion.disabled = false;
+            }
+          });
+        }
+      } catch (e) { /* repli : « Connexion » reste affiché */ }
+    })();
+  }
   const saisie = document.getElementById("saisie-commande");
   const liste = document.getElementById("liste-commandes");
   const aucune = document.getElementById("commandes-aucune");
@@ -8593,6 +8744,10 @@ def creer_app(bot, db_handler, env=None, sessions_path=None,
         web.get("/login", login),
         web.get("/auth/callback", auth_callback),
         web.post("/logout", logout),
+        web.get("/api/session", api_session),
+        web.post("/api/session/deconnexion", api_session_deconnexion),
+        web.route("OPTIONS", "/api/session/deconnexion",
+                  api_session_deconnexion),
         web.get("/api/me", api_me),
         web.get("/api/me/guilds", api_me_guilds),
         web.get("/api/guilds/{guild_id}/me/export", api_export_mes_donnees),
