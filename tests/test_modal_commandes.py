@@ -1,4 +1,4 @@
-"""Site public : placeholders retirés, modal de description des commandes."""
+"""Site public : accueil simplifié, modal de description des commandes."""
 import glob
 import json
 import os
@@ -15,24 +15,34 @@ def page(langue="fr"):
         "https://example.com/admin", langue)
 
 
-class TestPlaceholdersRetires(unittest.TestCase):
-    def test_plus_de_placeholder_accueil(self):
+class TestAccueilSimplifie(unittest.TestCase):
+    def test_sections_retirees(self):
         texte = page()
         self.assertNotIn("apercu-placeholder", texte)
         self.assertNotIn("Aperçu à venir", texte)
-        self.assertNotIn("apercu-placeholder", dashboard._CSS_PUBLIC)
-        # Sections toujours là, rééquilibrées en grille desktop.
-        self.assertEqual(texte.count('class="fonction'), 4)
-        self.assertIn("#fonctionnalites { display:grid;"
-                      " grid-template-columns:1fr 1fr; }",
-                      dashboard._CSS_PUBLIC)
+        # Ni cartes fonctionnalités, ni section panel en doublon.
+        self.assertNotIn('class="fonction', texte)
+        self.assertNotIn('id="fonctionnalites"', texte)
+        self.assertNotIn('id="panel"', texte)
+        for titre in ("Banque et salaires", "Boutique du serveur",
+                      "Jeux et crime", "À ta façon",
+                      "Tout se règle depuis le panel"):
+            self.assertNotIn(titre, texte)
+        # Héros, open source et commandes restent.
+        self.assertIn('class="hero"', texte)
+        self.assertIn('id="open-source"', texte)
+        self.assertIn('id="commandes"', texte)
+        # CSS mort retiré aussi.
+        for mort in ("#fonctionnalites", ".fonction {", ".apercu {",
+                     ".chips-commandes", ".section.panel"):
+            self.assertNotIn(mort, dashboard._CSS_PUBLIC)
 
 
 class TestModalCommandes(unittest.TestCase):
-    def test_chips_et_liste_cliquables(self):
+    def test_liste_cliquable(self):
         texte = page()
-        # 9 chips dans les sections, une ligne-bouton par commande.
-        self.assertEqual(texte.count('class="chip"'), 9)
+        # Une ligne-bouton par commande, plus de chips de sections.
+        self.assertNotIn('class="chip"', texte)
         self.assertEqual(
             texte.count('<li><button type="button"><code>'),
             len(dashboard._COMMANDES_PUBLIQUES))
@@ -93,6 +103,15 @@ class TestModalCommandes(unittest.TestCase):
         for nom, catalogue in catalogues.items():
             self.assertEqual(set(catalogue), reference, nom)
             self.assertNotIn("web.public.apercu_a_venir", catalogue)
+            for retiree in ("web.public.economie_titre",
+                            "web.public.boutique_titre",
+                            "web.public.jeux_titre",
+                            "web.public.perso_titre",
+                            "web.public.panel_titre",
+                            "web.public.panel_texte",
+                            "web.public.ouvrir_gerants",
+                            "web.public.ajouter_nom"):
+                self.assertNotIn(retiree, catalogue)
             for _commande, slug, *_reste in \
                     dashboard._COMMANDES_PUBLIQUES:
                 for prefixe in ("web.public.commande.",

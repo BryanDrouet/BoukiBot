@@ -73,7 +73,7 @@ class TestRefonteInterfaces(unittest.TestCase):
     def test_cartes_douces_mobile_first(self):
         self.assertIn(".hero { padding:var(--espace-5) var(--espace-4);",
                       d._CSS_PUBLIC)
-        self.assertIn("#fonctionnalites { display:flex;", d._CSS_PUBLIC)
+        self.assertNotIn("#fonctionnalites", d._CSS_PUBLIC)
 
     def test_statut_shards_en_cartes_sans_description(self):
         etat = {"etat": "en ligne",

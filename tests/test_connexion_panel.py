@@ -48,8 +48,8 @@ class TestConnexionPanel(unittest.IsolatedAsyncioTestCase):
     async def test_boutons_public_marks(self):
         reponse = await self.client.get("/", headers=PUBLIC)
         texte = await reponse.text()
-        # En-tête + héros + section panel.
-        self.assertEqual(texte.count("data-panel"), 3)
+        # En-tête + héros.
+        self.assertEqual(texte.count("data-panel"), 2)
         self.assertIn(
             '<meta name="panel" content="Panel de gestion">', texte)
         self.assertIn(">Connexion<", texte)

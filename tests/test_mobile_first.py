@@ -18,7 +18,7 @@ class TestMobileFirst(unittest.TestCase):
     def test_base_une_colonne(self):
         self.assertIn(".bouton-info", d._CSS_BASE)
         self.assertIn("grid-template-columns:1fr; }", d._CSS_BASE)
-        self.assertIn(".fonction { display:grid; grid-template-columns:1fr;",
+        self.assertIn(".section { padding:var(--espace-5) var(--espace-4);",
                       d._CSS_PUBLIC)
         self.assertIn(".disposition { display:grid; grid-template-columns:1fr;",
                       d._CSS)

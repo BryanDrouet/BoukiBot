@@ -15,7 +15,7 @@ class TestUtilisabilite(unittest.TestCase):
                       d._CSS_PUBLIC)
         self.assertNotIn("menu-burger", d._CSS_PUBLIC)
         self.assertNotIn(".barre nav { order:3;", d._CSS_PUBLIC)
-        self.assertIn(".section, .fonction { scroll-margin-top:7.5rem; }",
+        self.assertIn(".section { scroll-margin-top:7.5rem; }",
                       d._CSS_PUBLIC)
 
     def test_recherche_commandes_simple(self):
