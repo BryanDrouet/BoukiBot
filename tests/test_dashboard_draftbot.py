@@ -97,8 +97,9 @@ class TestStructure(unittest.TestCase):
                       "Message dans ton salon"):
             self.assertIn(court, page)
         self.assertNotIn("locale Discord de chacun", page)
-        self.assertIn("Non désactivable", page)
-        self.assertNotIn("Toujours actif", page)
+        # Badge retiré : mention pas claire pour Bryan.
+        self.assertNotIn("Non désactivable", page)
+        self.assertNotIn("badge-actif", page)
         self.assertNotIn('id="voile-menu"', page)
         self.assertNotIn("☰", page)
         self.assertLess(page.index('id="barre-modules"'),
