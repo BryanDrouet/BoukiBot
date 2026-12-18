@@ -47,6 +47,19 @@ class TestNotifications(unittest.TestCase):
                       "Annonce publiée"):
             self.assertIn(utile, js)
 
+    def test_clic_affiche_notification_en_grand(self):
+        js, css = d._JS, d._CSS
+        self.assertIn(".toast.agrandie .toast-texte", css)
+        self.assertIn("white-space:normal", css)
+        self.assertIn('classList.toggle("agrandie")', js)
+        self.assertIn("aria-expanded", js)
+        # Croix : ferme sans agrandir.
+        self.assertIn('e.target.closest(".toast-fermer")', js)
+        # Minuteurs en pause tant qu'agrandie, clavier géré.
+        self.assertIn('classList.contains("agrandie")', js)
+        self.assertIn('"Escape"', js)
+        self.assertIn("toast.tabIndex = 0", js)
+
     def test_401_sans_connexion_pas_de_toast_expire(self):
         # Le premier /api/me sans session ne doit pas afficher
         # « Ta session a expiré » : seulement si on était connecté.

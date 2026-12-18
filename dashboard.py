@@ -4527,8 +4527,15 @@ tbody tr:hover { background:var(--panneau2); }
 .toast-titre { margin:0; font-size:var(--texte-s); font-weight:800;
   text-transform:uppercase; letter-spacing:.04em;
   color:var(--toast-accent); }
+.toast { cursor:pointer; }
+.toast:focus-visible { outline:2px solid var(--vert);
+  outline-offset:2px; }
 .toast-texte { margin:0; font-weight:600; white-space:nowrap;
   overflow:hidden; text-overflow:ellipsis; }
+.toast.agrandie .toast-texte { white-space:normal;
+  overflow:visible; text-overflow:clip; font-size:1.0625rem;
+  line-height:1.55; overflow-wrap:anywhere; }
+.toast.agrandie .toast-titre { font-size:var(--texte-m); }
 .toast-fermer { flex:none; min-width:var(--cible);
   min-height:var(--cible); padding:var(--espace-2);
   background:transparent; color:var(--muet); }
@@ -6984,10 +6991,35 @@ function message(texte, type) {
     toast.classList.add("en-pause");
   };
   const reprendre = () => {
-    if (minuteur !== null || toast.dataset.fermeture === "1") return;
+    if (minuteur !== null || toast.dataset.fermeture === "1"
+        || toast.classList.contains("agrandie")) return;
     toast.classList.remove("en-pause"); demarrer();
   };
   demarrer();
+  // Clic : notification en grand, texte complet. Croix : ferme
+  // sans agrandir. Minuteurs en pause tant qu'elle est agrandie.
+  toast.tabIndex = 0;
+  toast.setAttribute("aria-expanded", "false");
+  toast.title = T("Cliquer pour afficher en grand",
+    "Click to expand");
+  const basculer = () => {
+    const agrandie = toast.classList.toggle("agrandie");
+    toast.setAttribute("aria-expanded", agrandie ? "true" : "false");
+    if (agrandie) pause(); else reprendre();
+  };
+  toast.addEventListener("click", (e) => {
+    if (e.target.closest(".toast-fermer")) return;
+    basculer();
+  });
+  toast.addEventListener("keydown", (e) => {
+    if (e.target.closest(".toast-fermer")) return;
+    if (e.key === "Enter" || e.key === " ") {
+      e.preventDefault(); basculer();
+    } else if (e.key === "Escape"
+        && toast.classList.contains("agrandie")) {
+      basculer();
+    }
+  });
   toast.addEventListener("mouseenter", pause);
   toast.addEventListener("mouseleave", reprendre);
   toast.addEventListener("focusin", pause);
