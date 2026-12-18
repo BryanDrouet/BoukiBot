@@ -12,7 +12,8 @@ from datetime import datetime
 from config import *
 from announces import handle_command
 from guild_config import (get_config, set_config, module_actif,
-                          pluriel_monnaie, valider_monnaie, valider_mode)
+                          pluriel_monnaie, valider_monnaie, valider_mode,
+                          nom_role_canonique)
 from presence_config import (charger_textes as charger_textes_presence,
                              enregistrer_textes as enregistrer_textes_presence,
                              est_serveur_historique)
@@ -4236,6 +4237,34 @@ async def slash_setup(interaction: discord.Interaction,
                 cle="core.admin_uniquement"),
             ephemeral=True)
         return
+    # Nom de rôle tapé avec un double espace ou un séparateur
+    # voisin : on stocke le vrai nom du rôle du serveur. Un nom qui
+    # ne correspond à aucun rôle est refusé en mots simples plutôt
+    # que stocké tel quel et jamais reconnu ensuite.
+    noms_roles = [role.name for role in interaction.guild.roles]
+    roles_saisis = {}
+    for libelle, valeur in (("gérant", role_gerant),
+                            ("mafieux", role_mafieux),
+                            ("banque", role_banque),
+                            ("JOs", role_jos)):
+        if valeur is None:
+            roles_saisis[libelle] = None
+            continue
+        canonique = nom_role_canonique(valeur.strip(), noms_roles)
+        if canonique is None:
+            await interaction.response.send_message(
+                f"{emoji_error}  " + _t(
+                    "Le rôle {libelle} choisi n'existe pas sur ce "
+                    "serveur, vérifie son nom exact dans les "
+                    "paramètres du serveur.",
+                    libelle=libelle),
+                ephemeral=True)
+            return
+        roles_saisis[libelle] = canonique
+    role_gerant = roles_saisis["gérant"]
+    role_mafieux = roles_saisis["mafieux"]
+    role_banque = roles_saisis["banque"]
+    role_jos = roles_saisis["JOs"]
     monnaie_updates, erreur = valider_monnaie(
         nom=nom_monnaie, emoji=emoji_monnaie, pluriel=pluriel_monnaie)
     if erreur and (nom_monnaie or emoji_monnaie or pluriel_monnaie):
@@ -4607,9 +4636,9 @@ async def slash_personnaliser(interaction: discord.Interaction,
     except discord.HTTPException as erreur:
         await interaction.followup.send(
             f"{emoji_error}  " + _t(
-                "Discord a refusé la personnalisation ({statut}). "
+                "Discord a refusé la personnalisation. "
                 "Réessaie dans quelques minutes si tu viens de la "
-                "changer plusieurs fois.", statut=erreur.status),
+                "changer plusieurs fois."),
             ephemeral=True)
         return
 

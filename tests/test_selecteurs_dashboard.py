@@ -115,7 +115,10 @@ class TestValidationChoix(unittest.TestCase):
             guild, {"role_gerant": "Gérant"}))
         erreur = d._valider_choix_structure(
             guild, {"role_gerant": "Inexistant"})
-        self.assertIn("role_gerant", erreur)
+        # Erreur grand public : le libellé de l'écran, pas le
+        # nom technique du champ.
+        self.assertIn("rôle gérant", erreur)
+        self.assertNotIn("role_gerant", erreur)
 
     def test_salon_id_et_type(self):
         guild = fausse_guild()

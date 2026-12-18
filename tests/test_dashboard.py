@@ -124,9 +124,10 @@ class TestValidationConfig(unittest.TestCase):
         for mode in ("generique", "RP", "Normal", "", None, 42, True):
             updates, erreur = d.valider_config({"mode": mode})
             self.assertIsNone(updates, mode)
-            self.assertIn("« mode »", erreur, mode)
-            self.assertIn("« normal »", erreur, mode)
-            self.assertIn("« rp »", erreur, mode)
+            # Erreur grand public : aucun nom technique.
+            self.assertIn("mode du serveur", erreur, mode)
+            self.assertIn("normal", erreur, mode)
+            self.assertIn("RP", erreur, mode)
 
     def test_config_publique_mode(self):
         # Le vrai mode est exposé ; absent/inconnu = repli normal.
@@ -141,7 +142,9 @@ class TestValidationConfig(unittest.TestCase):
     def test_champ_inconnu_rejete(self):
         updates, erreur = d.valider_config({"token": "x"})
         self.assertIsNone(updates)
-        self.assertIn("token", erreur)
+        # Le nom technique du champ n'est jamais affiché.
+        self.assertNotIn("token", erreur)
+        self.assertIn("pas reconnus", erreur)
 
     def test_modules(self):
         updates, erreur = d.valider_config(
@@ -238,7 +241,9 @@ class TestSitePublicAdmin(unittest.IsolatedAsyncioTestCase):
         self.assertIn("Ajouter à mon serveur", texte)
         self.assertIn("client_id=123456789012345678", texte)
         self.assertIn("permissions=309506165824", texte)
-        self.assertIn("https://admin-boukibot.example.com/", texte)
+        # Connexion directe : le bouton mène à /login (Discord),
+        # sans page de connexion intermédiaire.
+        self.assertIn("https://admin-boukibot.example.com/login", texte)
         self.assertIn("/banque", texte)
         self.assertNotIn("/api/", texte)
 
@@ -267,10 +272,17 @@ class TestSitePublicAdmin(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(reponse.status, 302)
         self.assertEqual(
             reponse.headers["Location"],
-            "https://admin-boukibot.example.com/")
+            "https://admin-boukibot.example.com/login")
 
     async def test_dashboard_sur_hote_admin(self):
+        # Sans session : redirection directe vers Discord via /login.
         reponse = await self.get("/", "admin-boukibot.example.com")
+        self.assertEqual(reponse.status, 302)
+        self.assertEqual(reponse.headers["Location"], "/login")
+        # Retour d'erreur/annulation : le panel s'affiche avec le
+        # message, sans boucle de redirection.
+        reponse = await self.get("/?erreur=annulation",
+                                 "admin-boukibot.example.com")
         self.assertEqual(reponse.status, 200)
         self.assertIn("Dashboard", await reponse.text())
         reponse = await self.get("/admin", "admin-boukibot.example.com")
@@ -297,8 +309,12 @@ class TestSitePublicAdmin(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(reponse.status, 200)
         texte = await reponse.text()
         self.assertIn("Ajouter à mon serveur", texte)
-        self.assertIn('href="/admin"', texte)
+        self.assertIn('href="/login"', texte)
         reponse = await self.get("/admin", "localhost:8080")
+        self.assertEqual(reponse.status, 302)
+        self.assertEqual(reponse.headers["Location"], "/login")
+        reponse = await self.get("/admin?erreur=connexion",
+                                 "localhost:8080")
         self.assertEqual(reponse.status, 200)
         self.assertIn("Dashboard", await reponse.text())
         reponse = await self.get("/api/me", "localhost:8080")
@@ -440,7 +456,9 @@ class TestLegalEtMesDonnees(unittest.IsolatedAsyncioTestCase):
     async def test_liens_legaux_pieds_de_page(self):
         for hote in ("boukibot.example.com", "admin-boukibot.example.com"):
             reponse = await self.client.get(
-                "/", headers=self.entetes(hote), allow_redirects=False)
+                "/", headers=self.entetes(
+                    hote, session=hote.startswith("admin-")),
+                allow_redirects=False)
             self.assertEqual(reponse.status, 200, hote)
             texte = await reponse.text()
             for lien in ("/confidentialite", "/mentions-legales",
@@ -583,7 +601,8 @@ class TestLegalEtMesDonnees(unittest.IsolatedAsyncioTestCase):
 
     async def test_ui_mes_donnees(self):
         reponse = await self.client.get(
-            "/", headers=self.entetes(), allow_redirects=False)
+            "/", headers=self.entetes(session=True),
+            allow_redirects=False)
         texte = await reponse.text()
         self.assertIn("Mes données", texte)
         for identifiant in ("mes-donnees-serveur", "btn-export-donnees",

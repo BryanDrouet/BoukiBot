@@ -10,6 +10,7 @@ import json
 import os
 import re
 import sys
+import time
 import unittest
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -79,6 +80,14 @@ class TestPagesServies(unittest.IsolatedAsyncioTestCase):
     async def asyncSetUp(self):
         from aiohttp.test_utils import TestClient, TestServer
         app = d.creer_app(bot=None, db_handler=None, env=self.ENV)
+        # Session valide : sans elle, l'admin redirige vers Discord.
+        app["sessions"]["session-test"] = {
+            "user": {"id": "987654321098765432"}, "guilds": [],
+            "csrf": "jeton", "expires": time.time() + 3600,
+            "auth_time": time.time(),
+        }
+        self.cookie = "boukibot_session=" + d.signer_session(
+            "session-test", self.ENV["SESSION_SECRET"])
         self.client = TestClient(TestServer(app))
         await self.client.start_server()
 
@@ -86,8 +95,11 @@ class TestPagesServies(unittest.IsolatedAsyncioTestCase):
         await self.client.close()
 
     async def get(self, chemin, hote):
+        entetes = {"Host": hote}
+        if hote.startswith("admin-"):
+            entetes["Cookie"] = self.cookie
         reponse = await self.client.get(
-            chemin, headers={"Host": hote}, allow_redirects=False)
+            chemin, headers=entetes, allow_redirects=False)
         self.assertEqual(reponse.status, 200, (chemin, hote))
         return await reponse.text()
 

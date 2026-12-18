@@ -43,7 +43,7 @@ def valider_textes(textes):
     Une liste vide est valide : elle réinitialise la rotation par défaut.
     """
     if not isinstance(textes, list):
-        return None, "Les textes de présence doivent être une liste."
+        return None, "Ajoute les textes de statut un par un."
     if len(textes) > MAX_TEXTES:
         return None, f"{MAX_TEXTES} textes de présence maximum."
     resultat = []
@@ -51,29 +51,30 @@ def valider_textes(textes):
         if isinstance(entree, str):
             entree = {"type": "playing", "texte": entree}
         if not isinstance(entree, dict):
-            return None, "Chaque texte de présence doit être un objet."
+            return None, "Chaque texte de statut doit être écrit simplement."
         inconnus = set(entree) - {"type", "texte"}
         if inconnus:
-            return None, (f"Champ(s) inconnu(s) : "
-                          f"{', '.join(sorted(inconnus))}.")
+            return None, ("Un texte de statut ne contient qu'un type "
+                          "d'activité et le texte à afficher.")
         type_activite = entree.get("type", "playing")
         if type_activite not in TYPES_ACTIVITE:
-            return None, (f"Type d'activité inconnu : {type_activite!r} "
-                          f"(attendu : {', '.join(TYPES_ACTIVITE)}).")
+            return None, ("Choisis le type d'activité dans la liste : "
+                          "joue à, regarde, écoute ou en compétition.")
         texte = entree.get("texte")
         if not isinstance(texte, str):
-            return None, "Chaque texte de présence doit être un texte."
+            return None, "Écris le texte de statut à afficher."
         texte = " ".join(texte.split())
         if not 1 <= len(texte) <= MAX_LONGUEUR:
             return None, (f"Chaque texte doit faire entre 1 et "
                           f"{MAX_LONGUEUR} caractères.")
         for placeholder in _PLACEHOLDER.findall(texte):
             if placeholder not in PLACEHOLDERS:
-                return None, (f"Placeholder inconnu : {{{placeholder}}} "
-                              f"(autorisés : {{serveurs}}, {{monnaie}}).")
+                return None, ("Dans un texte de statut, seuls "
+                              "{serveurs} et {monnaie} sont remplacés "
+                              "automatiquement.")
         if "{" in _PLACEHOLDER.sub("", texte) or \
                 "}" in _PLACEHOLDER.sub("", texte):
-            return None, "Accolade orpheline dans un texte de présence."
+            return None, "Vérifie les accolades du texte de statut."
         resultat.append({"type": type_activite, "texte": texte})
     return resultat, None
 
