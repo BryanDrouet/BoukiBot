@@ -480,8 +480,6 @@ _TEXTES_WEB = {
     "web.admin.accroche_presence": (
         "Statut du bot.", "Bot status."),
     "web.admin.module_actif": ("Module actif", "Module enabled"),
-    "web.admin.toujours_actif": ("Non désactivable",
-                                 "Can't be turned off"),
     "web.admin.apercu": ("Aperçu", "Preview"),
     "web.admin.apercu_vide": ("Ton aperçu apparaîtra ici.",
                                "Your preview will appear here."),
@@ -5495,7 +5493,7 @@ def _page_html(nom_bot, icone, langue="fr", chemin="/"):
 <body>
 <a class="lien-evitement" href="#contenu">{t('web.commun.aller_contenu')}</a>
 <header class="barre">
-  <h1 class="marque-titre"><a class="marque" href="/{suffixe}">{img}<span>{nom}</span></a></h1>
+  <h1 class="marque-titre"><a class="marque" id="marque-accueil" href="/{suffixe}">{img}<span>{nom}</span></a></h1>
   <p class="sous-titre texte-secondaire">{t('web.admin.sous_titre')}</p>
   <div class="header-droite">
     <button id="btn-compte" type="button" class="chip-utilisateur" hidden
@@ -5656,7 +5654,6 @@ def _page_html(nom_bot, icone, langue="fr", chemin="/"):
           <h3 class="texte-principal">{t('web.admin.onglet_configuration')}</h3>
           <p class="muet texte-secondaire">{t('web.admin.accroche_configuration')}</p>
         </div>
-        <span class="badge-actif">{t('web.admin.toujours_actif')}</span>
       </div>
       <form id="form-config" class="carte">
         <details class="section-repliable" open><summary>{t('web.admin.section_identite')}</summary>
@@ -5710,7 +5707,6 @@ def _page_html(nom_bot, icone, langue="fr", chemin="/"):
           <h3 class="texte-principal">{t('web.admin.onglet_economie')}</h3>
           <p class="muet texte-secondaire">{t('web.admin.accroche_economie')}</p>
         </div>
-        <span class="badge-actif">{t('web.admin.toujours_actif')}</span>
       </div>
       <form id="form-ajustement" class="carte grille-champs">
         <h3 class="texte-principal">{t('web.admin.ajuster_solde')}</h3>
@@ -5795,7 +5791,6 @@ def _page_html(nom_bot, icone, langue="fr", chemin="/"):
           <h3 class="texte-principal">{t('web.admin.onglet_modules')}</h3>
           <p class="muet texte-secondaire">{t('web.admin.accroche_modules')}</p>
         </div>
-        <span class="badge-actif">{t('web.admin.toujours_actif')}</span>
       </div>
       <div class="carte">
         <h3 class="texte-principal">{_t_html('web.admin.reglages_activites', langue, ('Réglages des activités', 'Activity settings'))}</h3>
@@ -5811,7 +5806,6 @@ def _page_html(nom_bot, icone, langue="fr", chemin="/"):
           <h3 class="texte-principal">{t('web.admin.onglet_annonce')}</h3>
           <p class="muet texte-secondaire">{t('web.admin.accroche_annonce')}</p>
         </div>
-        <span class="badge-actif">{t('web.admin.toujours_actif')}</span>
       </div>
       <div class="modeles" aria-label="{t('web.admin.modeles')}">
         <span class="muet">{t('web.admin.modeles')} :</span>
@@ -6027,9 +6021,6 @@ tbody tr:nth-child(even) { background:var(--panneau-voile); }
 .entete-module > div { display:flex; flex-direction:column;
   gap:var(--espace-1); flex:1 1 16rem; min-width:0; }
 .entete-module h3 { color:var(--vert-clair); font-size:var(--texte-l); }
-.badge-actif { border:1px solid var(--bord-vert); color:var(--vert-clair);
-  border-radius:var(--rayon-rond); padding:var(--espace-1) var(--espace-3);
-  font-weight:600; font-size:var(--texte-xs); }
 label.case.maitre { margin:0; }
 .modeles .muet { display:inline-flex; align-items:center;
   min-height:var(--cible); }
@@ -7146,6 +7137,17 @@ function routeDepuisUrl() {
            module: MODULES.includes(m[2]) ? m[2] : "configuration" };
 }
 
+function ouvrirSelection(pousser) {
+  // Home du rail : retour à la sélection des serveurs, depuis
+  // n'importe quelle vue (serveur, Mon compte). Affichage
+  // immédiat, la liste se recharge ensuite en arrière-plan.
+  etat.serveurId = null;
+  montrer("vue-serveurs");
+  if (pousser !== false) pousserUrl(null);
+  window.scrollTo({ top: 0, behavior: "auto" });
+  chargerServeurs().catch((e) => message(e.message, "erreur"));
+}
+
 async function chargerServeurs() {
   const liste = $("liste-serveurs");
   liste.setAttribute("aria-busy", "true");
@@ -7881,10 +7883,13 @@ function brancherFormulaires() {
   $("btn-compte").addEventListener("click", () => ouvrirCompte());
   const onglets = Array.from(
     document.querySelectorAll(".onglets button[data-onglet]"));
-  $("rail-accueil").addEventListener("click", () => {
-    etat.serveurId = null;
-    pousserUrl(null);
-    chargerServeurs().catch((e) => message(e.message, "erreur"));
+  $("rail-accueil").addEventListener("click", () => ouvrirSelection());
+  // Logo d'en-tête : même retour sélection, sans recharger la page
+  // quand on est connecté (sinon le lien racine fait son travail).
+  $("marque-accueil").addEventListener("click", (e) => {
+    if ($("coquille").hidden) return;
+    e.preventDefault();
+    ouvrirSelection();
   });
   $("recherche-serveur").addEventListener("input", filtrerServeurs);
   for (const nom of ["boutique", "salaires"]) {
@@ -7918,8 +7923,7 @@ function brancherFormulaires() {
     } else if (route) {
       ouvrirServeur(route.serveurId, route.module, false);
     } else {
-      etat.serveurId = null;
-      chargerServeurs().catch((e) => message(e.message, "erreur"));
+      ouvrirSelection(false);
     }
   });
   onglets.forEach((b) => {
