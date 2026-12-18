@@ -4285,7 +4285,7 @@ html { scroll-behavior:smooth; }
 /* Défilement fluide uniformisé sur les zones défilantes (sauf saisie). */
 .tableau-conteneur, .selecteur-liste, .liste-options, .panneau-emojis-contenu,
 .liste-repli, .onglets-contenu, .rail-contenu,
-#liste-items, #liste-salaires {
+.selecteur-contenu, #liste-items, #liste-salaires {
   scroll-behavior:smooth; }
 body { margin:0; color:var(--texte); background:var(--fond);
   font-family:var(--police); line-height:1.55; font-size:1rem;
@@ -4698,16 +4698,21 @@ html::-webkit-scrollbar, textarea::-webkit-scrollbar,
 .etiquette-selecteur { color:var(--texte); font-weight:600; }
 .selecteur { position:relative; display:flex; flex-direction:column;
   gap:var(--espace-1); min-width:0; }
-.selecteur-boite { display:flex; flex-wrap:nowrap; gap:var(--espace-2);
-  align-items:center; height:calc(var(--cible) + var(--espace-4));
-  overflow-x:auto; overflow-y:hidden; scrollbar-width:none;
-  scroll-padding-inline:var(--espace-2);
-  padding:var(--espace-2);
+/* Mère opaque, bordure intacte, rien ne dépasse : seul le
+   contenu fils défile à l'intérieur et porte le fondu. */
+.selecteur-boite { display:flex; min-width:0;
+  height:calc(var(--cible) + var(--espace-4));
+  overflow:hidden;
   background:var(--fond); border:1px solid var(--bord-fort);
   border-radius:var(--rayon-s); }
-.selecteur-boite::-webkit-scrollbar { display:none; }
 .selecteur-boite:focus-within { outline:3px solid var(--vert);
   outline-offset:2px; }
+.selecteur-contenu { display:flex; flex-wrap:nowrap;
+  gap:var(--espace-2); align-items:center; flex:1; min-width:0;
+  overflow-x:auto; overflow-y:hidden; scrollbar-width:none;
+  scroll-padding-inline:var(--espace-2);
+  padding:var(--espace-2); }
+.selecteur-contenu::-webkit-scrollbar { display:none; }
 .selecteur-recherche { flex:1 0 8rem; min-width:8rem; border:0 !important;
   background:transparent !important; padding:var(--espace-1) !important;
   min-height:calc(var(--cible) - var(--espace-2)) !important; }
@@ -6293,7 +6298,7 @@ html { scroll-padding-bottom:calc(var(--cible) + var(--espace-6)); }
    seuls les menus/panneaux en superposition contiennent. */
 html, #liste-items, #liste-salaires, .tableau-conteneur {
   overscroll-behavior:auto; }
-.rail-contenu, .onglets-contenu, .selecteur-boite {
+.rail-contenu, .onglets-contenu, .selecteur-contenu {
   overscroll-behavior-x:contain; overscroll-behavior-y:auto; }
 .selecteur-liste, .liste-options {
   overscroll-behavior:contain; }
@@ -6434,7 +6439,7 @@ function synchroniserSelecteur(sel) {
 }
 
 function rendreChips(sel) {
-  sel.boite.querySelectorAll(".chip").forEach((chip) => chip.remove());
+  sel.contenu.querySelectorAll(".chip").forEach((chip) => chip.remove());
   for (const option of sel.selection) {
     const chip = el("span", null,
       "chip" + (option.introuvable ? " introuvable" : ""));
@@ -6462,7 +6467,7 @@ function rendreChips(sel) {
       sel.recherche.focus();
     });
     chip.appendChild(retirer);
-    sel.boite.insertBefore(chip, sel.recherche);
+    sel.contenu.insertBefore(chip, sel.recherche);
   }
   sel.recherche.placeholder = sel.selection.length && !sel.multiple
     ? "" : (sel.type === "role"
@@ -6682,6 +6687,8 @@ function initSelecteurs() {
       selection: [], visibles: [], actif: -1,
     };
     sel.boite = el("div", null, "selecteur-boite");
+    sel.contenu = el("div", null, "selecteur-contenu");
+    sel.boite.appendChild(sel.contenu);
     sel.recherche = el("input", null, "selecteur-recherche");
     sel.recherche.type = "text";
     sel.recherche.autocomplete = "off";
@@ -6701,7 +6708,7 @@ function initSelecteurs() {
     sel.alerte = el("p", null, "selecteur-alerte");
     sel.alerte.setAttribute("role", "alert");
     sel.alerte.hidden = true;
-    sel.boite.appendChild(sel.recherche);
+    sel.contenu.appendChild(sel.recherche);
     racine.append(sel.boite, sel.liste, sel.alerte);
     sel.boite.addEventListener("click", () => sel.recherche.focus());
     sel.recherche.addEventListener("focus", () => rendreListe(sel));
@@ -8779,7 +8786,7 @@ window.BoukiFondu = (() => {
   const SELECTEUR = ".liste-repli, .rail-contenu, " +
     ".onglets-contenu, " +
     ".selecteur-liste, .liste-options, .panneau-emojis-contenu, " +
-    ".selecteur-boite, .tableau-conteneur, " +
+    ".selecteur-contenu, .tableau-conteneur, " +
     "#liste-items, #liste-salaires";
   const zones = new Set();
   const MARGE = 2;  // tolérance d'arrondi des navigateurs
