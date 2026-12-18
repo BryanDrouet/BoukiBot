@@ -57,6 +57,7 @@ import re
 import secrets
 import tempfile
 import time
+import unicodedata
 from datetime import datetime, timedelta
 from urllib.parse import urlencode, urlparse
 
@@ -2071,6 +2072,27 @@ def _autoriser_mes_donnees(request, mutation=False):
     return session, guild_id
 
 
+def _cle_tri_nom(nom):
+    """Clé alphabétique : accents et casse ignorés, symboles de tête
+    (emoji, drapeau, séparateurs) sautés pour trier sur le vrai nom."""
+    texte = unicodedata.normalize("NFKD", str(nom or ""))
+    texte = "".join(c for c in texte if not unicodedata.combining(c))
+    texte = texte.casefold()
+    debut = 0
+    while debut < len(texte) and not texte[debut].isalnum():
+        debut += 1
+    return texte[debut:].strip()
+
+
+def _cle_tri_serveur(serveur):
+    """Rail et sélection : bot présent d'abord A→Z, absent ensuite
+    A→Z ; homonymes départagés par le nom exact puis l'ID."""
+    nom = serveur.get("nom_serveur") or serveur.get("name") or ""
+    return (0 if serveur.get("bot_present") else 1,
+            _cle_tri_nom(nom), str(nom).casefold(),
+            str(serveur.get("id") or ""))
+
+
 async def api_me_guilds(request):
     """Serveurs de la session où le bot est présent (pour « Mes données »).
 
@@ -2090,7 +2112,9 @@ async def api_me_guilds(request):
             "name": guild_oauth.get("name") or "",
             "icon_url": _icone_url(guild_id, guild_oauth.get("icon")),
         })
-    resultat.sort(key=lambda g: (g["name"] or "").lower())
+    resultat.sort(key=lambda g: (_cle_tri_nom(g["name"]),
+                                 str(g["name"] or "").casefold(),
+                                 str(g["id"])))
     return _json({"guilds": resultat})
 
 
@@ -2206,8 +2230,7 @@ async def api_guilds(request):
             "mode": (config.get("mode") if config.get("mode") in _MODES
                      else "normal"),
         })
-    resultat.sort(key=lambda g: (g["nom_serveur"] or g["name"]
-                                 or "").lower())
+    resultat.sort(key=_cle_tri_serveur)
     return _json({"guilds": resultat,
                   "invite_url": lien_invitation(request.app["env"])})
 
