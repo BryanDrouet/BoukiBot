@@ -4283,7 +4283,7 @@ h1, h2, h3, h4, p, ul, ol, figure { margin:0; }
 [hidden] { display:none !important; }
 html { scroll-behavior:smooth; }
 /* Défilement fluide uniformisé sur les zones défilantes (sauf saisie). */
-.tableau-conteneur, .selecteur-liste, .liste-options, .panneau-emojis,
+.tableau-conteneur, .selecteur-liste, .liste-options, .panneau-emojis-contenu,
 .liste-repli, .onglets-contenu, .rail-contenu,
 #liste-items, #liste-salaires {
   scroll-behavior:smooth; }
@@ -4559,7 +4559,7 @@ tbody tr:hover { background:var(--panneau2); }
    bordure transparente ; la piste s'arrête avant les coins arrondis
    des panneaux pour ne jamais les traverser. */
 html, textarea, .tableau-conteneur, .selecteur-liste,
-.liste-options, .panneau-emojis, .liste-repli,
+.liste-options, .panneau-emojis-contenu, .liste-repli,
   .onglets-contenu, .rail-contenu,
 #liste-items, #liste-salaires {
   scrollbar-width:none; -ms-overflow-style:none;
@@ -4568,25 +4568,25 @@ html::-webkit-scrollbar, textarea::-webkit-scrollbar,
 .tableau-conteneur::-webkit-scrollbar,
 .selecteur-liste::-webkit-scrollbar,
 .liste-options::-webkit-scrollbar,
-.panneau-emojis::-webkit-scrollbar, .liste-repli::-webkit-scrollbar,
+.panneau-emojis-contenu::-webkit-scrollbar, .liste-repli::-webkit-scrollbar,
 .onglets-contenu::-webkit-scrollbar,
   .rail-contenu::-webkit-scrollbar {
   width:0; height:0; display:none; }
 @media (hover:hover) and (pointer:fine) {
   html, textarea, .tableau-conteneur, .selecteur-liste,
-  .liste-options, .panneau-emojis, .liste-repli,
+  .liste-options, .panneau-emojis-contenu, .liste-repli,
     .onglets-contenu, .rail-contenu {
     scrollbar-width:thin;
     scrollbar-color:var(--scrollbar-pouce) transparent; }
   /* Gouttière réservée : le contenu ne saute pas quand la barre
      apparaît, et reste espacé d'elle. */
-  textarea, .selecteur-liste, .liste-options, .panneau-emojis,
+  textarea, .selecteur-liste, .liste-options, .panneau-emojis-contenu,
   .liste-repli, .onglets-contenu { scrollbar-gutter:stable; }
   html::-webkit-scrollbar, textarea::-webkit-scrollbar,
   .tableau-conteneur::-webkit-scrollbar,
   .selecteur-liste::-webkit-scrollbar,
   .liste-options::-webkit-scrollbar,
-  .panneau-emojis::-webkit-scrollbar, .liste-repli::-webkit-scrollbar,
+  .panneau-emojis-contenu::-webkit-scrollbar, .liste-repli::-webkit-scrollbar,
   .onglets-contenu::-webkit-scrollbar,
   .rail-contenu::-webkit-scrollbar {
     width:var(--scrollbar-epaisseur);
@@ -4595,7 +4595,7 @@ html::-webkit-scrollbar, textarea::-webkit-scrollbar,
   .tableau-conteneur::-webkit-scrollbar-track,
   .selecteur-liste::-webkit-scrollbar-track,
   .liste-options::-webkit-scrollbar-track,
-  .panneau-emojis::-webkit-scrollbar-track,
+  .panneau-emojis-contenu::-webkit-scrollbar-track,
   .liste-repli::-webkit-scrollbar-track,
   .onglets-contenu::-webkit-scrollbar-track,
   .rail-contenu::-webkit-scrollbar-track {
@@ -4604,7 +4604,7 @@ html::-webkit-scrollbar, textarea::-webkit-scrollbar,
   textarea::-webkit-scrollbar-track,
   .selecteur-liste::-webkit-scrollbar-track,
   .liste-options::-webkit-scrollbar-track,
-  .panneau-emojis::-webkit-scrollbar-track,
+  .panneau-emojis-contenu::-webkit-scrollbar-track,
   .liste-repli::-webkit-scrollbar-track,
   .onglets-contenu::-webkit-scrollbar-track {
     margin-block:var(--rayon-m); }
@@ -4615,7 +4615,7 @@ html::-webkit-scrollbar, textarea::-webkit-scrollbar,
   .tableau-conteneur::-webkit-scrollbar-thumb,
   .selecteur-liste::-webkit-scrollbar-thumb,
   .liste-options::-webkit-scrollbar-thumb,
-  .panneau-emojis::-webkit-scrollbar-thumb,
+  .panneau-emojis-contenu::-webkit-scrollbar-thumb,
   .liste-repli::-webkit-scrollbar-thumb,
   .onglets-contenu::-webkit-scrollbar-thumb,
   .rail-contenu::-webkit-scrollbar-thumb {
@@ -4627,7 +4627,7 @@ html::-webkit-scrollbar, textarea::-webkit-scrollbar,
   .tableau-conteneur::-webkit-scrollbar-thumb:hover,
   .selecteur-liste::-webkit-scrollbar-thumb:hover,
   .liste-options::-webkit-scrollbar-thumb:hover,
-  .panneau-emojis::-webkit-scrollbar-thumb:hover,
+  .panneau-emojis-contenu::-webkit-scrollbar-thumb:hover,
   .liste-repli::-webkit-scrollbar-thumb:hover,
   .onglets-contenu::-webkit-scrollbar-thumb:hover,
   .rail-contenu::-webkit-scrollbar-thumb:hover {
@@ -4637,7 +4637,7 @@ html::-webkit-scrollbar, textarea::-webkit-scrollbar,
   .tableau-conteneur::-webkit-scrollbar-corner,
   .selecteur-liste::-webkit-scrollbar-corner,
   .liste-options::-webkit-scrollbar-corner,
-  .panneau-emojis::-webkit-scrollbar-corner,
+  .panneau-emojis-contenu::-webkit-scrollbar-corner,
   .liste-repli::-webkit-scrollbar-corner,
   .onglets-contenu::-webkit-scrollbar-corner,
   .rail-contenu::-webkit-scrollbar-corner {
@@ -4814,12 +4814,19 @@ html::-webkit-scrollbar, textarea::-webkit-scrollbar,
   height:var(--cible);
   font-size:var(--texte-l); }
 .apercu-emoji img { width:28px; height:28px; object-fit:contain; }
-.panneau-emojis { position:fixed; z-index:47;
-  width:min(22rem,calc(100vw - 2rem)); max-height:var(--menu-hauteur);
-  overflow-y:auto; display:flex; flex-direction:column;
-  gap:var(--espace-3); padding:var(--espace-3);
+.panneau-emojis { position:fixed; z-index:49;
+  width:calc(100vw - 1rem); max-width:72rem;
+  max-height:calc(100dvh - 1rem);
+  overflow:hidden; display:flex; flex-direction:column;
   background:var(--panneau); border:1px solid var(--bord-fort);
   border-radius:var(--rayon-m); box-shadow:var(--ombre); }
+.panneau-emojis-entete { flex:none; padding:var(--espace-3)
+  var(--espace-3) var(--espace-2); }
+.panneau-emojis-entete input { width:100%; min-height:var(--cible); }
+.panneau-emojis-contenu { flex:1; min-height:0; overflow-y:auto;
+  overscroll-behavior:contain; display:flex; flex-direction:column;
+  gap:var(--espace-3); padding:var(--espace-1) var(--espace-3)
+  var(--espace-3); scroll-padding-block:var(--espace-3); }
 .panneau-emojis[hidden] { display:none; }
 .panneau-emojis h3 { color:var(--muet); font-size:var(--texte-xs);
   text-transform:uppercase; letter-spacing:.04em; }
@@ -4858,7 +4865,7 @@ html::-webkit-scrollbar, textarea::-webkit-scrollbar,
 }
 @media (prefers-reduced-motion: reduce) {
   html, .tableau-conteneur, .selecteur-liste, .liste-options,
-  .panneau-emojis, .liste-repli, .onglets-contenu, .rail-contenu,
+  .panneau-emojis-contenu, .liste-repli, .onglets-contenu, .rail-contenu,
   #liste-items, #liste-salaires { scroll-behavior:auto; }
   *, *::before, *::after { animation:none !important;
     transition:none !important; }
@@ -5694,8 +5701,8 @@ def _page_html(nom_bot, icone, langue="fr", chemin="/"):
           <label class="case" for="cfg-mod-jeux"><input type="checkbox" id="cfg-mod-jeux"> {t('web.config.module_jeux')}</label>
           </div></details>
         <div class="barre-enregistrer" id="barre-enregistrer-config" hidden>
-          <span class="etat-modifie" id="config-modifiee" hidden>{_t_html('web.admin.config_modifiee', langue, ('Modifications non enregistrées', 'Unsaved changes'))}</span>
-          <button class="bouton principal" type="submit">{t('web.config.enregistrer')}</button>
+          <span class="etat-modifie" id="config-modifiee" hidden>{_t_html('web.admin.config_modifiee', langue, ('Non enregistré', 'Unsaved'))}</span>
+          <button class="bouton principal" type="submit" aria-label="{t('web.config.enregistrer')}">{t('web.enregistrer')}</button>
         </div>
       </form>
     </div>
@@ -6268,6 +6275,28 @@ th:last-child, td:last-child { padding-right:0; }
    toute la largeur (mobile comme desktop). */
 .rail[hidden] { display:none; }
 .coquille.sans-rail { grid-template-columns:minmax(0,1fr); }
+/* Configuration : barre de sauvegarde compacte sous le pouce,
+   jamais sous le bouton info (place réservée à droite, à gauche
+   en RTL), bouton sur une ligne, menus au-dessus d'elle. */
+html { scroll-padding-bottom:calc(var(--cible) + var(--espace-6)); }
+.barre-enregistrer { bottom:var(--gouttiere); z-index:40;
+  width:calc(100% - var(--cible) - var(--espace-3));
+  margin-inline-end:calc(var(--cible) + var(--espace-3));
+  justify-content:space-between; gap:var(--espace-2); }
+.barre-enregistrer .bouton { flex:none; width:auto;
+  white-space:nowrap; }
+.barre-enregistrer .etat-modifie { min-width:0; overflow:hidden;
+  text-overflow:ellipsis; }
+/* Scrolls imbriqués : le doigt n'est jamais piégé. Les listes de
+   la page chaînent vers le défilement principal en bout de course,
+   les barres horizontales ne capturent que l'axe horizontal ;
+   seuls les menus/panneaux en superposition contiennent. */
+html, #liste-items, #liste-salaires, .tableau-conteneur {
+  overscroll-behavior:auto; }
+.rail-contenu, .onglets-contenu, .selecteur-boite {
+  overscroll-behavior-x:contain; overscroll-behavior-y:auto; }
+.selecteur-liste, .liste-options {
+  overscroll-behavior:contain; }
 """
 
 _CSS = _CSS_BASE + _CSS_SPECIFIQUE
@@ -6571,8 +6600,13 @@ function rendreListe(sel) {
   document.dispatchEvent(new CustomEvent("bouki:menu-ouvert",
     { detail: sel.cible }));
   const rectSel = sel.boite.getBoundingClientRect();
-  sel.liste.classList.toggle("vers-haut",
-    window.innerHeight - rectSel.bottom < 260 && rectSel.top > 260);
+  const dispoBasSel = window.innerHeight - rectSel.bottom - 12;
+  const dispoHautSel = rectSel.top - 12;
+  const versHautSel = dispoBasSel < 288 && dispoHautSel > dispoBasSel;
+  sel.liste.classList.toggle("vers-haut", versHautSel);
+  sel.liste.style.maxHeight = Math.max(120, Math.min(288,
+    window.innerHeight * 0.6,
+    versHautSel ? dispoHautSel : dispoBasSel)) + "px";
   sel.liste.hidden = false;
   sel.recherche.setAttribute("aria-expanded", "true");
   if (sel.actif >= sel.visibles.length) sel.actif = sel.visibles.length - 1;
@@ -7716,6 +7750,8 @@ const EMOJIS_NATIFS = [
   ["Nature et divers", "🌿 🍀 🌙 ☀️ ❄️ 🐺 🦊 🐱 🐶 🍕 🍺 ⚽ 🎮 🎵"],
 ];
 let panneauEmojis = null;
+let contenuEmojis = null;
+let boutonEmojiActif = null;
 let cibleEmoji = null;
 function apercuEmoji(champ) {
   const zone = champ.parentElement.querySelector(".apercu-emoji");
@@ -7741,20 +7777,7 @@ function fermerPanneauEmojis() {
 }
 function rendrePanneauEmojis(filtre) {
   const q = normaliserTexte(filtre || "");
-  panneauEmojis.replaceChildren();
-  const recherche = el("input", null, "recherche-emojis");
-  recherche.type = "search";
-  recherche.placeholder = T("Rechercher un emoji…", "Search emojis…");
-  recherche.value = filtre || "";
-  recherche.setAttribute("aria-label", recherche.placeholder);
-  recherche.addEventListener("input", () => {
-    rendrePanneauEmojis(recherche.value);
-    const nouveau = panneauEmojis.querySelector(".recherche-emojis");
-    nouveau.focus();
-    nouveau.setSelectionRange(nouveau.value.length,
-                              nouveau.value.length);
-  });
-  panneauEmojis.appendChild(recherche);
+  contenuEmojis.replaceChildren();
   const choisir = (valeur) => {
     cibleEmoji.value = valeur;
     apercuEmoji(cibleEmoji);
@@ -7766,7 +7789,7 @@ function rendrePanneauEmojis(filtre) {
   const persos = ((etat.structure || {}).emojis || []).filter((e) =>
     !q || normaliserTexte(e.name).includes(q));
   if (persos.length) {
-    panneauEmojis.appendChild(el("h3",
+    contenuEmojis.appendChild(el("h3",
       T("Emojis du serveur", "Server emojis")));
     const grille = el("div", null, "grille-emojis");
     for (const emoji of persos) {
@@ -7785,13 +7808,13 @@ function rendrePanneauEmojis(filtre) {
         emoji.id + ">"));
       grille.appendChild(bouton);
     }
-    panneauEmojis.appendChild(grille);
+    contenuEmojis.appendChild(grille);
   }
   for (const [categorie, liste] of EMOJIS_NATIFS) {
     const emojis = liste.split(" ").filter((e) => !q ||
       normaliserTexte(categorie).includes(q));
     if (!emojis.length) continue;
-    panneauEmojis.appendChild(el("h3", categorie));
+    contenuEmojis.appendChild(el("h3", categorie));
     const grille = el("div", null, "grille-emojis");
     for (const emoji of emojis) {
       const bouton = el("button", emoji);
@@ -7800,19 +7823,54 @@ function rendrePanneauEmojis(filtre) {
       bouton.addEventListener("click", () => choisir(emoji));
       grille.appendChild(bouton);
     }
-    panneauEmojis.appendChild(grille);
+    contenuEmojis.appendChild(grille);
   }
-  if (panneauEmojis.children.length === 1) {
-    panneauEmojis.appendChild(el("p",
+  if (!contenuEmojis.children.length) {
+    contenuEmojis.appendChild(el("p",
       T("Aucun emoji ne correspond.", "No emoji matches."),
       "etat-vide"));
   }
+}
+function positionnerPanneauEmojis(bouton) {
+  // Panneau entier dans l'écran, qui prend tout l'espace
+  // possible : pleine largeur (marges minimales, plafond
+  // desktop centré) et toute la hauteur du côté le plus libre.
+  // En bas, la place de la barre de sauvegarde et du bouton
+  // info est réservée : aucune superposition avec eux.
+  const marge = 8, ecart = 6, reserveBas = 76;
+  const rect = bouton.getBoundingClientRect();
+  panneauEmojis.hidden = false;
+  const largeur = Math.min(window.innerWidth - 2 * marge, 1152);
+  panneauEmojis.style.width = largeur + "px";
+  panneauEmojis.style.left =
+    ((window.innerWidth - largeur) / 2) + "px";
+  const dispoBas = window.innerHeight - rect.bottom - ecart
+    - reserveBas;
+  const dispoHaut = rect.top - ecart - marge;
+  const versHaut = dispoHaut > dispoBas;
+  const hauteur = Math.max(120, versHaut ? dispoHaut : dispoBas);
+  panneauEmojis.style.height = hauteur + "px";
+  panneauEmojis.style.maxHeight = hauteur + "px";
+  panneauEmojis.style.top = (versHaut
+    ? Math.max(marge, rect.top - ecart - hauteur)
+    : rect.bottom + ecart) + "px";
+  if (window.BoukiFondu) window.BoukiFondu.maj(contenuEmojis);
 }
 function brancherEmojis() {
   panneauEmojis = el("div", null, "panneau-emojis");
   panneauEmojis.setAttribute("role", "dialog");
   panneauEmojis.setAttribute("aria-label",
     T("Choisir un emoji", "Choose an emoji"));
+  const entete = el("div", null, "panneau-emojis-entete");
+  const recherche = el("input", null, "recherche-emojis");
+  recherche.type = "search";
+  recherche.placeholder = T("Rechercher un emoji…", "Search emojis…");
+  recherche.setAttribute("aria-label", recherche.placeholder);
+  recherche.addEventListener("input", () =>
+    rendrePanneauEmojis(recherche.value));
+  entete.appendChild(recherche);
+  contenuEmojis = el("div", null, "panneau-emojis-contenu");
+  panneauEmojis.append(entete, contenuEmojis);
   panneauEmojis.hidden = true;
   document.body.appendChild(panneauEmojis);
   document.querySelectorAll("[data-emoji-cible]").forEach((bouton) => {
@@ -7829,21 +7887,19 @@ function brancherEmojis() {
       fermerPanneauEmojis();
       if (dejaOuvert) return;
       cibleEmoji = champ;
+      boutonEmojiActif = bouton;
       document.dispatchEvent(new CustomEvent("bouki:menu-ouvert",
         { detail: "emojis" }));
+      panneauEmojis.querySelector(".recherche-emojis").value = "";
       rendrePanneauEmojis("");
-      const rect = bouton.getBoundingClientRect();
-      panneauEmojis.hidden = false;
-      const hauteur = panneauEmojis.offsetHeight;
-      const versHaut = window.innerHeight - rect.bottom < hauteur + 12
-        && rect.top > hauteur + 12;
-      panneauEmojis.style.top = (versHaut
-        ? rect.top - hauteur - 6 : rect.bottom + 6) + "px";
-      panneauEmojis.style.left = Math.max(8, Math.min(
-        rect.right - panneauEmojis.offsetWidth,
-        window.innerWidth - panneauEmojis.offsetWidth - 8)) + "px";
+      positionnerPanneauEmojis(bouton);
       bouton.setAttribute("aria-expanded", "true");
-      panneauEmojis.querySelector(".recherche-emojis").focus();
+      // Pas de focus auto au tactile : le clavier ne doit pas
+      // surgir ni faire sauter la page à l'ouverture.
+      if (window.matchMedia("(hover:hover) and (pointer:fine)")
+          .matches) {
+        panneauEmojis.querySelector(".recherche-emojis").focus();
+      }
       // Emojis du serveur récupérés en direct via l'API Discord.
       if (etat.serveurId) {
         chargerStructure().then(() => {
@@ -7851,6 +7907,9 @@ function brancherEmojis() {
             const q = panneauEmojis.querySelector(
               ".recherche-emojis").value;
             rendrePanneauEmojis(q);
+            if (boutonEmojiActif) {
+              positionnerPanneauEmojis(boutonEmojiActif);
+            }
           }
         }).catch(() => {});
       }
@@ -7869,6 +7928,17 @@ function brancherEmojis() {
   document.addEventListener("bouki:menu-ouvert", (e) => {
     if (e.detail !== "emojis") fermerPanneauEmojis();
   });
+  // Panneau fixe : si la page défile ou change de taille, il ne
+  // doit pas rester détaché de son champ ; le scroll interne au
+  // panneau, lui, ne ferme rien.
+  window.addEventListener("scroll", (e) => {
+    if (!panneauEmojis.hidden &&
+        !(e.target instanceof Node &&
+          panneauEmojis.contains(e.target))) {
+      fermerPanneauEmojis();
+    }
+  }, { capture: true, passive: true });
+  window.addEventListener("resize", () => fermerPanneauEmojis());
 }
 function majApercusEmojis() {
   document.querySelectorAll("[data-emoji-cible]").forEach((bouton) =>
@@ -8583,8 +8653,13 @@ window.BoukiListes = (() => {
       { detail: "liste" }));
     fermerToutes(liste);
     const rect = liste.bouton.getBoundingClientRect();
-    liste.options.classList.toggle("vers-haut",
-      window.innerHeight - rect.bottom < 260 && rect.top > 260);
+    const dispoBas = window.innerHeight - rect.bottom - 12;
+    const dispoHaut = rect.top - 12;
+    const versHaut = dispoBas < 288 && dispoHaut > dispoBas;
+    liste.options.classList.toggle("vers-haut", versHaut);
+    liste.options.style.maxHeight = Math.max(120, Math.min(288,
+      window.innerHeight * 0.6,
+      versHaut ? dispoHaut : dispoBas)) + "px";
     liste.options.hidden = false;
     liste.bouton.setAttribute("aria-expanded", "true");
     const opts = options(liste);
@@ -8703,7 +8778,7 @@ window.BoukiListes = (() => {
 window.BoukiFondu = (() => {
   const SELECTEUR = ".liste-repli, .rail-contenu, " +
     ".onglets-contenu, " +
-    ".selecteur-liste, .liste-options, .panneau-emojis, " +
+    ".selecteur-liste, .liste-options, .panneau-emojis-contenu, " +
     ".selecteur-boite, .tableau-conteneur, " +
     "#liste-items, #liste-salaires";
   const zones = new Set();
