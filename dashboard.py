@@ -6201,6 +6201,78 @@ label.case.maitre { margin:0; }
     grid-template-columns:minmax(0,1fr) minmax(260px,380px); }
   .apercu-discord { position:sticky; top:5.5rem; }
 }
+
+/* Espacements uniformisés du dashboard : une seule gouttière
+   latérale (en-tête aligné sur le contenu), un seul écart entre
+   blocs (16 px mobile, 20 px desktop), un seul padding de carte.
+   Les titres de section respirent : séparation renforcée avant,
+   écart resserré avec leur propre contenu. */
+:root { --gouttiere:var(--espace-4); --gap-bloc:var(--espace-4);
+  --padding-carte:var(--espace-4); }
+main { padding:var(--gap-bloc) var(--gouttiere)
+  calc(var(--espace-9) + var(--espace-4)); }
+.barre { padding-inline:var(--gouttiere); }
+.bouton-info { right:var(--gouttiere); bottom:var(--gouttiere); }
+[dir="rtl"] .bouton-info { right:auto; left:var(--gouttiere); }
+.coquille, .zone-panel, .disposition, .avec-apercu,
+#vue-serveurs, #vue-dashboard, #vue-compte, .panneau, .panneaux {
+  gap:var(--gap-bloc); }
+.grille { gap:var(--espace-4); }
+.carte { padding:var(--padding-carte); gap:var(--espace-4); }
+.serveur { padding:var(--padding-carte); }
+.serveur > span:last-child { gap:var(--espace-1); }
+#bloc-sans-bot { display:flex; flex-direction:column;
+  gap:var(--espace-3); margin-top:var(--espace-2); }
+#bloc-sans-bot[hidden] { display:none; }
+#titre-serveurs, #nom-serveur, #titre-compte {
+  font-size:1.5rem; line-height:1.25; }
+.carte h3, #bloc-sans-bot h3 { font-size:var(--texte-l);
+  line-height:1.25; }
+.rail-contenu { padding:var(--espace-2) var(--espace-4);
+  scroll-padding-inline:var(--espace-4); }
+.onglets-contenu { padding:var(--espace-2) var(--espace-4);
+  scroll-padding-inline:var(--espace-4); }
+.entete-module { gap:var(--espace-3); }
+.centre { margin:0 auto; }
+.profil-compte, .confirmation { gap:var(--espace-4); }
+.section-repliable { padding-inline:var(--padding-carte); }
+#liste-modules { display:flex; flex-direction:column;
+  gap:var(--espace-4); }
+.module + .module { margin-top:0; }
+.liste li { padding:var(--espace-2) 0; gap:var(--espace-3); }
+.liste li:first-child { padding-top:0; }
+.liste li:last-child { padding-bottom:0; border-bottom:0; }
+th, td { padding:var(--espace-2) var(--espace-3); }
+th:first-child, td:first-child { padding-left:0; }
+th:last-child, td:last-child { padding-right:0; }
+.barre-enregistrer { bottom:var(--espace-4); }
+.barre-enregistrer .etat-modifie { padding-left:var(--espace-2); }
+@media (min-width:721px) {
+  :root { --gouttiere:var(--espace-6);
+    --padding-carte:var(--espace-5); }
+  /* En-tête aligné sur la colonne de contenu centrée. */
+  .barre { padding-inline:max(var(--gouttiere),
+    calc((100% - var(--largeur-dashboard)) / 2 + var(--gouttiere))); }
+  .centre { margin:0 auto; }
+}
+@media (min-width:861px) {
+  :root { --gap-bloc:var(--espace-5); }
+  /* Rail et onglets collants : en-tête (61 px) + écart de bloc. */
+  .rail, .onglets { top:calc(3.8125rem + var(--gap-bloc));
+    max-height:calc(100dvh - 3.8125rem - var(--gap-bloc)
+      - var(--espace-5)); }
+  .rail-contenu { padding:var(--espace-3) var(--espace-2);
+    align-items:center; scroll-padding-block:var(--espace-3);
+    scroll-padding-inline:0; }
+  .rail-liste { align-items:center; }
+  .onglets-contenu { padding:var(--espace-3);
+    scroll-padding-block:var(--espace-3);
+    scroll-padding-inline:0; }
+  .onglets button { padding-inline:var(--espace-3); }
+}
+@media (min-width:1021px) {
+  .apercu-discord { top:calc(3.8125rem + var(--gap-bloc)); }
+}
 """
 
 _CSS = _CSS_BASE + _CSS_SPECIFIQUE
