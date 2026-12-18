@@ -5,6 +5,8 @@ Pages servies via aiohttp TestClient (aucun réseau, aucun secret),
 dans le style de tests/test_dashboard.py.
 
 """
+import glob
+import json
 import os
 import re
 import sys
@@ -152,7 +154,9 @@ class TestPagesServies(unittest.IsolatedAsyncioTestCase):
         self.assertIn('aria-controls="onglet-configuration"', texte)
         self.assertIn('role="tabpanel"', texte)
         self.assertIn('aria-labelledby="onglet-btn-configuration"', texte)
-        self.assertNotIn('id="cfg-mode-etiquette"', texte)
+        self.assertIn('id="cfg-mode-etiquette"', texte)
+        self.assertIn('id="cfg-mode"', texte)
+        self.assertIn('id="cfg-mode-aide"', texte)
         self.assertIn('id="mes-donnees-serveur-etiquette"', texte)
         self.assertIn('<label for="annonce-message">', texte)
         self.assertIn('scope="col"', texte)
@@ -161,6 +165,57 @@ class TestPagesServies(unittest.IsolatedAsyncioTestCase):
         self.assertIn('id="chargement" class="etat-chargement" '
                       'role="status"', texte)
         self.assertIn('aria-label="Fermer le message"', texte)
+
+    async def test_texte_principal_secondaire_une_ligne(self):
+        # Modèle Bryan : principal clair, secondaire d'une ligne max.
+        for css in (d._CSS, d._CSS_PUBLIC, d._CSS_LEGAL):
+            self.assertIn(".texte-principal", css)
+            self.assertIn(".texte-secondaire", css)
+            self.assertIn("text-overflow:ellipsis", css)
+            self.assertIn("white-space:nowrap", css)
+        self.assertIn("form label", d._CSS)
+        self.assertIn("color:var(--texte)", d._CSS)
+
+        public = await self.get("/", "boukibot.example.com")
+        self.assertIn('class="accroche texte-secondaire"', public)
+        self.assertIn("Banque, boutique et jeux. Créé au Boukistan.",
+                      public)
+        self.assertIn('class="texte-secondaire"', public)
+        self.assertIn("grid-template-columns:auto minmax(0,1fr) auto",
+                      d._CSS_PUBLIC)
+
+        admin = await self.get("/", "admin-boukibot.example.com")
+        self.assertIn('class="muet texte-secondaire" id="cfg-mode-aide"',
+                      admin)
+        self.assertIn("Normal : MP. RP : serveur uniquement.", admin)
+        self.assertIn('class="texte-principal"', admin)
+
+        # Secondaires traduits assez courts pour une ligne en 390 px,
+        # parité des 13 catalogues conservée.
+        cles = (
+            "web.public.hero_accroche", "web.public.economie_texte",
+            "web.public.boutique_texte", "web.public.jeux_texte",
+            "web.public.perso_texte", "web.public.commandes_intro",
+            "web.public.panel_texte", "web.statut.latence_vide",
+            "web.admin.connexion_texte", "web.admin.mes_donnees_aide",
+            "web.admin.presence_aide", "web.config.mode_aide",
+            "web.admin.annonce_aide", "web.admin.modules_aide",
+            "web.admin.compte_brouillon", "web.admin.sous_titre",
+            "web.public.commande.admin_apercu",
+        )
+        catalogues = []
+        for chemin in sorted(glob.glob(os.path.join(
+                os.path.dirname(os.path.dirname(
+                    os.path.abspath(__file__))), "locales", "*.json"))):
+            with open(chemin, encoding="utf-8") as fichier:
+                catalogues.append((chemin, json.load(fichier)))
+        self.assertEqual(len(catalogues), 13)
+        self.assertTrue(all(set(c) == set(catalogues[0][1])
+                            for _, c in catalogues))
+        for chemin, catalogue in catalogues:
+            for cle in cles:
+                self.assertLessEqual(len(catalogue[cle]), 46,
+                                     (chemin, cle, catalogue[cle]))
 
     async def test_css_partage_motion_et_accessibilite(self):
         feuilles = (
@@ -236,7 +291,7 @@ class TestPagesServies(unittest.IsolatedAsyncioTestCase):
                          "/config serveur", "/donnees exporter"):
             self.assertIn(commande, texte)
         self.assertIn("client_id=", texte)
-        self.assertIn("client_id=000000000000000000",
+        self.assertIn("client_id=0000000000000000000",
                       d.lien_invitation({}))
         # Commandes : recherche simple + liste regroupée, sans JS ok.
         self.assertIn('id="saisie-commande"', texte)

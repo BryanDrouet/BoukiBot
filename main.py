@@ -2,6 +2,8 @@ import discord, json, locale, database, datetime, logging, sys, os, requests, da
 import rgpd
 import apercu as apercu_demo
 import anonymisation
+import mp_serveur
+from types import SimpleNamespace
 import statut as statut_bot
 from chemins_donnees import chemin_donnees, dossier_donnees
 from discord.ext.commands import AutoShardedBot
@@ -10,7 +12,7 @@ from datetime import datetime
 from config import *
 from announces import handle_command
 from guild_config import (get_config, set_config, module_actif,
-                          pluriel_monnaie, valider_monnaie)
+                          pluriel_monnaie, valider_monnaie, valider_mode)
 from presence_config import (charger_textes as charger_textes_presence,
                              enregistrer_textes as enregistrer_textes_presence,
                              est_serveur_historique)
@@ -115,8 +117,15 @@ async def transfer_money_to_vendor(vendeur_id, amount):
         print("Erreur lors du transfert d'argent au vendeur : " + anonymisation.rediger_texte(str(e)))
 
 async def get_user_input(message, default_spell=True):
-    print("En attente de la réponse de l'utilisateur.")
-    answer = await bot.wait_for("message", check=lambda response: response.author == message.author and response.channel == message.channel)
+    # Timeout : un assistant abandonné ne doit pas bloquer une tâche
+    # pour toujours (fuite mémoire + réponses captées des heures après).
+    try:
+        answer = await bot.wait_for(
+            "message", timeout=180,
+            check=lambda response: response.author == message.author
+            and response.channel == message.channel)
+    except asyncio.TimeoutError:
+        return "cancel"  # les appelants traitent déjà l'annulation
     answer = answer.content
     if default_spell:
         answer = answer.lower().strip()
@@ -455,7 +464,7 @@ async def on_ready():
 
     check_status = await db_handler.check_json()
 
-    if check_status == "error":
+    if isinstance(check_status, str) and check_status.startswith("error"):
         channel = bot.get_channel(log_channel)
         color = discord.Color.red()
         embed = discord.Embed(title=f"Erreur critique. Le fichier JSON est corrompu ou a des variables manquantes.\n\n", description=f"Contacte un administrateur ou supprimer la base de données JSON, mais faites une sauvegarde avant -\n", color=color)
@@ -790,16 +799,85 @@ async def on_message(message):
         await message.channel.send(_t(
             "Erreur. Tu as peut-être ouvert un simple/double guillement "
             "ou un < et ne l’avez pas fermé"))
+        return
     command = command_updated
     for param_index in range(len(command)):
         if param_index < len(param):
             param[param_index] = command[param_index]
 
+    if message.guild is None:
+        # MP : commandes éligibles rattachées au serveur normal choisi.
+        if command and command[0] in mp_serveur.COMMANDES_MP:
+            guild, membre, cfg, etat = mp_serveur.resoudre_serveur_mp(
+                bot, message.author.id)
+            if etat in ("ok", "auto"):
+                adaptateur = SimpleNamespace(
+                    author=membre, channel=message.channel, guild=guild,
+                    content=message.content, locale=None)
+                await executer_commande(command, param, adaptateur)
+                return
+            set_contexte_serveur(get_config(None))
+            if etat == "rp":
+                texte = _t(
+                    "**{serveur}** est en mode RP : les commandes se "
+                    "font sur le serveur, pas en message privé.",
+                    cle="core.mp.serveur_rp", serveur=guild.name)
+            elif etat == "choix_requis":
+                texte = _t(
+                    "Choisis d'abord ton serveur avec "
+                    "`/serveur choisir`, puis relance ta commande.",
+                    cle="core.mp.choix_requis")
+            elif etat == "parti":
+                texte = _t(
+                    "Tu n'es plus membre de **{serveur}** : choisis "
+                    "un autre serveur avec `/serveur choisir`.",
+                    cle="core.mp.plus_membre",
+                    serveur=guild.name if guild else "?")
+            else:
+                texte = _t(
+                    "Tu n'as aucun serveur en mode normal en commun "
+                    "avec le bot. Rejoins un serveur où le bot est "
+                    "présent, ou demande à ses gérants de passer en "
+                    "mode normal.", cle="core.mp.aucun_serveur")
+            await message.channel.send(f"{emoji_error}  " + texte)
+            return
+        set_contexte_serveur(get_config(None))
+        await message.channel.send(
+            f"{emoji_error}  " + _t(
+                "Cette commande s'utilise sur le serveur, pas en "
+                "message privé.",
+                cle="core.mp.commande_serveur_uniquement"))
+        return
     await executer_commande(command, param, message)
     await bot.process_commands(message)
 
 
 async def executer_commande(command, param, message):
+    """Garantie d'erreur : aucune commande ne plante en silence.
+
+    Toute exception de la logique est journalisée (pseudonymisée par
+    le filtre de logs, jamais de traceback affiché) et l'utilisateur
+    reçoit un message clair traduit. Les erreurs Discord d'envoi
+    (permissions, salon supprimé, rate limit) sont absorbées après
+    journalisation : réessayer en boucle aggraverait le rate limit.
+    """
+    try:
+        await _executer_commande_impl(command, param, message)
+    except discord.HTTPException as erreur:
+        logger.info(f"Erreur Discord pendant une commande : {erreur}")
+    except Exception:
+        logger.exception("Erreur pendant une commande")
+        try:
+            await message.channel.send(
+                f"{emoji_error}  " + _t(
+                    "Une erreur est survenue, réessaie ou contacte le "
+                    "staff.", cle="core.erreur_generique"))
+        except Exception as erreur_envoi:
+            logger.info(
+                f"Message d'erreur impossible à envoyer : {erreur_envoi}")
+
+
+async def _executer_commande_impl(command, param, message):
     """Logique partagée par les commandes préfixe et les slash commands.
 
     `command` est la liste des mots de la commande (command[0] = nom),
@@ -2690,6 +2768,8 @@ async def executer_commande(command, param, message):
             amount_used = param[2]
             try:
                 amount_used = int(amount_used)
+                if amount_used < 1:
+                    raise ValueError("quantité négative ou nulle")
             except:
                 color = discord_error_rgb_code
                 embed = discord.Embed(
@@ -3163,33 +3243,109 @@ async def executer_commande(command, param, message):
 # historiques (+balance, +deposit…) continuent de fonctionner.
 # ---------------------------------------------------------------------------
 
-from types import SimpleNamespace
 
 
-async def _slash(interaction, nom, params=()):
-    """Point d'entrée commun des slash commands."""
-    if interaction.guild is None:
+async def _refus_mp(interaction, texte):
+    await interaction.response.send_message(
+        f"{emoji_error}  " + texte, ephemeral=True)
+
+
+async def _resoudre_mp(interaction, serveur_cible=None):
+    """(guild, member, cfg) pour une commande MP, ou None après refus.
+
+    Cible ponctuelle (paramètre serveur) : ne change pas le choix
+    mémorisé. Sans cible : choix mémorisé, ou sélection automatique
+    s'il n'y a qu'un serveur normal commun. Mode et appartenance
+    revérifiés à chaque commande.
+    """
+    set_contexte_serveur(get_config(None),
+                         locale=getattr(interaction, "locale", None))
+    if serveur_cible:
+        guild, membre, cfg, etat = mp_serveur.resoudre_cible_mp(
+            bot, interaction.user.id, serveur_cible)
+    else:
+        guild, membre, cfg, etat = mp_serveur.resoudre_serveur_mp(
+            bot, interaction.user.id)
+    if etat in ("ok", "auto"):
+        return guild, membre, cfg
+    if etat == "rp":
+        await _refus_mp(interaction, _t(
+            "**{serveur}** est en mode RP : les commandes se font sur "
+            "le serveur, pas en message privé.",
+            cle="core.mp.serveur_rp", serveur=guild.name))
+    elif etat == "parti":
+        await _refus_mp(interaction, _t(
+            "Tu n'es plus membre de **{serveur}** : choisis un autre "
+            "serveur avec `/serveur choisir`.",
+            cle="core.mp.plus_membre",
+            serveur=guild.name if guild else "?"))
+    elif etat == "invalide":
+        await _refus_mp(interaction, _t(
+            "Ce serveur n'est pas disponible en message privé : "
+            "vérifie que tu en es toujours membre et que le bot y est "
+            "présent, puis choisis-en un avec `/serveur choisir`.",
+            cle="core.mp.serveur_invalide"))
+    elif etat == "choix_requis":
+        await _refus_mp(interaction, _t(
+            "Choisis d'abord ton serveur avec `/serveur choisir`, "
+            "puis relance ta commande.", cle="core.mp.choix_requis"))
+    else:  # aucun serveur normal commun
+        await _refus_mp(interaction, _t(
+            "Tu n'as aucun serveur en mode normal en commun avec le "
+            "bot. Rejoins un serveur où le bot est présent, ou "
+            "demande à ses gérants de passer en mode normal.",
+            cle="core.mp.aucun_serveur"))
+    return None
+
+
+async def _slash(interaction, nom, params=(), serveur_cible=None):
+    """Point d'entrée commun des slash commands.
+
+    Sur un serveur : comportement historique. En MP : seules les
+    commandes d'économie personnelle (mp_serveur.COMMANDES_MP) sont
+    acceptées, rattachées au serveur normal choisi ou ciblé ; le
+    serveur concerné est indiqué dans la réponse.
+    """
+    guild = interaction.guild
+    auteur = interaction.user
+    etiquette = None
+    if guild is None:
+        if nom not in mp_serveur.COMMANDES_MP:
+            set_contexte_serveur(
+                get_config(None),
+                locale=getattr(interaction, "locale", None))
+            await _refus_mp(interaction, _t(
+                "Cette commande s'utilise sur le serveur, pas en "
+                "message privé.",
+                cle="core.mp.commande_serveur_uniquement"))
+            return
+        resolu = await _resoudre_mp(interaction, serveur_cible)
+        if resolu is None:
+            return
+        guild, auteur, cfg = resolu
+        communs = [g for g, _m, _c in mp_serveur.serveurs_communs(
+            bot, interaction.user.id)]
+        etiquette = mp_serveur.etiquette_serveur(guild, communs)
         set_contexte_serveur(
-            get_config(None),
-            locale=getattr(interaction, "locale", None))
-        await interaction.response.send_message(
-            f"{emoji_error}  " + _t(
-                "Les commandes de {nom} s'utilisent sur un serveur, pas "
-                "en message privé.", cle="core.commandes_serveur_uniquement",
-                nom=nom_bot),
-            ephemeral=True)
-        return
-    _contexte_interaction(interaction)
+            cfg, guild.name, locale=getattr(interaction, "locale", None))
+    else:
+        _contexte_interaction(interaction)
     await interaction.response.defer()
     param = [nom] + [str(x) for x in params]
     param += ["none"] * (4 - len(param))
 
     async def logique(salon):
         message = SimpleNamespace(
-            author=interaction.user, channel=salon,
-            guild=interaction.guild, content="",
+            author=auteur, channel=salon,
+            guild=guild, content="",
             locale=getattr(interaction, "locale", None))
         await executer_commande([nom], param, message)
+
+    attribution = _attribution(interaction, nom)
+    if etiquette:
+        attribution += "\n-# 🏠 " + _t(
+            "Serveur : **{serveur}**", cle="core.mp.serveur_concerne",
+            serveur=etiquette)
 
     # Le message d'origine n'est plus supprimé : le premier envoi
     # de la logique devient la réponse à l'interaction, préfixé
@@ -3197,7 +3353,7 @@ async def _slash(interaction, nom, params=()):
     # ou en cas d'erreur, la réponse est quand même garantie.
     await executer_slash_public(
         interaction, interaction.channel,
-        _attribution(interaction, nom), logique,
+        attribution, logique,
         texte_erreur=f"{emoji_error}  " + _t(
             "Une erreur est survenue, réessaie ou contacte le staff.",
             cle="core.erreur_generique"),
@@ -3239,9 +3395,39 @@ async def on_app_command_error(interaction, error):
     await repondre_erreur(interaction, message, logger=logger)
 
 
+async def _autocomplete_serveur_mp(interaction, current):
+    """Serveurs normaux communs uniquement, homonymes désambiguïsés."""
+    try:
+        normaux = mp_serveur.serveurs_normaux(bot, interaction.user.id)
+        communs = [g for g, _m, _c in mp_serveur.serveurs_communs(
+            bot, interaction.user.id)]
+    except Exception:
+        return []
+    choix = []
+    for guild, _membre, _cfg in normaux:
+        etiquette = mp_serveur.etiquette_serveur(guild, communs)
+        if current.lower() in etiquette.lower():
+            choix.append(app_commands.Choice(
+                name=etiquette[:100], value=str(guild.id)))
+    return choix[:25]
+
+
 async def _autocomplete_item(interaction, current):
     try:
-        database.set_current_guild(interaction.guild_id)
+        guild_id = interaction.guild_id
+        if guild_id is None:
+            cible = getattr(interaction.namespace, "serveur", None)
+            if cible:
+                guild, _m, _c, etat = mp_serveur.resoudre_cible_mp(
+                    bot, interaction.user.id, cible)
+                guild_id = guild.id if etat == "ok" else None
+            else:
+                guild, _m, _c, etat = mp_serveur.resoudre_serveur_mp(
+                    bot, interaction.user.id)
+                guild_id = guild.id if etat in ("ok", "auto") else None
+        if guild_id is None:
+            return []
+        database.set_current_guild(guild_id)
         items = db_handler._load_json().get("items", [])
     except Exception:
         return []
@@ -3273,16 +3459,139 @@ groupe_config = app_commands.Group(
     default_permissions=discord.Permissions(administrator=True))
 groupe_donnees = app_commands.Group(
     name="donnees", description="🔐 Tes données personnelles (export, suppression)")
+groupe_serveur = app_commands.Group(
+    name="serveur",
+    description="🏠 Serveur utilisé pour tes commandes en message privé")
 for _groupe in (groupe_banque, groupe_boutique, groupe_salaire,
-                groupe_annonce, groupe_admin, groupe_config, groupe_donnees):
+                groupe_annonce, groupe_admin, groupe_config, groupe_donnees,
+                groupe_serveur):
     bot.tree.add_command(_groupe)
+
+
+class ChoixServeurMpView(discord.ui.View):
+    """Menu déroulant des serveurs normaux communs (MP)."""
+
+    def __init__(self, auteur_id, normaux, communs, choix_actuel):
+        super().__init__(timeout=180)
+        self.auteur_id = auteur_id
+        options = []
+        for guild, _membre, _cfg in normaux[:25]:
+            options.append(discord.SelectOption(
+                label=mp_serveur.etiquette_serveur(guild, communs)[:100],
+                value=str(guild.id),
+                default=str(guild.id) == str(choix_actuel)))
+        select = discord.ui.Select(
+            placeholder=_t(
+                "Choisis le serveur à utiliser pour tes commandes "
+                "en message privé :", cle="core.mp.choisir_serveur"),
+            options=options, min_values=1, max_values=1)
+        select.callback = self._choisi
+        self.add_item(select)
+
+    async def interaction_check(self, interaction):
+        return interaction.user.id == self.auteur_id
+
+    async def _choisi(self, interaction):
+        guild_id = self.children[0].values[0]
+        guild, _membre, _cfg, etat = mp_serveur.resoudre_cible_mp(
+            bot, interaction.user.id, guild_id)
+        if etat != "ok":
+            await interaction.response.send_message(
+                f"{emoji_error}  " + _t(
+                    "Ce serveur n'est pas disponible en message privé : "
+                    "vérifie que tu en es toujours membre et que le bot "
+                    "y est présent, puis choisis-en un avec "
+                    "`/serveur choisir`.",
+                    cle="core.mp.serveur_invalide"),
+                ephemeral=True)
+            return
+        mp_serveur.choisir_serveur(interaction.user.id, guild.id)
+        communs = [g for g, _m, _c in mp_serveur.serveurs_communs(
+            bot, interaction.user.id)]
+        await interaction.response.edit_message(
+            content="✅ " + _t(
+                "Serveur choisi pour tes commandes en message privé : "
+                "**{serveur}**.", cle="core.mp.serveur_choisi",
+                serveur=mp_serveur.etiquette_serveur(guild, communs)),
+            view=None)
+
+
+@groupe_serveur.command(
+    name="choisir",
+    description="🏠 Choisir le serveur utilisé en message privé")
+@app_commands.describe(
+    serveur="Serveur à utiliser pour tes commandes en message privé")
+@app_commands.autocomplete(serveur=_autocomplete_serveur_mp)
+async def slash_serveur_choisir(interaction: discord.Interaction,
+                                serveur: str = None):
+    """Choix mémorisé du serveur MP (serveurs normaux communs)."""
+    set_contexte_serveur(get_config(None),
+                         locale=getattr(interaction, "locale", None))
+    if serveur:
+        guild, _membre, _cfg, etat = mp_serveur.resoudre_cible_mp(
+            bot, interaction.user.id, serveur)
+        if etat == "rp":
+            await _refus_mp(interaction, _t(
+                "**{serveur}** est en mode RP : les commandes se font "
+                "sur le serveur, pas en message privé.",
+                cle="core.mp.serveur_rp", serveur=guild.name))
+            return
+        if etat != "ok":
+            await _refus_mp(interaction, _t(
+                "Ce serveur n'est pas disponible en message privé : "
+                "vérifie que tu en es toujours membre et que le bot y "
+                "est présent, puis choisis-en un avec "
+                "`/serveur choisir`.",
+                cle="core.mp.serveur_invalide"))
+            return
+        mp_serveur.choisir_serveur(interaction.user.id, guild.id)
+        communs = [g for g, _m, _c in mp_serveur.serveurs_communs(
+            bot, interaction.user.id)]
+        await interaction.response.send_message(
+            "✅ " + _t(
+                "Serveur choisi pour tes commandes en message privé : "
+                "**{serveur}**.", cle="core.mp.serveur_choisi",
+                serveur=mp_serveur.etiquette_serveur(guild, communs)),
+            ephemeral=True)
+        return
+    normaux = mp_serveur.serveurs_normaux(bot, interaction.user.id)
+    if not normaux:
+        await _refus_mp(interaction, _t(
+            "Tu n'as aucun serveur en mode normal en commun avec le "
+            "bot. Rejoins un serveur où le bot est présent, ou "
+            "demande à ses gérants de passer en mode normal.",
+            cle="core.mp.aucun_serveur"))
+        return
+    communs = [g for g, _m, _c in mp_serveur.serveurs_communs(
+        bot, interaction.user.id)]
+    choix = mp_serveur.serveur_choisi(interaction.user.id)
+    lignes = []
+    if choix:
+        for guild, _membre, _cfg in normaux:
+            if str(guild.id) == choix:
+                lignes.append(_t(
+                    "Serveur actuel en message privé : **{serveur}**.",
+                    cle="core.mp.serveur_actuel",
+                    serveur=mp_serveur.etiquette_serveur(guild, communs)))
+    lignes.append(_t(
+        "Choisis le serveur à utiliser pour tes commandes en "
+        "message privé :", cle="core.mp.choisir_serveur"))
+    await interaction.response.send_message(
+        "\n".join(lignes),
+        view=ChoixServeurMpView(interaction.user.id, normaux, communs,
+                                choix),
+        ephemeral=True)
 
 
 # --- Accès direct : grand public très utilisé -----------------------------
 
 @bot.tree.command(name="help", description="📖 Aide et liste des commandes, par catégorie")
-async def slash_help(interaction: discord.Interaction):
-    await _slash(interaction, "help")
+@app_commands.describe(
+    serveur="Serveur ciblé en message privé (vide = serveur choisi "
+            "avec /serveur choisir)")
+@app_commands.autocomplete(serveur=_autocomplete_serveur_mp)
+async def slash_help(interaction: discord.Interaction, serveur: str = None):
+    await _slash(interaction, "help", serveur_cible=serveur)
 
 
 # --- Données personnelles (RGPD) -------------------------------------------
@@ -3292,9 +3601,10 @@ async def slash_help(interaction: discord.Interaction):
 class ConfirmationSuppressionDonnees(discord.ui.View):
     """Confirmation explicite avant suppression définitive des données."""
 
-    def __init__(self, auteur_id):
+    def __init__(self, auteur_id, guild_id=None):
         super().__init__(timeout=120)
         self.auteur_id = auteur_id
+        self.guild_id = guild_id
         self.message = None
         self.langue = langue_contexte()
         self.confirmer.label = _t("Supprimer définitivement")
@@ -3329,7 +3639,8 @@ class ConfirmationSuppressionDonnees(discord.ui.View):
         try:
             resume = await asyncio.to_thread(
                 rgpd.supprimer_donnees,
-                interaction.guild_id, interaction.user.id)
+                self.guild_id or interaction.guild_id,
+                interaction.user.id)
         except Exception as erreur:
             logger.info(f"RGPD : suppression impossible : {erreur}")
             await interaction.edit_original_response(
@@ -3365,19 +3676,28 @@ class ConfirmationSuppressionDonnees(discord.ui.View):
 @groupe_donnees.command(
     name="exporter",
     description="🔐 Exporter tes données personnelles de ce serveur (JSON)")
-async def slash_donnees_exporter(interaction: discord.Interaction):
-    _contexte_interaction(interaction)
+@app_commands.describe(
+    serveur="Serveur ciblé en message privé (vide = serveur choisi "
+            "avec /serveur choisir)")
+@app_commands.autocomplete(serveur=_autocomplete_serveur_mp)
+async def slash_donnees_exporter(interaction: discord.Interaction,
+                                 serveur: str = None):
+    guild_id = interaction.guild_id
+    nom_serveur = interaction.guild.name if interaction.guild else None
     if interaction.guild is None:
-        await interaction.response.send_message(
-            f"{emoji_error}  " + _t(
-                "Lance cette commande sur le serveur dont tu veux "
-                "exporter tes données, pas en message privé."),
-            ephemeral=True)
-        return
+        resolu = await _resoudre_mp(interaction, serveur)
+        if resolu is None:
+            return
+        guild, _membre, cfg = resolu
+        guild_id, nom_serveur = guild.id, guild.name
+        set_contexte_serveur(
+            cfg, nom_serveur, locale=getattr(interaction, "locale", None))
+    else:
+        _contexte_interaction(interaction)
     await interaction.response.defer(ephemeral=True)
     try:
         donnees = await asyncio.to_thread(
-            rgpd.exporter_donnees, interaction.guild_id, interaction.user.id)
+            rgpd.exporter_donnees, guild_id, interaction.user.id)
     except Exception as erreur:
         logger.info(f"RGPD : export impossible : {erreur}")
         await interaction.followup.send(
@@ -3388,7 +3708,7 @@ async def slash_donnees_exporter(interaction: discord.Interaction):
     fichier = discord.File(
         io.BytesIO(json.dumps(donnees, ensure_ascii=False, indent=2)
                    .encode("utf-8")),
-        filename=f"mes-donnees-boukibot-{interaction.guild_id}.json")
+        filename=f"mes-donnees-boukibot-{guild_id}.json")
     await interaction.followup.send(
         _t("🔐 Voici tes données personnelles pour **ce serveur** "
            "(compte économie : solde, inventaire, délais des activités) "
@@ -3401,15 +3721,23 @@ async def slash_donnees_exporter(interaction: discord.Interaction):
 @groupe_donnees.command(
     name="supprimer",
     description="🗑️ Supprimer définitivement tes données personnelles de ce serveur")
-async def slash_donnees_supprimer(interaction: discord.Interaction):
-    _contexte_interaction(interaction)
+@app_commands.describe(
+    serveur="Serveur ciblé en message privé (vide = serveur choisi "
+            "avec /serveur choisir)")
+@app_commands.autocomplete(serveur=_autocomplete_serveur_mp)
+async def slash_donnees_supprimer(interaction: discord.Interaction,
+                                  serveur: str = None):
+    guild_id = interaction.guild_id
     if interaction.guild is None:
-        await interaction.response.send_message(
-            f"{emoji_error}  " + _t(
-                "Lance cette commande sur le serveur dont tu veux "
-                "supprimer tes données, pas en message privé."),
-            ephemeral=True)
-        return
+        resolu = await _resoudre_mp(interaction, serveur)
+        if resolu is None:
+            return
+        guild, _membre, cfg = resolu
+        guild_id = guild.id
+        set_contexte_serveur(
+            cfg, guild.name, locale=getattr(interaction, "locale", None))
+    else:
+        _contexte_interaction(interaction)
     embed = creer_embed(
         "erreur", titre="🗑️ Supprimer tes données personnelles ?",
         description=(
@@ -3422,25 +3750,37 @@ async def slash_donnees_supprimer(interaction: discord.Interaction):
             "ce sont des messages Discord, le bot ne les stocke pas.\n"
             "Tu pourras recréer un compte de zéro en rejouant, par exemple "
             "avec `/work`."))
-    vue = ConfirmationSuppressionDonnees(interaction.user.id)
+    vue = ConfirmationSuppressionDonnees(interaction.user.id, guild_id)
     await interaction.response.send_message(
         embed=embed, view=vue, ephemeral=True)
     vue.message = await interaction.original_response()
 
 
 @bot.tree.command(name="work", description="🛠️ Travailler et gagner de l'argent")
-async def slash_work(interaction: discord.Interaction):
-    await _slash(interaction, "work")
+@app_commands.describe(
+    serveur="Serveur ciblé en message privé (vide = serveur choisi "
+            "avec /serveur choisir)")
+@app_commands.autocomplete(serveur=_autocomplete_serveur_mp)
+async def slash_work(interaction: discord.Interaction, serveur: str = None):
+    await _slash(interaction, "work", serveur_cible=serveur)
 
 
 @bot.tree.command(name="adventure", description="🧭 Partir à l'aventure, gain ou mésaventure")
-async def slash_adventure(interaction: discord.Interaction):
-    await _slash(interaction, "adventure")
+@app_commands.describe(
+    serveur="Serveur ciblé en message privé (vide = serveur choisi "
+            "avec /serveur choisir)")
+@app_commands.autocomplete(serveur=_autocomplete_serveur_mp)
+async def slash_adventure(interaction: discord.Interaction, serveur: str = None):
+    await _slash(interaction, "adventure", serveur_cible=serveur)
 
 
 @bot.tree.command(name="crime", description="🕶️ Commettre un crime (rôle mafieux)")
-async def slash_crime(interaction: discord.Interaction):
-    await _slash(interaction, "crime")
+@app_commands.describe(
+    serveur="Serveur ciblé en message privé (vide = serveur choisi "
+            "avec /serveur choisir)")
+@app_commands.autocomplete(serveur=_autocomplete_serveur_mp)
+async def slash_crime(interaction: discord.Interaction, serveur: str = None):
+    await _slash(interaction, "crime", serveur_cible=serveur)
 
 
 @bot.tree.command(name="rob", description="🕶️ Voler un membre (rôle mafieux)")
@@ -3450,20 +3790,32 @@ async def slash_rob(interaction: discord.Interaction, membre: discord.Member):
 
 
 @bot.tree.command(name="slut", description="🕶️ Travail de nuit (rôle mafieux)")
-async def slash_slut(interaction: discord.Interaction):
-    await _slash(interaction, "slut")
+@app_commands.describe(
+    serveur="Serveur ciblé en message privé (vide = serveur choisi "
+            "avec /serveur choisir)")
+@app_commands.autocomplete(serveur=_autocomplete_serveur_mp)
+async def slash_slut(interaction: discord.Interaction, serveur: str = None):
+    await _slash(interaction, "slut", serveur_cible=serveur)
 
 
 @bot.tree.command(name="blackjack", description="🎲 Blackjack contre le croupier")
 @app_commands.describe(montant=MONTANT)
-async def slash_blackjack(interaction: discord.Interaction, montant: str):
-    await _slash(interaction, "blackjack", [montant])
+@app_commands.describe(
+    serveur="Serveur ciblé en message privé (vide = serveur choisi "
+            "avec /serveur choisir)")
+@app_commands.autocomplete(serveur=_autocomplete_serveur_mp)
+async def slash_blackjack(interaction: discord.Interaction, montant: str, serveur: str = None):
+    await _slash(interaction, "blackjack", [montant], serveur_cible=serveur)
 
 
 @bot.tree.command(name="roulette", description="🎲 Roulette : mise sur une case ou une couleur")
 @app_commands.describe(montant=MONTANT, case="odd, even, noir, rouge ou un numéro de 0 à 36")
-async def slash_roulette(interaction: discord.Interaction, montant: str, case: str):
-    await _slash(interaction, "roulette", [montant, case])
+@app_commands.describe(
+    serveur="Serveur ciblé en message privé (vide = serveur choisi "
+            "avec /serveur choisir)")
+@app_commands.autocomplete(serveur=_autocomplete_serveur_mp)
+async def slash_roulette(interaction: discord.Interaction, montant: str, case: str, serveur: str = None):
+    await _slash(interaction, "roulette", [montant, case], serveur_cible=serveur)
 
 
 @bot.tree.command(name="leaderboard", description="🏆 Classement des fortunes du serveur")
@@ -3471,34 +3823,62 @@ async def slash_roulette(interaction: discord.Interaction, montant: str, case: s
 @app_commands.choices(mode=[app_commands.Choice(name="cash", value="-cash"),
                             app_commands.Choice(name="bank", value="-bank"),
                             app_commands.Choice(name="total", value="-total")])
-async def slash_leaderboard(interaction: discord.Interaction, page: int = None,
-                            mode: app_commands.Choice[str] = None):
+@app_commands.describe(
+    serveur="Serveur ciblé en message privé (vide = serveur choisi "
+            "avec /serveur choisir)")
+@app_commands.autocomplete(serveur=_autocomplete_serveur_mp)
+async def slash_leaderboard(interaction: discord.Interaction, page: app_commands.Range[int, 1, 100000] = None,
+                            mode: app_commands.Choice[str] = None,
+                            serveur: str = None):
     params = []
     if page is not None:
         params.append(page)
     if mode is not None:
         params.append(mode.value)
-    await _slash(interaction, "leaderboard", params)
+    await _slash(interaction, "leaderboard", params,
+                 serveur_cible=serveur)
 
 
 # --- /banque ---------------------------------------------------------------
 
 @groupe_banque.command(name="solde", description="💰 Ton solde, ou celui d'un membre")
 @app_commands.describe(membre="Membre à consulter (vide = toi)")
-async def slash_balance(interaction: discord.Interaction, membre: discord.Member = None):
-    await _slash(interaction, "balance", [f"<@{membre.id}>" ] if membre else [])
+@app_commands.describe(
+    serveur="Serveur ciblé en message privé (vide = serveur choisi "
+            "avec /serveur choisir)")
+@app_commands.autocomplete(serveur=_autocomplete_serveur_mp)
+async def slash_balance(interaction: discord.Interaction,
+                        membre: discord.User = None, serveur: str = None):
+    # Solde d'un autre membre : serveur uniquement (visible sur place).
+    if interaction.guild is None and membre is not None and \
+            membre.id != interaction.user.id:
+        await _slash(interaction, "user-balance", serveur_cible=serveur)
+        return
+    await _slash(interaction, "balance",
+                 [f"<@{membre.id}>"] if membre else [],
+                 serveur_cible=serveur)
 
 
 @groupe_banque.command(name="deposer", description="🏦 Déposer ton cash à la banque")
 @app_commands.describe(montant=MONTANT)
-async def slash_deposit(interaction: discord.Interaction, montant: str):
-    await _slash(interaction, "deposit", [montant])
+@app_commands.describe(
+    serveur="Serveur ciblé en message privé (vide = serveur choisi "
+            "avec /serveur choisir)")
+@app_commands.autocomplete(serveur=_autocomplete_serveur_mp)
+async def slash_deposit(interaction: discord.Interaction, montant: str,
+                        serveur: str = None):
+    await _slash(interaction, "deposit", [montant], serveur_cible=serveur)
 
 
 @groupe_banque.command(name="retirer", description="🏦 Retirer de l'argent de ta banque")
 @app_commands.describe(montant=MONTANT)
-async def slash_withdraw(interaction: discord.Interaction, montant: str):
-    await _slash(interaction, "withdraw", [montant])
+@app_commands.describe(
+    serveur="Serveur ciblé en message privé (vide = serveur choisi "
+            "avec /serveur choisir)")
+@app_commands.autocomplete(serveur=_autocomplete_serveur_mp)
+async def slash_withdraw(interaction: discord.Interaction, montant: str,
+                         serveur: str = None):
+    await _slash(interaction, "withdraw", [montant], serveur_cible=serveur)
 
 
 @groupe_banque.command(name="donner", description="💸 Donner de l'argent à un membre")
@@ -3508,8 +3888,13 @@ async def slash_give(interaction: discord.Interaction, membre: discord.Member, m
 
 
 @groupe_banque.command(name="stats", description="📊 Statistiques économiques du serveur")
-async def slash_stats(interaction: discord.Interaction):
-    await _slash(interaction, "stats")
+@app_commands.describe(
+    serveur="Serveur ciblé en message privé (vide = serveur choisi "
+            "avec /serveur choisir)")
+@app_commands.autocomplete(serveur=_autocomplete_serveur_mp)
+async def slash_stats(interaction: discord.Interaction,
+                      serveur: str = None):
+    await _slash(interaction, "stats", serveur_cible=serveur)
 
 
 # --- /boutique -------------------------------------------------------------
@@ -3517,56 +3902,91 @@ async def slash_stats(interaction: discord.Interaction):
 @groupe_boutique.command(name="catalogue", description="🛍️ La boutique du serveur")
 @app_commands.describe(item="Item à consulter en détail (optionnel)")
 @app_commands.autocomplete(item=_autocomplete_item)
-async def slash_catalog(interaction: discord.Interaction, item: str = None):
-    await _slash(interaction, "catalog", [item] if item else [])
+@app_commands.describe(
+    serveur="Serveur ciblé en message privé (vide = serveur choisi "
+            "avec /serveur choisir)")
+@app_commands.autocomplete(serveur=_autocomplete_serveur_mp)
+async def slash_catalog(interaction: discord.Interaction, item: str = None,
+                        serveur: str = None):
+    await _slash(interaction, "catalog", [item] if item else [],
+                 serveur_cible=serveur)
 
 
 @groupe_boutique.command(name="acheter", description="🛍️ Acheter un item")
 @app_commands.describe(item=ITEM, quantite="Quantité à acheter")
 @app_commands.autocomplete(item=_autocomplete_item)
-async def slash_buy_item(interaction: discord.Interaction, item: str, quantite: int = 1):
-    await _slash(interaction, "buy-item", [item, quantite])
+@app_commands.describe(
+    serveur="Serveur ciblé en message privé (vide = serveur choisi "
+            "avec /serveur choisir)")
+@app_commands.autocomplete(serveur=_autocomplete_serveur_mp)
+async def slash_buy_item(interaction: discord.Interaction, item: str,
+                         quantite: app_commands.Range[int, 1, 1000000] = 1, serveur: str = None):
+    await _slash(interaction, "buy-item", [item, quantite],
+                 serveur_cible=serveur)
 
 
 @groupe_boutique.command(name="utiliser", description="🎒 Utiliser un item de ton inventaire")
 @app_commands.describe(item=ITEM, quantite="Quantité à utiliser")
 @app_commands.autocomplete(item=_autocomplete_item)
-async def slash_use(interaction: discord.Interaction, item: str, quantite: int = 1):
-    await _slash(interaction, "use", [item, quantite])
+@app_commands.describe(
+    serveur="Serveur ciblé en message privé (vide = serveur choisi "
+            "avec /serveur choisir)")
+@app_commands.autocomplete(serveur=_autocomplete_serveur_mp)
+async def slash_use(interaction: discord.Interaction, item: str,
+                    quantite: app_commands.Range[int, 1, 1000000] = 1, serveur: str = None):
+    await _slash(interaction, "use", [item, quantite],
+                 serveur_cible=serveur)
 
 
 @groupe_boutique.command(name="inventaire", description="🎒 Ton inventaire, ou celui d'un membre")
 @app_commands.describe(membre="Membre à consulter (vide = toi)", page="Numéro de page")
+@app_commands.describe(
+    serveur="Serveur ciblé en message privé (vide = serveur choisi "
+            "avec /serveur choisir)")
+@app_commands.autocomplete(serveur=_autocomplete_serveur_mp)
 async def slash_inventory(interaction: discord.Interaction,
-                          membre: discord.Member = None, page: int = None):
+                          membre: discord.User = None, page: app_commands.Range[int, 1, 100000] = None,
+                          serveur: str = None):
     if membre is not None and membre.id != interaction.user.id:
         params = [f"<@{membre.id}>"]
         if page is not None:
             params.append(page)
-        await _slash(interaction, "user-inventory", params)
+        await _slash(interaction, "user-inventory", params,
+                     serveur_cible=serveur)
     else:
         await _slash(interaction, "inventory",
-                     [page] if page is not None else [])
+                     [page] if page is not None else [],
+                     serveur_cible=serveur)
 
 
 @groupe_boutique.command(name="donner", description="🎁 Donner un de tes items à un membre")
 @app_commands.describe(membre=MEMBRE, item=ITEM, quantite="Quantité à donner")
 @app_commands.autocomplete(item=_autocomplete_item)
 async def slash_give_item(interaction: discord.Interaction, membre: discord.Member,
-                          item: str, quantite: int = 1):
+                          item: str, quantite: app_commands.Range[int, 1, 1000000] = 1):
     await _slash(interaction, "give-item", [f"<@{membre.id}>", item, quantite])
 
 
 # --- /salaire --------------------------------------------------------------
 
 @groupe_salaire.command(name="recolter", description="🧾 Récolter le salaire de tes rôles")
-async def slash_collect(interaction: discord.Interaction):
-    await _slash(interaction, "collect")
+@app_commands.describe(
+    serveur="Serveur ciblé en message privé (vide = serveur choisi "
+            "avec /serveur choisir)")
+@app_commands.autocomplete(serveur=_autocomplete_serveur_mp)
+async def slash_collect(interaction: discord.Interaction,
+                        serveur: str = None):
+    await _slash(interaction, "collect", serveur_cible=serveur)
 
 
 @groupe_salaire.command(name="roles", description="🧾 Les rôles à salaire du serveur")
-async def slash_list_roles(interaction: discord.Interaction):
-    await _slash(interaction, "list-roles")
+@app_commands.describe(
+    serveur="Serveur ciblé en message privé (vide = serveur choisi "
+            "avec /serveur choisir)")
+@app_commands.autocomplete(serveur=_autocomplete_serveur_mp)
+async def slash_list_roles(interaction: discord.Interaction,
+                           serveur: str = None):
+    await _slash(interaction, "list-roles", serveur_cible=serveur)
 
 
 # --- /annonce (gérants) ----------------------------------------------------
@@ -3683,7 +4103,7 @@ async def slash_delete_item(interaction: discord.Interaction, item: str):
 @app_commands.describe(membre=MEMBRE, item=ITEM, quantite="Quantité à attribuer")
 @app_commands.autocomplete(item=_autocomplete_item)
 async def slash_spawn_item(interaction: discord.Interaction, membre: discord.Member,
-                           item: str, quantite: int = 1):
+                           item: str, quantite: app_commands.Range[int, 1, 1000000] = 1):
     await _slash(interaction, "spawn-item", [f"<@{membre.id}>", item, quantite])
 
 
@@ -3691,7 +4111,7 @@ async def slash_spawn_item(interaction: discord.Interaction, membre: discord.Mem
 @app_commands.describe(membre=MEMBRE, item=ITEM, quantite="Quantité à retirer")
 @app_commands.autocomplete(item=_autocomplete_item)
 async def slash_remove_user_item(interaction: discord.Interaction, membre: discord.Member,
-                                 item: str, quantite: int):
+                                 item: str, quantite: app_commands.Range[int, 1, 1000000]):
     await _slash(interaction, "remove-user-item", [f"<@{membre.id}>", item, quantite])
 
 
@@ -3814,7 +4234,14 @@ async def on_guild_remove(guild):
     emoji_succes="Emoji des messages de succès du serveur",
     emoji_erreur="Emoji des messages d'erreur du serveur",
     prefixe="Préfixe des anciennes commandes texte",
+    mode="Mode du serveur : normal (commandes en MP) ou RP "
+         "(serveur uniquement)",
 )
+@app_commands.choices(mode=[
+    app_commands.Choice(name="normal (commandes en message privé)",
+                        value="normal"),
+    app_commands.Choice(name="RP (serveur uniquement)", value="rp"),
+])
 async def slash_setup(interaction: discord.Interaction,
                       nom_monnaie: str = None,
                       emoji_monnaie: str = None,
@@ -3829,7 +4256,8 @@ async def slash_setup(interaction: discord.Interaction,
                       role_ping_annonces: discord.Role = None,
                       emoji_succes: str = None,
                       emoji_erreur: str = None,
-                      prefixe: str = None):
+                      prefixe: str = None,
+                      mode: app_commands.Choice[str] = None):
     _contexte_interaction(interaction)
     if interaction.guild is None or not interaction.user.guild_permissions.administrator:
         await interaction.response.send_message(
@@ -3860,6 +4288,7 @@ async def slash_setup(interaction: discord.Interaction,
             emoji_worked=emoji_succes,
             emoji_error=emoji_erreur,
             prefix=prefixe,
+            mode=mode.value if mode else None,
             **(monnaie_updates or {}),
         )
     except ValueError as erreur_config:
@@ -3881,6 +4310,12 @@ async def slash_setup(interaction: discord.Interaction,
         value=(f"{LANGUES[cfg['langue']][0]} (`{cfg['langue']}`)"
                if cfg.get("langue") in LANGUES
                else _t("automatique (locale Discord de chacun)")),
+        inline=True)
+    embed.add_field(
+        name=_t("Mode"),
+        value=(_t("RP — commandes sur le serveur uniquement")
+               if cfg.get("mode") == "rp"
+               else _t("Normal — commandes en message privé possibles")),
         inline=True)
     embed.add_field(name="Monnaie",
                     value=(f"{cfg['monnaie']} {cfg['nom_monnaie']} "

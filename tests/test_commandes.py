@@ -5,6 +5,8 @@
 niveau, 50 endpoints. + /statuts (panel statut)
 = 19 de premier niveau, 52 endpoints (+ /config langue, i18n).
 + /admin apercu (démonstration générique, gérants) = 53 endpoints.
++ /serveur choisir (serveur MP, mode normal/RP) = 20 de premier
+niveau, 54 endpoints.
 L'inventaire ne doit pas bouger sans le vouloir.
 """
 import ast
@@ -31,6 +33,7 @@ GROUPES = {
     'donnees': {'exporter', 'supprimer'},
     'post': {'modifier', 'publier', 'supprimer'},
     'salaire': {'recolter', 'roles'},
+    'serveur': {'choisir'},
 }
 
 
@@ -83,11 +86,11 @@ class TestInventaire(unittest.TestCase):
         _, groupes = commandes_declarees()
         self.assertEqual(groupes, GROUPES)
 
-    def test_19_top_level_53_endpoints(self):
+    def test_20_top_level_54_endpoints(self):
         directes, groupes = commandes_declarees()
-        self.assertEqual(len(directes) + len(groupes), 19)
+        self.assertEqual(len(directes) + len(groupes), 20)
         endpoints = len(directes) + sum(len(v) for v in groupes.values())
-        self.assertEqual(endpoints, 53)
+        self.assertEqual(endpoints, 54)
 
 
 if __name__ == "__main__":

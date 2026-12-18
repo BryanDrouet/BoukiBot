@@ -72,7 +72,21 @@ class TestStructure(unittest.TestCase):
         self.assertNotIn('id="raccourcis"', page)
         self.assertNotIn('id="stats-serveur"', page)
         self.assertNotIn('id="btn-retour"', page)
-        self.assertNotIn('id="cfg-mode"', page)
+        # Sélecteur du mode du serveur (normal = MP possibles,
+        # RP = serveur uniquement) dans la section identité, avec aide.
+        self.assertIn('id="cfg-mode"', page)
+        self.assertIn('id="cfg-mode-etiquette"', page)
+        self.assertIn('id="cfg-mode-aide"', page)
+        self.assertIn("Normal — MP possibles",
+                      page)
+        self.assertIn("RP — serveur uniquement", page)
+        self.assertIn("Normal : MP. RP : serveur uniquement.",
+                      page)
+        self.assertIn("RP : serveur uniquement.", page)
+        self.assertIn('data-valeur="normal"', page)
+        self.assertIn('data-valeur="rp"', page)
+        self.assertIn('BoukiListes.definir("cfg-mode"', d._JS)
+        self.assertIn('mode: $("cfg-mode").value,', d._JS)
         self.assertNotIn('id="btn-menu-modules"', page)
         # Pas de recherche dans la barre d'onglets défilante.
         self.assertNotIn('id="recherche-module"', page)

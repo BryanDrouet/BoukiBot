@@ -114,13 +114,29 @@ class TestCsrf(unittest.TestCase):
 
 
 class TestValidationConfig(unittest.TestCase):
-    def test_mode_ignore(self):
-        # Plus d'option RP/générique : accepté d'un ancien client,
-        # jamais appliqué.
-        for mode in ("rp", "generique", "RP", "", None, 42):
+    def test_mode_normal_rp(self):
+        # Mode par serveur : normal (commandes en MP possibles) ou
+        # RP (commandes sur le serveur uniquement), rien d'autre.
+        for mode in ("normal", "rp"):
             updates, erreur = d.valider_config({"mode": mode})
             self.assertIsNone(erreur, mode)
-            self.assertEqual(updates, {}, mode)
+            self.assertEqual(updates, {"mode": mode}, mode)
+        for mode in ("generique", "RP", "Normal", "", None, 42, True):
+            updates, erreur = d.valider_config({"mode": mode})
+            self.assertIsNone(updates, mode)
+            self.assertIn("« mode »", erreur, mode)
+            self.assertIn("« normal »", erreur, mode)
+            self.assertIn("« rp »", erreur, mode)
+
+    def test_config_publique_mode(self):
+        # Le vrai mode est exposé ; absent/inconnu = repli normal.
+        for stocke, attendu in (("normal", "normal"), ("rp", "rp"),
+                                ("generique", "normal"), (None, "normal"),
+                                (42, "normal")):
+            self.assertEqual(
+                d._config_publique({"mode": stocke}, None)["mode"],
+                attendu, stocke)
+        self.assertEqual(d._config_publique({}, None)["mode"], "normal")
 
     def test_champ_inconnu_rejete(self):
         updates, erreur = d.valider_config({"token": "x"})
@@ -152,7 +168,7 @@ class TestValidationConfig(unittest.TestCase):
 
     def test_config_complete_valide(self):
         updates, erreur = d.valider_config({
-            "mode": "generique",
+            "mode": "rp",
             "nom_serveur": "Mon serveur",
             "nom_monnaie": "Pièces",
             "monnaie": "🪙",
@@ -162,6 +178,7 @@ class TestValidationConfig(unittest.TestCase):
             "modules": {"posts": False},
         })
         self.assertIsNone(erreur)
+        self.assertEqual(updates["mode"], "rp")
         self.assertEqual(updates["prefix"], "!")
         self.assertEqual(updates["modules"], {"posts": False})
 
@@ -197,7 +214,7 @@ class TestRoutageHotes(unittest.TestCase):
         self.assertIn("permissions=309506165824", lien)
         self.assertIn("scope=bot+applications.commands", lien)
         lien_defaut = d.lien_invitation({"DISCORD_CLIENT_ID": "abc"})
-        self.assertIn("client_id=000000000000000000", lien_defaut)
+        self.assertIn("client_id=0000000000000000000", lien_defaut)
 
 
 class TestSitePublicAdmin(unittest.IsolatedAsyncioTestCase):

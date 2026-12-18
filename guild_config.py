@@ -2,11 +2,13 @@
 
 Chaque serveur Discord a sa propre configuration dans
 database/guild_configs.json (volume persistant, survit aux
-redéploiements). Un seul mode, « generique », pour tous les serveurs
-(footer au nom du serveur) : l'option RP/générique a été retirée du
-dashboard et des commandes. Une ancienne valeur « mode » stockée est
-ignorée à la lecture, sans réécrire le fichier : les données et les
-phrases existantes en base sont préservées telles quelles.
+redéploiements). Chaque serveur choisit son mode :
+« normal » (défaut des nouveaux serveurs : les membres peuvent faire
+leurs commandes d'économie en message privé au bot) ou « rp »
+(commandes sur le serveur uniquement, MP bloqué ; défaut du serveur
+historique). Une ancienne valeur « generique » stockée vaut « normal »,
+une ancienne valeur « rp » est préservée. Le footer reste au nom du
+serveur dans les deux modes.
 
 Un administrateur règle tout avec /config serveur et /config modules,
 ou depuis le dashboard web (admin-boukibot.example.com) si activé.
@@ -31,7 +33,7 @@ _PATH = _chemin_donnees("guild_configs.json")
 _LEGACY_PATH = os.path.join(_BASE, "guild_configs.json")
 _LOCK = threading.Lock()
 
-MODES = ("generique",)
+MODES = ("normal", "rp")
 
 # Modules activables/désactivables par serveur. Le cœur économique
 # (banque, travail, aventure, classement) n'est pas désactivable.
@@ -48,7 +50,7 @@ MODULES_DEFAUT = {
 # les compléter dans le dashboard, rien n'est pré-rempli avec les
 # valeurs du Boukistan.
 DEFAULTS = {
-    "mode": "generique",
+    "mode": "normal",
     # "" = automatique : locale Discord de l'utilisateur, sinon français.
     # Sinon un code i18n (fr, en, es, de, pt, it, nl, pl, ru, ja, ko,
     # zh, ar) imposé à tout le serveur. Voir /config langue.
@@ -108,8 +110,35 @@ def _load_all():
 
 
 def _mode_par_defaut(guild_id):
-    """Générique pour tous les serveurs, historique compris."""
-    return "generique"
+    """RP pour le serveur historique, normal pour les autres.
+
+    Sans serveur (MP sans choix) : normal, aucun effet économique.
+    """
+    if guild_id is not None and _est_historique(guild_id):
+        return "rp"
+    return "normal"
+
+
+def normaliser_mode(valeur, guild_id=None):
+    """Mode effectif : normal/rp, anciennes valeurs converties.
+
+    « generique » (ancien mode unique) vaut « normal » ; toute valeur
+    inconnue retombe sur le défaut du serveur.
+    """
+    if isinstance(valeur, str):
+        valeur = valeur.strip().lower()
+        if valeur in MODES:
+            return valeur
+        if valeur == "generique":
+            return "normal"
+    return _mode_par_defaut(guild_id)
+
+
+def valider_mode(valeur):
+    """(mode nettoyé, erreur|None) pour /config et le dashboard."""
+    if isinstance(valeur, str) and valeur.strip().lower() in MODES:
+        return valeur.strip().lower(), None
+    return None, "Le mode doit valoir « normal » ou « rp »."
 
 
 def get_config(guild_id):
@@ -131,6 +160,9 @@ def get_config(guild_id):
             # Une valeur stockée d'un autre type (ancienne version,
             # édition manuelle) ne doit jamais planter le dashboard
             # ni les commandes : on garde le défaut.
+            if cle in ("salon_annonces", "salon_logs", "salon_posts",
+                       "role_ping_annonces") and isinstance(valeur, int):
+                valeur = str(valeur)  # IDs stockés en int par slash/dashboard
             if isinstance(defaut, str) and not isinstance(valeur, str):
                 continue
             if isinstance(defaut, int) and not isinstance(valeur, int):
@@ -144,9 +176,9 @@ def get_config(guild_id):
             cfg["modules"].update(
                 {k: bool(v) for k, v in modules.items()
                  if k in MODULES_DEFAUT})
-    # Mode unique : une ancienne valeur stockée (« rp ») est ignorée,
-    # le fichier n'est pas réécrit (données préservées).
-    cfg["mode"] = "generique"
+    # Anciennes valeurs : « generique » -> normal, « rp » préservé,
+    # inconnu -> défaut du serveur. Fichier jamais réécrit à la lecture.
+    cfg["mode"] = normaliser_mode(cfg.get("mode"), guild_id)
     if cfg.get("langue") not in LANGUES and cfg.get("langue") != "":
         cfg["langue"] = ""  # valeur stockée invalide : retour à l'auto
     return cfg
@@ -160,11 +192,20 @@ def module_actif(cfg, module):
 def set_config(guild_id, **updates):
     """Met à jour la config d'un serveur (écriture atomique).
 
-    « modules » se fusionne clé par clé. « mode » n'est plus réglable :
-    il est ignoré s'il est encore envoyé par un ancien client.
+    « modules » se fusionne clé par clé. « mode » doit valoir
+    « normal » ou « rp » (ancien « generique » accepté = normal).
     """
     updates = {k: v for k, v in updates.items()
-               if v is not None and k in DEFAULTS and k != "mode"}
+               if v is not None and k in DEFAULTS}
+    if "mode" in updates:
+        if isinstance(updates["mode"], str) and \
+                updates["mode"].strip().lower() == "generique":
+            updates["mode"] = "normal"
+        else:
+            valeur, erreur = valider_mode(updates["mode"])
+            if erreur:
+                raise ValueError(erreur)
+            updates["mode"] = valeur
     if "langue" in updates:
         valeur, erreur = valider_langue(updates["langue"])
         if erreur:

@@ -1,4 +1,4 @@
-"""Config par serveur : générique pour tous, modules activables."""
+"""Config par serveur : mode normal/RP, modules activables."""
 import os
 import sys
 import tempfile
@@ -26,22 +26,21 @@ class TestGuildConfig(unittest.TestCase):
         self.tmp.cleanup()
 
     def test_mode_par_defaut(self):
-        # Générique pour tous, serveur historique compris.
+        # Historique en RP, nouveaux serveurs en normal.
         with patch.dict(os.environ, {"GUILD_ID": "111"}):
-            self.assertEqual(g.get_config(111)["mode"], "generique")
-            self.assertEqual(g.get_config(222)["mode"], "generique")
-            self.assertEqual(g.get_config(None)["mode"], "generique")
+            self.assertEqual(g.get_config(111)["mode"], "rp")
+            self.assertEqual(g.get_config(222)["mode"], "normal")
+            self.assertEqual(g.get_config(None)["mode"], "normal")
         with patch.dict(os.environ, {}, clear=True):
-            self.assertEqual(g.get_config(222)["mode"], "generique")
+            self.assertEqual(g.get_config(222)["mode"], "normal")
 
-    def test_ancien_mode_stocke_ignore_sans_reecriture(self):
-        # Données préservées : l'ancienne valeur reste dans le fichier,
-        # elle est simplement ignorée à la lecture.
+    def test_ancien_mode_stocke_preserve_sans_reecriture(self):
+        # Ancienne valeur « rp » préservée, fichier non réécrit.
         import json
         with open(g._PATH, "w", encoding="utf-8") as f:
             json.dump({"111": {"mode": "rp", "nom_monnaie": "Bouken"}}, f)
         cfg = g.get_config(111)
-        self.assertEqual(cfg["mode"], "generique")
+        self.assertEqual(cfg["mode"], "rp")
         self.assertEqual(cfg["nom_monnaie"], "Bouken")
         with open(g._PATH, encoding="utf-8") as f:
             self.assertEqual(json.load(f)["111"]["mode"], "rp")
@@ -62,9 +61,7 @@ class TestGuildConfig(unittest.TestCase):
             home = g.get_config(111)
             self.assertEqual(home["nom_monnaie"], "Bouken")
             self.assertTrue(home["role_gerant"])
-            # Arbre public : salon logs via variable d'environnement,
-            # 0 tant qu'elle n'est pas définie.
-            self.assertIn("salon_logs", home)
+            self.assertIn("salon_logs", home)  # public : ID neutralisé à zéro
 
     def test_modules_defaut_actifs(self):
         cfg = g.get_config(222)
@@ -74,9 +71,8 @@ class TestGuildConfig(unittest.TestCase):
 
     def test_set_mode_et_modules_fusion(self):
         with patch.dict(os.environ, {"GUILD_ID": "111"}):
-            # mode envoyé par un ancien client : ignoré, pas d'erreur.
             cfg = g.set_config(222, mode="rp", modules={"crime": False})
-            self.assertEqual(cfg["mode"], "generique")
+            self.assertEqual(cfg["mode"], "rp")
             self.assertFalse(cfg["modules"]["crime"])
             self.assertTrue(cfg["modules"]["jeux"])
             # Fusion clé par clé : crime reste désactivé.
@@ -85,12 +81,19 @@ class TestGuildConfig(unittest.TestCase):
             self.assertFalse(cfg["modules"]["jeux"])
             # Relecture depuis le disque.
             relu = g.get_config(222)
-            self.assertEqual(relu["mode"], "generique")
+            self.assertEqual(relu["mode"], "rp")
             self.assertFalse(g.module_actif(relu, "crime"))
 
-    def test_mode_invalide_ignore(self):
-        cfg = g.set_config(222, mode="micronation")
-        self.assertEqual(cfg["mode"], "generique")
+    def test_mode_invalide_refuse(self):
+        with self.assertRaises(ValueError):
+            g.set_config(222, mode="micronation")
+        # Ancien « generique » accepté et converti en normal.
+        cfg = g.set_config(222, mode="generique")
+        self.assertEqual(cfg["mode"], "normal")
+        # Historique repassable en normal par ses gérants.
+        with patch.dict(os.environ, {"GUILD_ID": "111"}):
+            self.assertEqual(
+                g.set_config(111, mode="normal")["mode"], "normal")
 
     def test_module_inconnu_ignore(self):
         cfg = g.set_config(222, modules={"inconnu": False, "crime": False})

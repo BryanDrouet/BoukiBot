@@ -1,4 +1,4 @@
-import random, discord, time, datetime, sys, os ,logging
+import random, discord, asyncio, datetime, sys, os ,logging
 from babel.dates import format_datetime
 from config import *
 from presentation import harmoniser, timestamp_discord
@@ -77,7 +77,7 @@ class roulette_discord_implementation:
         embed.set_footer(text=f"{nom_bot} | {format_datetime(datetime.datetime.now(), format='d MMMM y à HH:mm', locale='fr_FR')} | ÇA TOURNE ! ... Temps restant: 10 secondes", icon_url=BOT_ICON)
         await channel.send(embed=harmoniser(embed))
 
-        time.sleep(10)
+        await asyncio.sleep(10)
 
         win = lose = multiplicator = None
 

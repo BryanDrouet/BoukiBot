@@ -190,6 +190,14 @@ class TestConfigLangueServeur(unittest.TestCase):
             'BoukiListes.definir("cfg-langue", config.langue || "");',
             d._JS)
         self.assertIn('langue: $("cfg-langue").value,', d._JS)
+        # Sélecteur de mode traduit lui aussi (catalogue EN).
+        self.assertIn('id="cfg-mode-etiquette">Mode', page)
+        self.assertIn("Normal — DMs allowed",
+                      page)
+        self.assertIn("RP — server only", page)
+        self.assertIn("Normal: DMs. RP: server only.", page)
+        self.assertIn('BoukiListes.definir("cfg-mode"', d._JS)
+        self.assertIn('mode: $("cfg-mode").value,', d._JS)
 
 
 class TestPagesI18n(unittest.IsolatedAsyncioTestCase):

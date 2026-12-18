@@ -150,8 +150,8 @@ def _base_par_defaut():
         "userdata": [],
         "variables": json.loads(json.dumps(VARIABLES_DEFAUT)),
         "symbols": [{"name": "currency_symbol", "symbol_emoji": ":dollar:"}],
-        "items": [{}],
-        "income_roles": [{}],
+        "items": [],
+        "income_roles": [],
     }
 
 
@@ -590,7 +590,7 @@ class pythonboat_database_handler:
 			win_phrases = random.choice(slut_data["win_phrases"])
 			gain = random.randint(slut_data["min_revenue"], slut_data["max_revenue"])
 			# round up, no floats
-			gain = min(round(gain, 0), max(robbed_cash, 0))
+			gain = round(gain, 0)
 			color = self.discord_success_rgb_code
 			embed = discord.Embed(
 				description=f"{win_phrases} {str(self.currency_symbol)} **{'{:,}'.format(int(gain))}**", color=color)
@@ -2144,6 +2144,9 @@ class pythonboat_database_handler:
 	#
 
 	async def use_item(self, user, channel, username, user_pfp, item_name, amount):
+		# Défense en profondeur : une quantité négative créerait des items.
+		if not isinstance(amount, int) or amount < 1:
+			return "error", f"{emoji_error}  La quantité doit être un nombre entier positif."
 		# load json
 		json_content = self._load_json()
 		user_index, new_data = self.find_index_in_db(json_content["userdata"], user)

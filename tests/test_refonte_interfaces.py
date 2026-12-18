@@ -88,9 +88,9 @@ class TestRefonteInterfaces(unittest.TestCase):
         # Même design que les cartes du dessus, plus de tableau brut.
         self.assertNotIn("statut-table", page)
         self.assertNotIn("<table", page)
-        self.assertIn('<div class="statut-carte"><p>Shard 0</p>'
+        self.assertIn('<div class="statut-carte"><p class="texte-principal">Shard 0</p>'
                       '<p class="valeur">107 ms</p>'
-                      '<p>connecté</p></div>', page)
+                      '<p class="texte-secondaire">connecté</p></div>', page)
         self.assertEqual(page.count('class="statut-grille"'), 2)
         # Description des shards retirée, date seule gardée.
         self.assertIn("Dernière vérification :", page)

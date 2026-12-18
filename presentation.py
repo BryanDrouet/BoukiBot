@@ -780,6 +780,7 @@ AIDE = {
         ("/help", "cette aide"),
         ("/ping", "la latence du bot"),
         ("/statuts", "l'état du bot et de ses shards"),
+        ("/serveur choisir", "choisir le serveur de tes commandes en message privé"),
         ("/post publier", "créer un post RP/HRP"),
         ("/post modifier <message_id>", "modifier un de tes posts"),
         ("/post supprimer <message_id>", "supprimer un de tes posts"),

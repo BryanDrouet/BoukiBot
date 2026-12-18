@@ -145,7 +145,7 @@ class TestConfigStockeeInvalide(unittest.TestCase):
         with mock.patch.object(guild_config, "_load_all",
                                return_value={GUILD: "pas-un-objet"}):
             cfg = guild_config.get_config(GUILD)
-        self.assertIn(cfg["mode"], ("rp", "generique"))
+        self.assertIn(cfg["mode"], ("rp", "normal"))
 
 
 class TestInterface(unittest.TestCase):

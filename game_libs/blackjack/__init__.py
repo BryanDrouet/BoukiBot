@@ -1,4 +1,4 @@
-import random, discord, datetime, sys, os, logging
+import random, discord, asyncio, datetime, sys, os, logging
 from babel.dates import format_datetime
 from config import *
 from presentation import harmoniser
@@ -67,7 +67,13 @@ class blackjack_discord_implementation:
 		return (handCount)
 
 	async def get_user_input(self, message):
-		answer = await self.bot.wait_for("message", check=lambda response: response.author == message.author)
+		try:
+			answer = await self.bot.wait_for(
+				"message", timeout=120,
+				check=lambda response: response.author == message.author
+				and response.channel == message.channel)
+		except asyncio.TimeoutError:
+			return "none"
 		answer = answer.content
 		answer = answer.lower().strip()
 		if answer not in ["hit", "stand"]:

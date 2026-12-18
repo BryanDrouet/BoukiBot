@@ -62,14 +62,14 @@ class TestLatence24h(unittest.TestCase):
 
     def test_graphique_svg_et_etat_vide(self):
         vide = dashboard._graphique_latence_html([], "fr")
-        self.assertIn("Pas encore assez de mesures", vide)
+        self.assertIn("Mesures en cours de collecte.", vide)
         maintenant = time.time()
         points = [{"t": maintenant - 3600, "ms": 50},
                   {"t": maintenant, "ms": 80}]
         svg = dashboard._graphique_latence_html(points, "fr")
         self.assertIn("<svg", svg)
         self.assertIn("<polyline", svg)
-        self.assertIn("Minimum 50 ms", svg)
+        self.assertIn("Min 50 · Moy. 65 · Max 80 ms", svg)
 
 
 class TestIconeBot(unittest.TestCase):

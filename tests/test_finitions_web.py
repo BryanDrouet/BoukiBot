@@ -29,7 +29,7 @@ class TestFinitionsWeb(unittest.TestCase):
         self.assertNotIn("selecteur-langue", legal)
         self.assertIn("data-liste-deroulante", admin)
         self.assertIn('id="selecteur-langue"', admin)
-        for identifiant in ("cfg-langue",
+        for identifiant in ("cfg-langue", "cfg-mode",
                             "mes-donnees-serveur"):
             self.assertIn(f'id="{identifiant}"', admin)
             self.assertIn(f'id="{identifiant}-bouton"', admin)

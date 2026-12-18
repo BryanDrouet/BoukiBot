@@ -90,7 +90,7 @@ _SEUIL_PERSISTANCE_SESSION = 3600
 _DUREE_STATE_OAUTH = 600            # 10 min pour terminer le login Discord
 _DISCORD_API = "https://discord.com/api/v10"
 _DISCORD_OAUTH = "https://discord.com/oauth2/authorize"
-_CLIENT_ID_DEFAUT = "000000000000000000"
+_CLIENT_ID_DEFAUT = "0000000000000000000"
 _PERMISSIONS_INVITATION = "309506165824"
 _PUBLIC_BASE_URL_DEFAUT = "https://boukibot.example.com"
 _ADMIN_BASE_URL_DEFAUT = "https://admin-boukibot.example.com"
@@ -109,7 +109,7 @@ _HEBERGEUR = ("OVHcloud, 2 rue Kellermann, 59100 Roubaix, France, "
               "tél. 1007 (OVHcloud SAS)")
 # Liens légaux : générés par _liens_legaux(langue) (section i18n).
 
-_MODES = ("generique",)
+_MODES = ("normal", "rp")
 _MODULES_CONFIG = ("crime", "posts", "boutique", "salaires", "jeux")
 # Modules « variables » de la base (database.variable_dict) : slut=0, crime=1,
 # work=2, rob=3, adventure=4.
@@ -214,13 +214,7 @@ _TEXTES_WEB = {
     "web.commun.pied_legal": (
         "bot d'économie Discord, site public et dashboard de gestion.",
         "Discord economy bot, public website and management dashboard."),
-    "web.commun.pied_admin": (
-        "dashboard de gestion réservé aux gérants et administrateurs de "
-        "chaque serveur ; « Mes données » ouvert à tout membre connecté, "
-        "pour ses seules données.",
-        "management dashboard for each server's managers and "
-        "administrators; “My data” is open to any signed-in member, for "
-        "their own data only."),
+    "web.commun.pied_admin": ('dashboard réservé aux gérants ; « Mes données » pour chaque membre.', 'dashboard for managers; “My data” for every member.'),
     "web.commun.pied_aide_help": (
         "Tape <code>/help</code> dans Discord pour commencer.",
         "Type <code>/help</code> in Discord to get started."),
@@ -233,32 +227,18 @@ _TEXTES_WEB = {
     "web.public.hero_titre": (
         'Une économie pour ton <span class="accent">serveur Discord</span>',
         'An economy for your <span class="accent">Discord server</span>'),
-    "web.public.hero_accroche": (
-        "Banque, salaires, boutique et jeux, en commandes slash. "
-        "Chaque serveur règle sa monnaie et ses modules. "
-        "Créé au Boukistan.",
-        "Bank, salaries, shop and games, as slash commands. "
-        "Each server sets its own currency and modules. "
-        "Created in Boukistan."),
+    "web.public.hero_accroche": ('Banque, boutique et jeux. Créé au Boukistan.', 'Bank, shop and games. Made in Boukistan.'),
     "web.public.ajouter_serveur": ("Ajouter à mon serveur",
                                    "Add to my server"),
     "web.public.economie_titre": ("Banque et salaires", "Bank and salaries"),
-    "web.public.economie_texte": (
-        "Cash, compte en banque et dons entre membres. Les rôles "
-        "rapportent un salaire, à récolter quand on veut.",
-        "Cash, bank account and gifts between members. Roles earn a "
-        "salary, to collect whenever you like."),
+    "web.public.economie_texte": ('Cash, banque, dons et salaires par rôle.', 'Cash, bank, gifts and role salaries.'),
     "web.public.apercu_a_venir": ("Aperçu à venir", "Preview coming soon"),
     "web.public.apercu_solde": ("Solde de membre", "Member balance"),
     "web.public.apercu_cash_banque": (
         "Cash&nbsp;: 1&nbsp;250<br>Banque&nbsp;: 8&nbsp;400",
         "Cash: 1,250<br>Bank: 8,400"),
     "web.public.boutique_titre": ("Boutique du serveur", "Server shop"),
-    "web.public.boutique_texte": (
-        "Les gérants créent les items, règlent prix et stock. "
-        "Les membres achètent, gardent et utilisent leur inventaire.",
-        "Managers create items and set prices and stock. "
-        "Members buy, keep and use their inventory."),
+    "web.public.boutique_texte": ('Items, prix et stock réglables.', 'Items, prices and stock to set.'),
     "web.public.apercu_boutique": ("Boutique", "Shop"),
     "web.public.apercu_blackjack": ("Partie de blackjack",
                                     "Blackjack game"),
@@ -266,24 +246,16 @@ _TEXTES_WEB = {
         "Badge doré — 500<br>Accès VIP — 2&nbsp;000",
         "Golden badge — 500<br>VIP access — 2,000"),
     "web.public.jeux_titre": ("Jeux et crime", "Games and crime"),
-    "web.public.jeux_texte": (
-        "Blackjack, roulette, travail, aventure et vols. "
-        "Chaque module se coupe si ton serveur est plus sage.",
-        "Blackjack, roulette, work, adventure and robberies. "
-        "Every module can be switched off if your server is tamer."),
+    "web.public.jeux_texte": ('Blackjack, roulette, travail, vols.', 'Blackjack, roulette, work, theft.'),
     "web.public.apercu_main": (
         "Ta main&nbsp;: 19<br>Croupier&nbsp;: 17 — gagné.",
         "Your hand: 19<br>Dealer: 17 — you win."),
     "web.public.perso_titre": ("À ta façon", "Your way"),
-    "web.public.perso_texte": (
-        "Nom et emoji de la monnaie, nom et photo du bot, modules, "
-        "textes « joue à » : tout se règle par serveur.",
-        "Currency name and emoji, bot name and picture, modules, "
-        "“playing” texts: everything is set per server."),
+    "web.public.perso_texte": ('Monnaie, photo, modules : tout par serveur.', 'Currency, photo, modules: all per server.'),
     "web.public.apercu_classement": ("Classement", "Leaderboard"),
     "web.public.commandes_intro": (
-        "Cherche une commande, ou parcours la liste.",
-        "Search for a command, or browse the list."),
+        "Cherche ou parcours les commandes.",
+        "Search or browse the commands."),
     "web.public.sim_vide": ("Aucune commande choisie pour l'instant.",
                             "No command chosen yet."),
     "web.public.sim_disponibles": ("Commandes disponibles",
@@ -301,15 +273,7 @@ _TEXTES_WEB = {
     "web.public.copie_echec": ("Copie impossible", "Copy failed"),
     "web.public.panel_titre": ("Tout se règle depuis le panel",
                                "Everything is set from the panel"),
-    "web.public.panel_texte": (
-        "Connecte-toi avec Discord et gère ton serveur depuis le "
-        "navigateur : monnaie, économie, boutique, salaires, modules "
-        "et annonces. Ou reste dans Discord avec <code>/config</code>, "
-        "c'est la même configuration.",
-        "Sign in with Discord and manage your server from the browser: "
-        "currency, economy, shop, salaries, modules and announcements. "
-        "Or stay in Discord with <code>/config</code> — it is the same "
-        "configuration."),
+    "web.public.panel_texte": ('Monnaie, boutique, salaires, modules.', 'Currency, shop, salaries, modules.'),
     "web.public.ouvrir_gerants": ("Se connecter", "Log in"),
     "web.public.ajouter_nom": ("Ajouter {nom} à mon serveur",
                                "Add {nom} to my server"),
@@ -334,13 +298,11 @@ _TEXTES_WEB = {
     "web.statut.latence_24h": ("Latence des dernières 24 h",
                                "Latency over the last 24 hours"),
     "web.statut.latence_vide": (
-        "Pas encore assez de mesures : le graphique se remplira "
-        "au fil des heures.",
-        "Not enough measurements yet: the chart will fill in "
-        "over the coming hours."),
+        "Mesures en cours de collecte.",
+        "Measurements being collected."),
     "web.statut.latence_resume": (
-        "Minimum {min} ms, moyenne {moy} ms, maximum {max} ms.",
-        "Minimum {min} ms, average {moy} ms, maximum {max} ms."),
+        "Min {min} · Moy. {moy} · Max {max} ms",
+        "Min {min} · Avg {moy} · Max {max} ms"),
     "web.erreur.retour": ("Retour", "Back"),
     "web.erreur.introuvable": ("Page introuvable.", "Page not found."),
     "web.erreur.interne": ("Erreur interne.", "Internal error."),
@@ -365,46 +327,24 @@ _TEXTES_WEB = {
                              "Loading the dashboard…"),
     "web.admin.connexion_titre": ("Connexion", "Sign in"),
     "web.admin.connexion_texte": (
-        "Connecte-toi avec Discord pour gérer tes serveurs.",
-        "Sign in with Discord to manage your servers."),
+        "Gère tes serveurs via Discord.",
+        "Manage your servers via Discord."),
     "web.admin.connexion_bouton": ("Se connecter avec Discord",
                                    "Sign in with Discord"),
     "web.admin.serveurs_titre": ("Tes serveurs gérables",
                                  "Servers you can manage"),
-    "web.admin.aucun_serveur": (
-        "Aucun serveur gérable : vérifie que le bot est sur ton "
-        "serveur et que tu y es administrateur ou gérant, puis "
-        "reconnecte-toi.",
-        "No manageable server: check that the bot is on your server "
-        "and that you are an administrator or manager there, then "
-        "sign in again."),
+    "web.admin.aucun_serveur": ('Aucun serveur gérable. Vérifie le bot et tes droits.', 'No manageable server. Check the bot and your rights.'),
     "web.admin.mes_donnees": ("Mes données", "My data"),
     "web.admin.mon_compte": ("Mon compte", "My account"),
     "web.admin.compte_profil": ("Profil Discord", "Discord profile"),
     "web.admin.compte_langue": ("Langue de l'interface",
                                 "Interface language"),
-    "web.admin.compte_brouillon": (
-        "Tes modifications en cours dans le dashboard sont gardées en "
-        "brouillon sur cet appareil uniquement, pour les retrouver "
-        "après un rechargement. Elles s'effacent dès l'enregistrement.",
-        "Your in-progress dashboard edits are kept as a draft on this "
-        "device only, so you can find them after a reload. They are "
-        "erased once saved."),
-    "web.admin.mes_donnees_aide": (
-        "Exporte (JSON) ou supprime définitivement tes propres "
-        "données d'économie (soldes, inventaire, délais) sur le "
-        "serveur choisi. Pas besoin d'être gérant. Voir la",
-        "Export (JSON) or permanently delete your own economy data "
-        "(balances, inventory, cooldowns) on the chosen server. You "
-        "do not need to be a manager. See the"),
+    "web.admin.compte_brouillon": ('Brouillon gardé sur cet appareil.', 'Draft kept on this device.'),
+    "web.admin.mes_donnees_aide": ('Export ou suppression.', 'Export or deletion.'),
     "web.admin.politique_confidentialite": (
         "politique de confidentialité", "privacy policy"),
     "web.admin.serveur": ("Serveur", "Server"),
-    "web.admin.mes_donnees_aucun": (
-        "Aucun serveur avec le bot parmi tes serveurs : reconnecte-toi "
-        "après avoir rejoint un serveur où le bot est présent.",
-        "No server with the bot among your servers: sign in again "
-        "after joining a server where the bot is present."),
+    "web.admin.mes_donnees_aucun": ('Aucun serveur avec le bot.', 'No server with the bot.'),
     "web.admin.exporter": ("Exporter mes données (JSON)",
                            "Export my data (JSON)"),
     "web.admin.supprimer": ("Supprimer mes données", "Delete my data"),
@@ -414,11 +354,7 @@ _TEXTES_WEB = {
     "web.admin.confirmation_avant": (
         "Tes soldes, ton inventaire et tes délais sur",
         "Your balances, inventory and cooldowns on"),
-    "web.admin.confirmation_apres": (
-        "seront effacés pour de bon. Pense à exporter tes données "
-        "(JSON) avant si tu veux en garder une copie.",
-        "will be erased for good. Consider exporting your data "
-        "(JSON) first if you want to keep a copy."),
+    "web.admin.confirmation_apres": ('seront effacés pour de bon.', 'will be erased for good.'),
     "web.admin.confirmation_saisie": (
         "Tape SUPPRIMER pour confirmer", "Type SUPPRIMER to confirm"),
     "web.admin.supprimer_definitivement": ("Supprimer définitivement",
@@ -436,15 +372,15 @@ _TEXTES_WEB = {
     "web.admin.onglet_presence": ("Présence", "Presence"),
     "web.config.mode": ("Mode", "Mode"),
     "web.config.mode_generique": ("Générique", "Generic"),
+    "web.config.mode_normal": ('Normal — MP possibles', 'Normal — DMs allowed'),
+    "web.config.mode_rp": ('RP — serveur uniquement', 'RP — server only'),
+    "web.config.mode_aide": ('Normal : MP. RP : serveur uniquement.', 'Normal: DMs. RP: server only.'),
     "web.config.langue_serveur": ("Langue du serveur", "Server language"),
     "web.config.langue_auto": ("Automatique", "Automatic"),
     "web.config.nom_serveur": ("Nom du serveur", "Server name"),
     "web.config.nom_monnaie": ("Nom de la monnaie", "Currency name"),
-    "web.config.pluriel_monnaie": ("Pluriel de la monnaie (vide = nom + s)",
-                                   "Currency plural (empty = name + s)"),
-    "web.config.emoji_monnaie": (
-        "Emoji de la monnaie (unicode ou &lt;:nom:id&gt;)",
-        "Currency emoji (unicode or &lt;:name:id&gt;)"),
+    "web.config.pluriel_monnaie": ('Pluriel (vide = nom + s)', 'Plural (empty = name + s)'),
+    "web.config.emoji_monnaie": ('Emoji monnaie', 'Currency emoji'),
     "web.config.prefixe": ("Préfixe des commandes", "Command prefix"),
     "web.config.role_gerant": ("Rôle gérant", "Manager role"),
     "web.config.role_mafieux": ("Rôle mafieux", "Mafia role"),
@@ -469,18 +405,12 @@ _TEXTES_WEB = {
     "web.admin.ajuster_solde": ("Ajuster un solde", "Adjust a balance"),
     "web.admin.user_id": ("ID Discord de l'utilisateur",
                           "User's Discord ID"),
-    "web.admin.delta_cash": (
-        "Delta cash (peut être négatif, solde plafonné à 0)",
-        "Cash delta (may be negative, balance floored at 0)"),
+    "web.admin.delta_cash": ('Delta cash (négatif possible)', 'Cash delta (may be negative)'),
     "web.admin.delta_banque": ("Delta banque", "Bank delta"),
     "web.admin.appliquer": ("Appliquer", "Apply"),
     "web.admin.classement_titre": ("Classement (100 premiers)",
                                    "Leaderboard (top 100)"),
-    "web.admin.classement_caption": (
-        "Classement des membres par fortune totale. Clique sur une "
-        "ligne pour remplir l'ID du formulaire d'ajustement.",
-        "Members ranked by total wealth. Click a row to fill in the "
-        "adjustment form ID."),
+    "web.admin.classement_caption": ('Clique une ligne pour ajuster.', 'Click a row to adjust.'),
     "web.admin.membre": ("Membre", "Member"),
     "web.admin.banque": ("Banque", "Bank"),
     "web.admin.creer_item": ("Créer un item", "Create an item"),
@@ -491,8 +421,7 @@ _TEXTES_WEB = {
     "web.admin.description": ("Description", "Description"),
     "web.admin.stock": ("Stock (vide = illimité)",
                         "Stock (empty = unlimited)"),
-    "web.admin.quantite_max": ("Quantité max par membre (vide = illimité)",
-                               "Max quantity per member (empty = unlimited)"),
+    "web.admin.quantite_max": ('Quantité max (vide = illimité)', 'Max quantity (empty = unlimited)'),
     "web.admin.creer_item_bouton": ("Créer l'item", "Create item"),
     "web.admin.items": ("Items", "Items"),
     "web.admin.ajouter_role_salaire": ("Ajouter un rôle à salaire",
@@ -511,44 +440,17 @@ _TEXTES_WEB = {
     "web.admin.roles_salaire": ("Rôles à salaire", "Salary roles"),
     "web.admin.variables_modules": ("Variables des modules",
                                     "Module variables"),
-    "web.admin.modules_aide": (
-        "Délais en minutes, proba et pourcentages en %. Les phrases "
-        "de victoire/défaite se règlent toujours en jeu.",
-        "Cooldowns in minutes, probabilities and percentages in %. "
-        "Win/lose phrases are still set in game."),
+    "web.admin.modules_aide": ('Délais en minutes, % en pourcentage.', 'Cooldowns in minutes, % as percent.'),
     "web.admin.publier_annonce": ("Publier une annonce",
                                   "Publish an announcement"),
-    "web.admin.annonce_aide": (
-        "Envoyée en embed dans le salon d'annonces configuré du "
-        "serveur, après confirmation.",
-        "Sent as an embed in the server's configured announcements "
-        "channel, after confirmation."),
+    "web.admin.annonce_aide": ("Envoyée dans le salon d'annonces.", 'Sent to the announcements channel.'),
     "web.admin.titre": ("Titre", "Title"),
     "web.admin.message": ("Message", "Message"),
     "web.admin.publier": ("Publier", "Publish"),
     "web.admin.presence_titre": ("Présence (« joue à ») du bot",
                                  "Bot presence (“playing”)"),
-    "web.admin.presence_aide": (
-        "Discord impose un statut <strong>global</strong> au bot, pas "
-        "un par serveur : cette liste n'est modifiable que depuis le "
-        "serveur historique du bot, et elle s'affiche partout. Un "
-        "texte par ligne, préfixe optionnel <code>playing|</code>, "
-        "<code>watching|</code>, <code>listening|</code> ou "
-        "<code>competing|</code>. Placeholders : "
-        "<code>{serveurs}</code> (nombre de serveurs), "
-        "<code>{monnaie}</code> (monnaie du serveur historique). "
-        "Liste vide = rotation par défaut.",
-        "Discord gives the bot one <strong>global</strong> status, "
-        "not one per server: this list can only be edited from the "
-        "bot's home server, and it shows everywhere. One text per "
-        "line, optional <code>playing|</code>, <code>watching|</code>, "
-        "<code>listening|</code> or <code>competing|</code> prefix. "
-        "Placeholders: <code>{serveurs}</code> (number of servers), "
-        "<code>{monnaie}</code> (home server currency). Empty list = "
-        "default rotation."),
-    "web.admin.presence_label": (
-        "Textes en rotation (12 max, 128 caractères par texte)",
-        "Rotating texts (12 max, 128 characters per text)"),
+    "web.admin.presence_aide": ('Un texte par ligne. {serveurs}, {monnaie}.', 'One text per line. {serveurs}, {monnaie}.'),
+    "web.admin.presence_label": ('Textes en rotation (12 max)', 'Rotating texts (12 max)'),
     "web.admin.presence_placeholder": (
         "playing|/help • l'économie de ton serveur\n"
         "watching|les {monnaie} de {serveurs}",
@@ -558,10 +460,7 @@ _TEXTES_WEB = {
                                        "Save presence"),
     "web.admin.presence_defaut": ("Revenir à la rotation par défaut",
                                   "Back to the default rotation"),
-    "web.admin.presence_lecture_seule": (
-        "Lecture seule : la présence se règle depuis le serveur "
-        "historique du bot.",
-        "Read-only: presence is edited from the bot's home server."),
+    "web.admin.presence_lecture_seule": ('Lecture seule ici.', 'Read-only here.'),
     "web.admin.fermer_message": ("Fermer le message", "Close message"),
     "web.admin.rail_aria": ("Tes serveurs", "Your servers"),
     "web.admin.rail_accueil": ("Accueil du panel", "Panel home"),
@@ -699,7 +598,8 @@ body { margin:0; min-height:100dvh; display:grid; place-items:center;
   gap:1rem; text-align:center; }
 .code-erreur { margin:0; color:var(--rouge); font-weight:800;
   font-size:clamp(3.5rem,18vw,5rem); line-height:1; }
-.texte-erreur { margin:0; color:var(--muet); }
+.texte-erreur { margin:0; color:var(--muet); overflow:hidden;
+  text-overflow:ellipsis; white-space:nowrap; }
 .actions-erreur { display:flex; flex-direction:column; gap:.75rem; }
 .actions-erreur a { display:inline-flex; align-items:center;
   justify-content:center; min-height:var(--cible);
@@ -1185,7 +1085,9 @@ def _texte(valeur, mini, maxi, champ):
 def valider_config(payload):
     """Valide un POST /config. Retourne (updates, erreur|None).
 
-    Champs acceptés : mode, langue ("" = automatique ou code i18n),
+    Champs acceptés : mode ("normal" = commandes en message privé
+    possibles, "rp" = commandes sur le serveur uniquement), langue
+    ("" = automatique ou code i18n),
     nom_monnaie, nom_monnaie_pluriel, monnaie,
     prefix, rôles (gérant, mafieux, banque, JOs, ping annonces), salons
     (annonces, logs, posts), emoji_worked, emoji_error, modules,
@@ -1206,8 +1108,13 @@ def valider_config(payload):
     if inconnus:
         return None, f"Champ(s) inconnu(s) : {', '.join(sorted(inconnus))}."
     updates = {}
-    # « mode » n'est plus réglable (générique pour tous) : accepté pour
-    # compatibilité avec un ancien client, mais ignoré.
+    if "mode" in payload:
+        if payload["mode"] in _MODES:
+            updates["mode"] = payload["mode"]
+        else:
+            return None, ("« mode » doit valoir « normal » (commandes "
+                          "en message privé possibles) ou « rp » "
+                          "(commandes sur le serveur uniquement).")
     if "langue" in payload:
         # "" = automatique (locale Discord de chacun) ; sinon un code
         # de i18n.LANGUES imposé au serveur (voir guild_config).
@@ -1835,7 +1742,9 @@ def _config_publique(config, guild):
     mode = config.get("mode")
     langue_cfg = config.get("langue")
     publique = {
-        "mode": "generique",
+        # Vrai mode du serveur ; valeur absente/inconnue = normal
+        # (défaut des nouveaux serveurs côté guild_config).
+        "mode": mode if mode in _MODES else "normal",
         "langue": langue_cfg if langue_cfg in _langues_web() else "",
         "modules": modules,
         "nom_serveur": config.get("nom_serveur") or getattr(guild, "name", ""),
@@ -2146,7 +2055,8 @@ async def api_guilds(request):
             "can_manage": True,
             "invite_url": None,
             "nom_serveur": config.get("nom_serveur") or None,
-            "mode": "generique",
+            "mode": (config.get("mode") if config.get("mode") in _MODES
+                     else "normal"),
         })
     resultat.sort(key=lambda g: (g["nom_serveur"] or g["name"]
                                  or "").lower())
@@ -3274,7 +3184,7 @@ def _page_legale_html(titre, corps, nom_bot, langue="fr", chemin="/",
 <main id="contenu" tabindex="-1">
 <article aria-labelledby="titre-page">
 <h1 id="titre-page">{titre_echappe}</h1>
-<p class="maj">{_t_html("web.legal.maj", langue, date=_texte_web("web.legal.date_maj", langue, _DATE_MAJ_LEGAL))}</p>
+<p class="maj texte-secondaire">{_t_html("web.legal.maj", langue, date=_texte_web("web.legal.date_maj", langue, _DATE_MAJ_LEGAL))}</p>
 {corps}
 </article>
 </main>
@@ -4252,6 +4162,14 @@ main:focus { outline:none; }
 .carte.centre { align-items:center; }
 .grille { display:grid; gap:var(--espace-4); grid-template-columns:1fr; }
 .muet { color:var(--muet); }
+/* Modèle texte partout : principal clair, secondaire d'une ligne
+   maximum (tronqué proprement plutôt qu'en pavé, même en 390 px). */
+.texte-principal { color:var(--texte); font-weight:700;
+  line-height:1.25; overflow-wrap:break-word; }
+.texte-secondaire { color:var(--muet); font-size:var(--texte-s);
+  line-height:1.35; max-width:100%; min-width:0; overflow:hidden;
+  text-overflow:ellipsis; white-space:nowrap; }
+span.texte-secondaire { display:block; }
 .emoji-discord { width:1.25em; height:1.25em; vertical-align:-0.25em; }
 .centre { text-align:center; }
 button, .bouton { display:inline-flex; align-items:center;
@@ -4294,7 +4212,7 @@ form > button, form > .bouton { width:100%; }
     justify-self:start; }
 }
 form { display:flex; flex-direction:column; gap:var(--espace-4); }
-form label { display:flex; flex-direction:column; gap:var(--espace-1); margin:0; color:var(--muet);
+form label { display:flex; flex-direction:column; gap:var(--espace-1); margin:0; color:var(--texte);
   font-weight:600; }
 input, textarea { font:inherit; font-size:1rem; color:var(--texte);
   background:var(--fond); border:1px solid var(--bord-fort);
@@ -4351,7 +4269,7 @@ tbody tr:hover { background:var(--panneau2); }
   .liste li { flex-direction:row; align-items:center; flex-wrap:wrap; }
   .liste li > button { width:auto; flex:0 1 auto; }
 }
-.liste .grandit { flex:1; min-width:min(220px,100%); }
+.liste .grandit { flex:1; min-width:0; }
 .etat-vide, .etat-chargement { color:var(--muet); padding:var(--espace-4);
   border:1px dashed var(--bord-fort); border-radius:var(--rayon-m);
   text-align:center; }
@@ -4467,7 +4385,7 @@ html::-webkit-scrollbar, textarea::-webkit-scrollbar,
 .champ-selecteur { position:relative; display:flex;
   flex-direction:column; gap:var(--espace-1); min-width:0; }
 .champ-selecteur:focus-within, .champ-liste:focus-within { z-index:46; }
-.etiquette-selecteur { color:var(--muet); font-weight:600; }
+.etiquette-selecteur { color:var(--texte); font-weight:600; }
 .selecteur { position:relative; display:flex; flex-direction:column;
   gap:var(--espace-1); min-width:0; }
 .selecteur-boite { display:flex; flex-wrap:nowrap; gap:var(--espace-2);
@@ -4699,8 +4617,8 @@ def _page_publique_html(nom_bot, icone, url_invitation, url_admin,
         ("/work", "work", "Travailler et gagner de l'argent",
          "Work and earn money"),
         ("/adventure", "adventure",
-         "Partir à l'aventure, gain ou mésaventure",
-         "Go on an adventure, gain or mishap"),
+         "Aventure : gain ou mésaventure",
+         "Adventure: gain or mishap"),
         ("/salaire recolter", "salaire_recolter",
          "Récolter le salaire de tes rôles",
          "Collect your roles' salary"),
@@ -4733,29 +4651,29 @@ def _page_publique_html(nom_bot, icone, url_invitation, url_admin,
         ("/slut", "slut", "Travail de nuit (rôle mafieux)",
          "Night work (mafia role)"),
         ("/config serveur", "config_serveur",
-         "Réglages du serveur : mode, monnaie, rôles, salons",
-         "Server settings: mode, currency, roles, channels"),
+         "Mode, monnaie, rôles, salons",
+         "Mode, currency, roles, channels"),
         ("/config modules", "config_modules",
          "Activer ou désactiver les modules",
          "Enable or disable modules"),
         ("/config personnaliser", "config_personnaliser",
-         "Nom, photo, bannière et description du bot sur ton serveur",
-         "Bot name, picture, banner and description on your server"),
+         "Nom, photo et description du bot",
+         "Bot name, picture and description"),
         ("/config presence", "config_presence",
          "Textes « joue à » du bot", "Bot “playing” texts"),
         ("/admin monnaie", "admin_monnaie",
          "Nom, emoji et pluriel de la monnaie",
          "Currency name, emoji and plural"),
         ("/admin apercu", "admin_apercu",
-         "Aperçu de démonstration générique (gérants)",
+         "Aperçu démo générique (gérants)",
          "Generic demo preview (managers)"),
         ("/annonce maintenance", "annonce_maintenance",
          "Annonces du bot (gérants)", "Bot announcements (managers)"),
         ("/post publier", "post_publier", "Créer un post RP/HRP",
          "Create an RP/OOC post"),
         ("/help", "help",
-         "Aide et liste des commandes, par catégorie",
-         "Help and command list, by category"),
+         "Aide et commandes par catégorie",
+         "Help and commands by category"),
         ("/ping", "ping", "Latence du bot", "Bot latency"),
         ("/statuts", "statuts", "État du bot et de ses shards",
          "Bot and shard status"),
@@ -4780,7 +4698,7 @@ def _page_publique_html(nom_bot, icone, url_invitation, url_admin,
     copier = _t_html("web.public.copier", langue)
     liste_commandes = "".join(
         f'<li data-categorie="{_categorie(commande)}">'
-        f'<code>{commande}</code><span>'
+        f'<code>{commande}</code><span class="texte-secondaire">'
         f'{_t_html("web.public.commande." + slug, langue, (fr, en))}'
         f'</span><button type="button" class="bouton-copier" '
         f'data-copier="{commande}" title="{copier}">⧉</button></li>'
@@ -4809,8 +4727,8 @@ def _page_publique_html(nom_bot, icone, url_invitation, url_admin,
 </header>
 <main id="contenu" tabindex="-1">
   <section class="hero" aria-labelledby="titre-hero">
-    <h1 id="titre-hero">{brut('web.public.hero_titre')}</h1>
-    <p class="accroche">{t('web.public.hero_accroche')}</p>
+    <h1 class="texte-principal" id="titre-hero">{brut('web.public.hero_titre')}</h1>
+    <p class="accroche texte-secondaire">{t('web.public.hero_accroche')}</p>
     <p class="actions">
       <a class="bouton principal" href="{invitation}">{t('web.public.ajouter_serveur')}</a>
       <a class="bouton secondaire" href="{admin}">{t('web.commun.espace_gerants')}</a>
@@ -4820,8 +4738,8 @@ def _page_publique_html(nom_bot, icone, url_invitation, url_admin,
   <div id="fonctionnalites">
     <section class="fonction inverse" aria-labelledby="titre-economie">
       <div>
-        <h2 id="titre-economie">{t('web.public.economie_titre')}</h2>
-        <p>{t('web.public.economie_texte')}</p>
+        <h2 class="texte-principal" id="titre-economie">{t('web.public.economie_titre')}</h2>
+        <p class="texte-secondaire">{t('web.public.economie_texte')}</p>
         <p><code>/banque solde</code> <code>/salaire recolter</code></p>
       </div>
       <figure class="apercu-screen apercu-placeholder" style="aspect-ratio:1400/625" role="img" aria-label="{t('web.public.apercu_solde')}"><span>{t('web.public.apercu_a_venir')}</span></figure>
@@ -4829,8 +4747,8 @@ def _page_publique_html(nom_bot, icone, url_invitation, url_admin,
 
     <section class="fonction" aria-labelledby="titre-boutique">
       <div>
-        <h2 id="titre-boutique">{t('web.public.boutique_titre')}</h2>
-        <p>{t('web.public.boutique_texte')}</p>
+        <h2 class="texte-principal" id="titre-boutique">{t('web.public.boutique_titre')}</h2>
+        <p class="texte-secondaire">{t('web.public.boutique_texte')}</p>
         <p><code>/boutique catalogue</code> <code>/boutique acheter</code></p>
       </div>
       <figure class="apercu-screen apercu-placeholder" style="aspect-ratio:1400/785" role="img" aria-label="{t('web.public.apercu_boutique')}"><span>{t('web.public.apercu_a_venir')}</span></figure>
@@ -4838,8 +4756,8 @@ def _page_publique_html(nom_bot, icone, url_invitation, url_admin,
 
     <section class="fonction inverse" aria-labelledby="titre-jeux">
       <div>
-        <h2 id="titre-jeux">{t('web.public.jeux_titre')}</h2>
-        <p>{t('web.public.jeux_texte')}</p>
+        <h2 class="texte-principal" id="titre-jeux">{t('web.public.jeux_titre')}</h2>
+        <p class="texte-secondaire">{t('web.public.jeux_texte')}</p>
         <p><code>/blackjack</code> <code>/roulette</code> <code>/crime</code></p>
       </div>
       <figure class="apercu-screen apercu-placeholder" style="aspect-ratio:1400/620" role="img" aria-label="{t('web.public.apercu_blackjack')}"><span>{t('web.public.apercu_a_venir')}</span></figure>
@@ -4847,8 +4765,8 @@ def _page_publique_html(nom_bot, icone, url_invitation, url_admin,
 
     <section class="fonction" aria-labelledby="titre-perso">
       <div>
-        <h2 id="titre-perso">{t('web.public.perso_titre')}</h2>
-        <p>{t('web.public.perso_texte')}</p>
+        <h2 class="texte-principal" id="titre-perso">{t('web.public.perso_titre')}</h2>
+        <p class="texte-secondaire">{t('web.public.perso_texte')}</p>
         <p><code>/config serveur</code> <code>/admin monnaie</code></p>
       </div>
       <figure class="apercu-screen apercu-placeholder" style="aspect-ratio:1400/707" role="img" aria-label="{t('web.public.apercu_classement')}"><span>{t('web.public.apercu_a_venir')}</span></figure>
@@ -4856,8 +4774,8 @@ def _page_publique_html(nom_bot, icone, url_invitation, url_admin,
   </div>
 
   <section id="commandes" class="section" aria-labelledby="titre-commandes">
-    <h2 id="titre-commandes">{t('web.commun.commandes')}</h2>
-    <p class="muet">{brut('web.public.commandes_intro')}</p>
+    <h2 class="texte-principal" id="titre-commandes">{t('web.commun.commandes')}</h2>
+    <p class="muet texte-secondaire">{brut('web.public.commandes_intro')}</p>
     <label class="visuellement-cache" for="saisie-commande">{t('web.public.sim_label')}</label>
     <input class="recherche-commandes" id="saisie-commande" type="search"
            autocomplete="off" autocapitalize="off" spellcheck="false"
@@ -4865,15 +4783,15 @@ def _page_publique_html(nom_bot, icone, url_invitation, url_admin,
     <ul class="liste-repli" id="liste-commandes">
       {liste_commandes}
     </ul>
-    <p class="muet" id="commandes-aucune" hidden>{t('web.public.sim_aucune')}</p>
+    <p class="muet texte-secondaire" id="commandes-aucune" hidden>{t('web.public.sim_aucune')}</p>
     <p class="visuellement-cache" id="copie-retour" role="status"
        data-copie="{t('web.public.copie')}"
        data-echec="{t('web.public.copie_echec')}"></p>
   </section>
 
   <section id="panel" class="section panel" aria-labelledby="titre-panel">
-    <h2 id="titre-panel">{t('web.public.panel_titre')}</h2>
-    <p class="accroche">{brut('web.public.panel_texte')}</p>
+    <h2 class="texte-principal" id="titre-panel">{t('web.public.panel_titre')}</h2>
+    <p class="accroche texte-secondaire">{brut('web.public.panel_texte')}</p>
     <p class="actions">
       <a class="bouton principal" href="{admin}">{t('web.public.ouvrir_gerants')}</a>
       <a class="bouton secondaire" href="{invitation}">{t('web.public.ajouter_nom', nom=nom)}</a>
@@ -4891,8 +4809,8 @@ def _graphique_latence_html(points, langue="fr"):
     titre = _t_html("web.statut.latence_24h", langue)
     if len(points) < 2:
         vide = _t_html("web.statut.latence_vide", langue)
-        return (f'<h2>{titre}</h2><div class="statut-carte">'
-                f'<p>{vide}</p></div>')
+        return (f'<h2 class="texte-principal">{titre}</h2><div class="statut-carte">'
+                f'<p class="texte-secondaire">{vide}</p></div>')
     resume = statut_bot.resume_historique(points)
     largeur, hauteur, marge = 720, 180, 8
     t_min, t_max = points[0]["t"], points[-1]["t"]
@@ -4910,14 +4828,14 @@ def _graphique_latence_html(points, langue="fr"):
                            min=resume["min"], moy=resume["moy"],
                            max=resume["max"])
     return (
-        f'<h2>{titre}</h2><div class="statut-carte">'
+        f'<h2 class="texte-principal">{titre}</h2><div class="statut-carte">'
         f'<svg class="statut-graphique" viewBox="0 0 {largeur} {hauteur}" '
         f'role="img" aria-label="{html.escape(texte_resume, quote=True)}">'
         f'<line class="axe" x1="{marge}" y1="{hauteur - marge}" '
         f'x2="{largeur - marge}" y2="{hauteur - marge}"></line>'
         f'<polygon class="aire" points="{aire}"></polygon>'
         f'<polyline class="ligne" points="{coords}"></polyline></svg>'
-        f'<p>{texte_resume}</p></div>')
+        f'<p class="texte-secondaire">{texte_resume}</p></div>')
 
 
 def _page_statut_html(nom_bot, icone, etat, url_admin, langue="fr",
@@ -4946,12 +4864,12 @@ def _page_statut_html(nom_bot, icone, etat, url_admin, langue="fr",
             "web.statut.connecte" if shard["connecte"]
             else "web.statut.deconnecte", langue)
         lignes.append(
-            f'<div class="statut-carte"><p>Shard {shard["id"]}</p>'
+            f'<div class="statut-carte"><p class="texte-principal">Shard {shard["id"]}</p>'
             f'<p class="valeur">{latence}</p>'
-            f"<p>{html.escape(etat_shard)}</p></div>")
+            f'<p class="texte-secondaire">{html.escape(etat_shard)}</p></div>')
     graphique = _graphique_latence_html(
         etat.get("historique_latence") or [], langue)
-    version = (f'<div class="statut-carte"><p>{t("web.statut.version")}</p>'
+    version = (f'<div class="statut-carte"><p class="texte-principal">{t("web.statut.version")}</p>'
                f'<p class="valeur">{html.escape(etat["commit"])}</p></div>'
                if etat["commit"] else "")
     if langue == "en":
@@ -4983,21 +4901,21 @@ def _page_statut_html(nom_bot, icone, etat, url_admin, langue="fr",
 </header>
 <main id="contenu" tabindex="-1">
   <section class="hero" aria-labelledby="titre-statut">
-    <h1 id="titre-statut">{t('web.commun.statut')}</h1>
+    <h1 class="texte-principal" id="titre-statut">{t('web.commun.statut')}</h1>
     <p class="statut-etat{partiel}"><span class="point" aria-hidden="true"></span>{_t_html('web.statut.phrase_etat', langue, nom=nom, etat=etat_texte)}</p>
     <div class="statut-grille">
-      <div class="statut-carte"><p>{t('web.statut.serveurs')}</p>
+      <div class="statut-carte"><p class="texte-principal">{t('web.statut.serveurs')}</p>
         <p class="valeur">{etat["serveurs"]}</p></div>
-      <div class="statut-carte"><p>Shards</p>
+      <div class="statut-carte"><p class="texte-principal">Shards</p>
         <p class="valeur">{etat["shards_connectes"]}/{etat["nb_shards"]}</p></div>
-      <div class="statut-carte"><p>{t('web.statut.en_ligne_depuis')}</p>
+      <div class="statut-carte"><p class="texte-principal">{t('web.statut.en_ligne_depuis')}</p>
         <p class="valeur">{html.escape(duree)}</p></div>
       {version}
     </div>
-    <h2>Shards</h2>
+    <h2 class="texte-principal">Shards</h2>
     <div class="statut-grille">{''.join(lignes)}</div>
     {graphique}
-    <p class="muet">{_texte_web('web.statut.verifie', langue, date=verifie)}</p>
+    <p class="muet texte-secondaire">{_texte_web('web.statut.verifie', langue, date=verifie)}</p>
   </section>
 </main>
 {pied}
@@ -5029,7 +4947,7 @@ main { padding:var(--espace-4) var(--espace-3) var(--espace-7);
 .hero h1 { font-size:clamp(1.9rem,5vw,2.9rem); line-height:1.12;
   margin:0; }
 .hero .accent { color:var(--vert-clair); }
-.accroche { color:var(--muet); font-size:var(--texte-m); max-width:42rem;
+.accroche { color:var(--muet); font-size:var(--texte-s); max-width:42rem;
   margin:0; }
 .actions .bouton { padding:var(--espace-3) var(--espace-6); }
 #fonctionnalites { display:flex; flex-direction:column;
@@ -5069,7 +4987,8 @@ main { padding:var(--espace-4) var(--espace-3) var(--espace-7);
 .panel { background:var(--panneau); border:1px solid var(--bord);
   border-radius:var(--rayon-l); padding:var(--espace-5) var(--espace-4); }
 .statut-etat { display:flex; align-items:center; gap:var(--espace-2);
-  font-size:var(--texte-l); font-weight:700; margin:0; }
+  font-size:var(--texte-l); font-weight:700; margin:0; min-width:0;
+  overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 .statut-etat .point { flex:none; width:.7rem; height:.7rem;
   border-radius:50%; background:var(--vert); }
 .statut-etat.partiel .point { background:var(--rouge); }
@@ -5080,6 +4999,7 @@ main { padding:var(--espace-4) var(--espace-3) var(--espace-7);
   border-radius:var(--rayon-l); padding:var(--espace-4);
   display:flex; flex-direction:column; gap:var(--espace-1); }
 .statut-carte p { margin:0; color:var(--muet); }
+.statut-carte .texte-principal { color:var(--texte); }
 .statut-carte .valeur { color:var(--texte); font-size:1.5rem;
   font-weight:700; }
 .panel .accroche { max-width:42rem; }
@@ -5097,9 +5017,11 @@ main { padding:var(--espace-4) var(--espace-3) var(--espace-7);
   display:grid; gap:var(--espace-2); max-height:22rem; overflow-y:auto;
   overscroll-behavior:contain; scroll-padding-block:var(--espace-2); }
 .liste-repli li[hidden] { display:none; }
-.liste-repli li { display:flex; gap:var(--espace-3); flex-wrap:wrap;
-  align-items:baseline; padding:var(--espace-2) var(--espace-3); background:var(--panneau);
+.liste-repli li { display:grid; gap:var(--espace-3);
+  grid-template-columns:auto minmax(0,1fr) auto; align-items:center;
+  padding:var(--espace-2) var(--espace-3); background:var(--panneau);
   border:1px solid var(--bord); border-radius:var(--rayon-l); }
+.liste-repli code { white-space:nowrap; }
 .liste-repli span { color:var(--muet); font-size:var(--texte-s); }
 .bouton-copier { margin-left:auto; flex:none; min-width:var(--cible);
   min-height:var(--cible); display:inline-flex; align-items:center;
@@ -5163,6 +5085,12 @@ def _page_html(nom_bot, icone, langue="fr", chemin="/"):
         [("", brut("web.config.langue_auto"), None, _drapeau_langue(""))]
         + [(code, infos[0], code, _drapeau_langue(code))
            for code, infos in _langues_web().items()])
+    # Mode du serveur : normal (commandes en MP possibles) ou RP
+    # (commandes sur le serveur uniquement).
+    options_mode_serveur = [
+        ("normal", brut("web.config.mode_normal")),
+        ("rp", brut("web.config.mode_rp")),
+    ]
     pied = _pied_de_page_html(nom, langue=langue)
     return f"""<!doctype html>
 <html {_attributs_html(langue)}>
@@ -5181,7 +5109,7 @@ def _page_html(nom_bot, icone, langue="fr", chemin="/"):
 <a class="lien-evitement" href="#contenu">{t('web.commun.aller_contenu')}</a>
 <header class="barre">
   <h1 class="marque-titre"><a class="marque" href="/{suffixe}">{img}<span>{nom}</span></a></h1>
-  <p class="sous-titre">{t('web.admin.sous_titre')}</p>
+  <p class="sous-titre texte-secondaire">{t('web.admin.sous_titre')}</p>
   <div class="header-droite">
     <button id="btn-compte" type="button" class="chip-utilisateur" hidden
             aria-label="{t('web.admin.mon_compte')}">
@@ -5196,8 +5124,8 @@ def _page_html(nom_bot, icone, langue="fr", chemin="/"):
     {t('web.admin.chargement')}</p>
 
   <section id="vue-login" class="carte centre" aria-labelledby="titre-login" hidden>
-    <h2 id="titre-login">{t('web.admin.connexion_titre')}</h2>
-    <p>{t('web.admin.connexion_texte')}</p>
+    <h2 class="texte-principal" id="titre-login">{t('web.admin.connexion_titre')}</h2>
+    <p class="texte-secondaire">{t('web.admin.connexion_texte')}</p>
     <p><a class="bouton principal" href="/login{suffixe}">{t('web.admin.connexion_bouton')}</a></p>
   </section>
 
@@ -5255,7 +5183,7 @@ def _page_html(nom_bot, icone, langue="fr", chemin="/"):
       </details>
     </nav>
   <section id="vue-serveurs" aria-labelledby="titre-serveurs" hidden>
-    <h2 id="titre-serveurs">{t('web.admin.serveurs_titre')}</h2>
+    <h2 class="texte-principal" id="titre-serveurs">{t('web.admin.serveurs_titre')}</h2>
     <div class="recherche-modules" id="bloc-recherche-serveur" hidden>
       <label class="visuellement-cache" for="recherche-serveur">{_t_html('web.admin.recherche_serveur', langue, ('Rechercher un serveur', 'Search for a server'))}</label>
       <input id="recherche-serveur" type="search" autocomplete="off"
@@ -5264,35 +5192,35 @@ def _page_html(nom_bot, icone, langue="fr", chemin="/"):
     <div id="liste-serveurs" class="grille"></div>
     <p id="aucun-serveur" class="etat-vide" hidden>{t('web.admin.aucun_serveur')}</p>
     <div id="bloc-sans-bot" hidden>
-      <h3>{t('web.admin.sans_bot')}</h3>
+      <h3 class="texte-principal">{t('web.admin.sans_bot')}</h3>
       <div id="liste-sans-bot" class="grille"></div>
     </div>
 
   </section>
 
   <section id="vue-compte" aria-labelledby="titre-compte" hidden>
-    <h2 id="titre-compte">{t('web.admin.mon_compte')}</h2>
+    <h2 class="texte-principal" id="titre-compte">{t('web.admin.mon_compte')}</h2>
     <div class="carte profil-compte">
-      <h3>{t('web.admin.compte_profil')}</h3>
+      <h3 class="texte-principal">{t('web.admin.compte_profil')}</h3>
       <p class="profil-ligne">
         <img id="compte-avatar" alt="" width="64" height="64" decoding="async" hidden>
         <span id="compte-initiales" aria-hidden="true"></span>
         <span><strong id="compte-pseudo"></strong><br>
-        <span class="muet" id="compte-username"></span></span>
+        <span class="muet texte-secondaire" id="compte-username"></span></span>
       </p>
-      <p class="muet">{t('web.admin.compte_brouillon')}</p>
+      <p class="muet texte-secondaire">{t('web.admin.compte_brouillon')}</p>
       <p class="actions-ligne">
         <button id="btn-deconnexion" type="button" hidden>{t('web.admin.deconnexion')}</button>
       </p>
     </div>
     <div class="carte">
-      <h3>{t('web.admin.compte_langue')}</h3>
+      <h3 class="texte-principal">{t('web.admin.compte_langue')}</h3>
       {_selecteur_langue(langue, chemin)}
     </div>
     <div id="vue-mes-donnees" class="carte">
-      <h2 id="titre-mes-donnees">{t('web.admin.mes_donnees')}</h2>
-      <p class="muet" id="aide-mes-donnees">{t('web.admin.mes_donnees_aide')}
-         <a href="/confidentialite{suffixe}">{t('web.admin.politique_confidentialite')}</a>.</p>
+      <h2 class="texte-principal" id="titre-mes-donnees">{t('web.admin.mes_donnees')}</h2>
+      <p class="muet texte-secondaire" id="aide-mes-donnees">{t('web.admin.mes_donnees_aide')}
+         <a href="/confidentialite{suffixe}">{t('web.commun.confidentialite')}</a>.</p>
       <div class="champ-liste">
         <span class="etiquette-selecteur" id="mes-donnees-serveur-etiquette">{t('web.admin.serveur')}</span>
         {_liste_deroulante("mes-donnees-serveur", [], "",
@@ -5306,7 +5234,7 @@ def _page_html(nom_bot, icone, langue="fr", chemin="/"):
       <div id="confirmation-suppression" class="carte confirmation" hidden
            role="alertdialog" aria-labelledby="titre-confirmation"
            aria-describedby="texte-confirmation">
-        <h3 id="titre-confirmation">{t('web.admin.confirmation_titre')}</h3>
+        <h3 class="texte-principal" id="titre-confirmation">{t('web.admin.confirmation_titre')}</h3>
         <p id="texte-confirmation">{t('web.admin.confirmation_avant')}
            <strong id="confirmation-serveur"></strong>
            {t('web.admin.confirmation_apres')}</p>
@@ -5326,7 +5254,7 @@ def _page_html(nom_bot, icone, langue="fr", chemin="/"):
 
   <section id="vue-dashboard" aria-labelledby="nom-serveur" hidden>
     <div class="barre-serveur">
-      <h2 id="nom-serveur"></h2>
+      <h2 class="texte-principal" id="nom-serveur"></h2>
     </div>
     <div class="disposition">
     <div class="panneaux">
@@ -5334,8 +5262,8 @@ def _page_html(nom_bot, icone, langue="fr", chemin="/"):
          aria-labelledby="onglet-btn-configuration" tabindex="0">
       <div class="entete-module">
         <div>
-          <h3>{t('web.admin.onglet_configuration')}</h3>
-          <p class="muet">{t('web.admin.accroche_configuration')}</p>
+          <h3 class="texte-principal">{t('web.admin.onglet_configuration')}</h3>
+          <p class="muet texte-secondaire">{t('web.admin.accroche_configuration')}</p>
         </div>
         <span class="badge-actif">{t('web.admin.toujours_actif')}</span>
       </div>
@@ -5344,6 +5272,7 @@ def _page_html(nom_bot, icone, langue="fr", chemin="/"):
         <div class="grille-champs">
         <div class="champ-liste"><span class="etiquette-selecteur" id="cfg-langue-etiquette">{t('web.config.langue_serveur')}</span>{_liste_deroulante("cfg-langue", options_langue_serveur, "", "cfg-langue-etiquette", brouillon=True)}</div>
         <label for="cfg-nom-serveur">{t('web.config.nom_serveur')} <input id="cfg-nom-serveur" maxlength="100"></label>
+        <div class="champ-liste"><span class="etiquette-selecteur" id="cfg-mode-etiquette">{t('web.config.mode')}</span>{_liste_deroulante("cfg-mode", options_mode_serveur, "normal", "cfg-mode-etiquette", brouillon=True)}<p class="muet texte-secondaire" id="cfg-mode-aide">{t('web.config.mode_aide')}</p></div>
         </div></details>
         <details class="section-repliable" open><summary>{t('web.admin.section_monnaie')}</summary>
         <div class="grille-champs">
@@ -5388,15 +5317,15 @@ def _page_html(nom_bot, icone, langue="fr", chemin="/"):
          aria-labelledby="onglet-btn-economie" tabindex="0" hidden>
       <div class="entete-module">
         <div>
-          <h3>{t('web.admin.onglet_economie')}</h3>
-          <p class="muet">{t('web.admin.accroche_economie')}</p>
+          <h3 class="texte-principal">{t('web.admin.onglet_economie')}</h3>
+          <p class="muet texte-secondaire">{t('web.admin.accroche_economie')}</p>
         </div>
         <span class="badge-actif">{t('web.admin.toujours_actif')}</span>
       </div>
       <form id="form-ajustement" class="carte grille-champs">
-        <h3>{t('web.admin.ajuster_solde')}</h3>
-        <p class="muet">{_t_html('web.admin.ajuster_aide', langue, ('Touche un membre dans le classement ci-dessous pour le sélectionner, ou colle son ID Discord.', 'Tap a member in the leaderboard below to select them, or paste their Discord ID.'))}</p>
-        <p class="muet" id="adj-membre-choisi" hidden></p>
+        <h3 class="texte-principal">{t('web.admin.ajuster_solde')}</h3>
+        <p class="muet texte-secondaire">{_t_html('web.admin.ajuster_aide', langue, ('Clique un membre ou colle son ID.', 'Click a member or paste their ID.'))}</p>
+        <p class="muet texte-secondaire" id="adj-membre-choisi" hidden></p>
         <label for="adj-user-id">{t('web.admin.user_id')}
           <input id="adj-user-id" inputmode="numeric" autocomplete="off" pattern="[0-9]{{5,20}}" required></label>
         <label for="adj-cash">{t('web.admin.delta_cash')}
@@ -5406,7 +5335,7 @@ def _page_html(nom_bot, icone, langue="fr", chemin="/"):
         <button class="bouton principal" type="submit">{t('web.admin.appliquer')}</button>
       </form>
       <div class="carte">
-        <h3>{t('web.admin.classement_titre')}</h3>
+        <h3 class="texte-principal">{t('web.admin.classement_titre')}</h3>
         <div class="tableau-conteneur">
         <table>
           <caption class="visuellement-cache">{t('web.admin.classement_caption')}</caption>
@@ -5423,8 +5352,8 @@ def _page_html(nom_bot, icone, langue="fr", chemin="/"):
          aria-labelledby="onglet-btn-boutique" tabindex="0" hidden>
       <div class="entete-module">
         <div>
-          <h3>{t('web.admin.onglet_boutique')}</h3>
-          <p class="muet">{t('web.admin.accroche_boutique')}</p>
+          <h3 class="texte-principal">{t('web.admin.onglet_boutique')}</h3>
+          <p class="muet texte-secondaire">{t('web.admin.accroche_boutique')}</p>
         </div>
         <label class="case maitre" for="maitre-boutique"><input type="checkbox" id="maitre-boutique"> {t('web.admin.module_actif')}</label>
       </div>
@@ -5433,7 +5362,7 @@ def _page_html(nom_bot, icone, langue="fr", chemin="/"):
         <button type="button" id="modele-item">{t('web.admin.modele_item')}</button>
       </div>
       <form id="form-item" class="carte grille-champs">
-        <h3>{t('web.admin.creer_item')}</h3>
+        <h3 class="texte-principal">{t('web.admin.creer_item')}</h3>
         <label for="item-name">{t('web.admin.item_nom')} <input id="item-name" maxlength="100" required></label>
         <label for="item-display">{t('web.admin.item_affichage')} <input id="item-display" maxlength="200"></label>
         <label for="item-price">{t('web.admin.prix')} <input id="item-price" type="number" min="0" step="1" required></label>
@@ -5447,25 +5376,25 @@ def _page_html(nom_bot, icone, langue="fr", chemin="/"):
         <div class="champ-selecteur"><span class="etiquette-selecteur" id="item-roles-exclus-etiquette">{t('web.admin.roles_exclus')}</span><div class="selecteur" data-selecteur="role" data-cible="item-roles-exclus" data-valeur="id" data-multiple="1"><input type="hidden" id="item-roles-exclus"></div></div>
         <button class="bouton principal" type="submit">{t('web.admin.creer_item_bouton')}</button>
       </form>
-      <div class="carte"><h3>{t('web.admin.items')}</h3><ul id="liste-items" class="liste"></ul></div>
+      <div class="carte"><h3 class="texte-principal">{t('web.admin.items')}</h3><ul id="liste-items" class="liste"></ul></div>
     </div>
 
     <div id="onglet-salaires" class="panneau" role="tabpanel"
          aria-labelledby="onglet-btn-salaires" tabindex="0" hidden>
       <div class="entete-module">
         <div>
-          <h3>{t('web.admin.onglet_salaires')}</h3>
-          <p class="muet">{t('web.admin.accroche_salaires')}</p>
+          <h3 class="texte-principal">{t('web.admin.onglet_salaires')}</h3>
+          <p class="muet texte-secondaire">{t('web.admin.accroche_salaires')}</p>
         </div>
         <label class="case maitre" for="maitre-salaires"><input type="checkbox" id="maitre-salaires"> {t('web.admin.module_actif')}</label>
       </div>
       <form id="form-salaire" class="carte grille-champs">
-        <h3>{t('web.admin.ajouter_role_salaire')}</h3>
+        <h3 class="texte-principal">{t('web.admin.ajouter_role_salaire')}</h3>
 <div class="champ-selecteur"><span class="etiquette-selecteur" id="salaire-role-id-etiquette">{t('web.admin.role_id')}</span><div class="selecteur" data-selecteur="role" data-cible="salaire-role-id" data-valeur="id"><input type="hidden" id="salaire-role-id"></div></div>
         <label for="salaire-montant">{t('web.admin.salaire')} <input id="salaire-montant" type="number" min="1" step="1" required></label>
         <button class="bouton principal" type="submit">{t('web.admin.ajouter')}</button>
       </form>
-      <div class="carte"><h3>{t('web.admin.roles_salaire')}</h3>
+      <div class="carte"><h3 class="texte-principal">{t('web.admin.roles_salaire')}</h3>
         <ul id="liste-salaires" class="liste"></ul></div>
     </div>
 
@@ -5473,14 +5402,14 @@ def _page_html(nom_bot, icone, langue="fr", chemin="/"):
          aria-labelledby="onglet-btn-modules" tabindex="0" hidden>
       <div class="entete-module">
         <div>
-          <h3>{t('web.admin.onglet_modules')}</h3>
-          <p class="muet">{t('web.admin.accroche_modules')}</p>
+          <h3 class="texte-principal">{t('web.admin.onglet_modules')}</h3>
+          <p class="muet texte-secondaire">{t('web.admin.accroche_modules')}</p>
         </div>
         <span class="badge-actif">{t('web.admin.toujours_actif')}</span>
       </div>
       <div class="carte">
-        <h3>{_t_html('web.admin.reglages_activites', langue, ('Réglages des activités', 'Activity settings'))}</h3>
-        <p class="muet">{_t_html('web.admin.reglages_activites_aide', langue, ("Délais en minutes, chances et pourcentages en %. Les phrases de victoire et de défaite se règlent toujours en jeu.", "Cooldowns in minutes, chances and percentages in %. Win and lose phrases are still set in game."))}</p>
+        <h3 class="texte-principal">{_t_html('web.admin.reglages_activites', langue, ('Réglages des activités', 'Activity settings'))}</h3>
+        <p class="muet texte-secondaire">{_t_html('web.admin.reglages_activites_aide', langue, ("Délais en minutes, % en pourcentage.", "Cooldowns in minutes, % as percent."))}</p>
         <div id="liste-modules"></div>
       </div>
     </div>
@@ -5489,8 +5418,8 @@ def _page_html(nom_bot, icone, langue="fr", chemin="/"):
          aria-labelledby="onglet-btn-annonce" tabindex="0" hidden>
       <div class="entete-module">
         <div>
-          <h3>{t('web.admin.onglet_annonce')}</h3>
-          <p class="muet">{t('web.admin.accroche_annonce')}</p>
+          <h3 class="texte-principal">{t('web.admin.onglet_annonce')}</h3>
+          <p class="muet texte-secondaire">{t('web.admin.accroche_annonce')}</p>
         </div>
         <span class="badge-actif">{t('web.admin.toujours_actif')}</span>
       </div>
@@ -5500,22 +5429,22 @@ def _page_html(nom_bot, icone, langue="fr", chemin="/"):
       </div>
       <div class="avec-apercu">
       <form id="form-annonce" class="carte">
-        <h3>{t('web.admin.publier_annonce')}</h3>
-        <p class="muet" id="aide-annonce">{t('web.admin.annonce_aide')}</p>
+        <h3 class="texte-principal">{t('web.admin.publier_annonce')}</h3>
+        <p class="muet texte-secondaire" id="aide-annonce">{t('web.admin.annonce_aide')}</p>
         <label for="annonce-titre">{t('web.admin.titre')} <input id="annonce-titre" maxlength="256" required></label>
         <label for="annonce-message">{t('web.admin.message')} <textarea id="annonce-message" rows="6"
           maxlength="4000" aria-describedby="aide-annonce" required></textarea></label>
         <button class="bouton principal" type="submit">{t('web.admin.publier')}</button>
       </form>
       <aside class="carte apercu-discord" aria-label="{t('web.admin.apercu')}">
-        <h3>{t('web.admin.apercu')}</h3>
+        <h3 class="texte-principal">{t('web.admin.apercu')}</h3>
         <div class="msg-discord">
           <p class="msg-auteur"><span data-nom-bot></span> <span class="tag">APP</span></p>
           <div class="msg-embed">
             <p class="msg-titre" id="apercu-annonce-titre"></p>
             <p class="msg-texte" id="apercu-annonce-message"></p>
           </div>
-          <p class="muet" id="apercu-annonce-vide">{t('web.admin.apercu_vide')}</p>
+          <p class="muet texte-secondaire" id="apercu-annonce-vide">{t('web.admin.apercu_vide')}</p>
         </div>
       </aside>
       </div>
@@ -5589,6 +5518,10 @@ fieldset { display:flex; flex-direction:column; gap:var(--espace-3); }
   flex:none; display:grid; place-items:center; font-weight:700;
   color:var(--vert-clair); background:var(--panneau2);
   border:1px solid var(--bord); }
+.serveur > span:last-child { min-width:0; display:flex;
+  flex-direction:column; }
+.serveur .texte-principal { overflow:hidden; text-overflow:ellipsis;
+  white-space:nowrap; }
 .serveur:hover { border-color:var(--vert); color:var(--texte);
   transform:translateY(-2px); }
 .barre-serveur { display:flex; flex-direction:row; align-items:center;
@@ -5630,7 +5563,7 @@ tbody tr:nth-child(even) { background:var(--panneau-voile); }
 .variable { display:flex; gap:var(--espace-3); align-items:center;
   margin:0; flex-wrap:wrap; }
 .variable label { flex:1; min-width:min(200px,100%); margin:0;
-  color:var(--muet); }
+  color:var(--texte); font-weight:600; }
 .variable input { flex:1; min-width:min(160px,100%); }
 
 /* Coquille façon panel : rail serveurs + zone, identité vert/rouge. */
@@ -5695,7 +5628,7 @@ tbody tr:nth-child(even) { background:var(--panneau-voile); }
 .entete-module { display:flex; gap:var(--espace-4); align-items:flex-start;
   justify-content:space-between; flex-wrap:wrap; }
 .entete-module > div { display:flex; flex-direction:column;
-  gap:var(--espace-1); min-width:min(320px,100%); }
+  gap:var(--espace-1); flex:1 1 16rem; min-width:0; }
 .entete-module h3 { color:var(--vert-clair); font-size:var(--texte-l); }
 .badge-actif { border:1px solid var(--bord-vert); color:var(--vert-clair);
   border-radius:var(--rayon-rond); padding:var(--espace-1) var(--espace-3);
@@ -5726,7 +5659,7 @@ label.case.maitre { margin:0; }
 .liste-cases label.case { margin:0; padding:var(--espace-2) var(--espace-3);
   border:1px solid var(--bord); border-radius:var(--rayon-m);
   background:var(--panneau2); justify-content:space-between; }
-.etiquette-presence { color:var(--muet); font-weight:600; margin:0; }
+.etiquette-presence { color:var(--texte); font-weight:600; margin:0; }
 .presence-lignes { display:flex; flex-direction:column;
   gap:var(--espace-4); }
 .presence-ligne { display:flex; flex-direction:column;
@@ -6143,7 +6076,8 @@ function rendreListe(sel) {
     }
     li.appendChild(el("span", option.name));
     if (option.category_name) {
-      li.appendChild(el("span", option.category_name, "muet"));
+      li.appendChild(el("span", option.category_name,
+                          "muet texte-secondaire"));
     }
     if (option.trop_haut) {
       li.appendChild(el("span",
@@ -6712,10 +6646,10 @@ async function chargerServeurs() {
                           "serveur-initiales"));
     }
     const bloc = el("span");
-    bloc.appendChild(el("strong", serveur.name));
-    bloc.appendChild(el("br"));
+    bloc.appendChild(el("strong", serveur.name,
+                        "texte-principal"));
     bloc.appendChild(el("span",
-      T("Ajouter BoukiBot +", "Add BoukiBot +"), "muet"));
+      T("Ajouter BoukiBot +", "Add BoukiBot +"), "muet texte-secondaire"));
     lien.appendChild(bloc);
     listeSans.appendChild(lien);
   }
@@ -6735,10 +6669,10 @@ async function chargerServeurs() {
         "serveur-initiales"));
     }
     const bloc = el("span");
-    bloc.appendChild(el("strong", serveur.nom_serveur || serveur.name));
-    bloc.appendChild(el("br"));
+    bloc.appendChild(el("strong", serveur.nom_serveur || serveur.name,
+                        "texte-principal"));
     bloc.appendChild(el("span",
-      T("Gérer ce serveur", "Manage this server"), "muet"));
+      T("Gérer ce serveur", "Manage this server"), "muet texte-secondaire"));
     bouton.appendChild(bloc);
     bouton.addEventListener("click", () => {
       ouvrirServeur(serveur.id, etat.moduleActuel);
@@ -6818,6 +6752,8 @@ function plurielParDefaut(nom) {
 }
 function remplirConfig(config, nomDiscord) {
   window.BoukiListes.definir("cfg-langue", config.langue || "");
+  window.BoukiListes.definir("cfg-mode",
+    config.mode === "rp" ? "rp" : "normal");
   // Nom rempli dynamiquement depuis Discord, modifiable (retirer
   // des emojis par exemple) ; monnaie/pluriel/emoji/préfixe par
   // défaut si non remplis.
@@ -6990,17 +6926,18 @@ async function chargerItems() {
   for (const item of donnees.items) {
     const li = el("li");
     const bloc = el("span", null, "grandit");
-    const titreItem = el("strong");
+    const titreItem = el("strong", null, "texte-principal");
     ajouterTexteAvecEmojis(titreItem, item.display_name || item.name);
     bloc.appendChild(titreItem);
     bloc.appendChild(el("span",
-      " (" + item.name + ") — " + nombre(item.price)
+      item.name + " — " + nombre(item.price)
       + T(" · stock : ", " · stock: ") +
       (item.amount_in_stock === "unlimited" ? T("illimité", "unlimited")
-                                            : nombre(item.amount_in_stock))));
+                                            : nombre(item.amount_in_stock)),
+      "texte-secondaire"));
     if (item.description) {
-      bloc.appendChild(el("br"));
-      const descItem = el("span", null, "muet");
+      const descItem = el("span", null, "muet texte-secondaire");
+      descItem.title = item.description;
       ajouterTexteAvecEmojis(descItem, item.description);
       bloc.appendChild(descItem);
     }
@@ -7144,7 +7081,8 @@ async function chargerModules() {
     });
     if (!variables.length) {
       bloc.appendChild(el("p", T("Aucune variable numérique.",
-                                 "No numeric variable."), "muet"));
+                                 "No numeric variable."),
+                          "muet texte-secondaire"));
     }
     for (const variable of variables) {
       const ligne = el("div", null, "variable");
@@ -7569,6 +7507,7 @@ function brancherFormulaires() {
       const donnees = await api(base() + "/config", {
         method: "POST",
         body: {
+          mode: $("cfg-mode").value,
           langue: $("cfg-langue").value,
           nom_serveur: $("cfg-nom-serveur").value,
           nom_monnaie: $("cfg-nom-monnaie").value,
