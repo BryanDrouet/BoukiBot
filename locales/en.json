@@ -545,5 +545,11 @@
   "web.admin.mon_compte": "My account",
   "web.admin.compte_profil": "Discord profile",
   "web.admin.compte_langue": "Interface language",
-  "web.admin.compte_brouillon": "Your in-progress dashboard edits are kept as a draft on this device only, so you can find them after a reload. They are erased once saved."
+  "web.admin.compte_brouillon": "Your in-progress dashboard edits are kept as a draft on this device only, so you can find them after a reload. They are erased once saved.",
+  "web.public.copie": "Copied!",
+  "web.public.copie_echec": "Copy failed",
+  "web.public.copier": "Copy command",
+  "web.statut.latence_24h": "Latency over the last 24 hours",
+  "web.statut.latence_resume": "Minimum {min} ms, average {moy} ms, maximum {max} ms.",
+  "web.statut.latence_vide": "Not enough measurements yet: the chart will fill in over the coming hours."
 }

@@ -541,5 +541,11 @@
   "web.admin.mon_compte": "Mon compte",
   "web.admin.compte_profil": "Profil Discord",
   "web.admin.compte_langue": "Langue de l'interface",
-  "web.admin.compte_brouillon": "Tes modifications en cours dans le dashboard sont gardées en brouillon sur cet appareil uniquement, pour les retrouver après un rechargement. Elles s'effacent dès l'enregistrement."
+  "web.admin.compte_brouillon": "Tes modifications en cours dans le dashboard sont gardées en brouillon sur cet appareil uniquement, pour les retrouver après un rechargement. Elles s'effacent dès l'enregistrement.",
+  "web.public.copie": "복사됨!",
+  "web.public.copie_echec": "복사 실패",
+  "web.public.copier": "명령어 복사",
+  "web.statut.latence_24h": "지난 24시간 지연 시간",
+  "web.statut.latence_resume": "최소 {min} ms, 평균 {moy} ms, 최대 {max} ms.",
+  "web.statut.latence_vide": "아직 측정값이 부족합니다. 그래프는 몇 시간에 걸쳐 채워집니다."
 }

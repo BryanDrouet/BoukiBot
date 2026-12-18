@@ -16,6 +16,27 @@ from zoneinfo import ZoneInfo
 import discord
 
 from config import BOT_ICON, emoji_error, emoji_worked, monnaie, nom_bot, nom_monnaie
+
+_icone_bot_dynamique = ""
+
+
+def definir_icone_bot(url):
+    """Pose l'avatar Discord actuel du bot (CDN size=128)."""
+    global _icone_bot_dynamique
+    if isinstance(url, str) and url.startswith(
+            "https://cdn.discordapp.com/"):
+        _icone_bot_dynamique = url
+
+
+def icone_bot():
+    """URL d'icône stable ou None (jamais de pièce jointe expirée)."""
+    if _icone_bot_dynamique:
+        return _icone_bot_dynamique
+    if isinstance(BOT_ICON, str) and BOT_ICON.startswith(
+            "https://cdn.discordapp.com/"):
+        return BOT_ICON
+    return None
+
 from guild_config import pluriel_monnaie
 from i18n import (LANGUES, catalogue, langue_serveur, normaliser_langue,
                   traduire, traduire_texte)
@@ -423,11 +444,13 @@ def creer_embed(categorie="info", titre=None, description=None, auteur=None,
     if auteur:
         embed.set_author(name=auteur, icon_url=avatar or None)
     if miniature:
-        embed.set_thumbnail(url=BOT_ICON)
+        icone = icone_bot()
+        if icone:
+            embed.set_thumbnail(url=icone)
     embed.set_footer(
         text=footer_texte(retoucher_texte(footer_extra)
                           if footer_extra else None),
-        icon_url=BOT_ICON)
+        icon_url=icone_bot())
     return embed
 
 
@@ -548,7 +571,7 @@ def pages_log_demarrage(nb_commandes, nb_serveurs,
     for index, embed in enumerate(pages, start=1):
         embed.set_footer(
             text=footer_texte(f"Page {index}/{total}"),
-            icon_url=BOT_ICON)
+            icon_url=icone_bot())
     return pages
 
 
@@ -712,7 +735,7 @@ def harmoniser(embed, categorie=None):
         embed.timestamp = datetime.now(timezone.utc)
     embed.set_footer(
         text=footer_texte(retoucher_texte(extra) if extra else None),
-        icon_url=BOT_ICON)
+        icon_url=icone_bot())
     return embed
 
 

@@ -10,6 +10,7 @@ plusieurs se fera sans changement de code.
 Aucune donnée de serveur ni de joueur ici : seulement des compteurs
 et des latences agrégés.
 """
+import json
 import math
 import os
 import platform
@@ -193,3 +194,75 @@ def formater_duree(secondes, langue="fr"):
     if minutes:
         return f"{minutes} {u_min}"
     return f"{sec} {u_s}"
+
+
+# --- Historique de latence 24 h (page Statut) -----------------------
+# Échantillon toutes les 5 minutes côté bot, fichier JSON dans le
+# dossier de données, purge au-delà de 24 h. Aucune donnée perso :
+# seulement (instant, latence moyenne des shards connectés en ms).
+FENETRE_SECONDES = 24 * 3600
+
+
+def _chemin_historique(chemin=None):
+    if chemin:
+        return chemin
+    from chemins_donnees import chemin_donnees
+    return chemin_donnees("latence_historique.json")
+
+
+def lire_historique(maintenant=None, chemin=None):
+    """Points [{t, ms}] des dernières 24 h, triés, fichier toléré."""
+    instant = time.time() if maintenant is None else maintenant
+    try:
+        with open(_chemin_historique(chemin), encoding="utf-8") as f:
+            brut = json.load(f)
+    except Exception:
+        return []
+    points = []
+    for entree in brut if isinstance(brut, list) else []:
+        try:
+            t, ms = float(entree["t"]), float(entree["ms"])
+        except Exception:
+            continue
+        if math.isfinite(t) and math.isfinite(ms) and ms >= 0 \
+                and instant - FENETRE_SECONDES <= t <= instant + 300:
+            points.append({"t": t, "ms": round(ms)})
+    return sorted(points, key=lambda p: p["t"])
+
+
+def enregistrer_echantillon(bot, maintenant=None, chemin=None):
+    """Ajoute la latence moyenne actuelle, purge, écrit atomiquement.
+
+    Renvoie le point ajouté ou None (bot pas prêt / latence inconnue).
+    N'échoue jamais : un historique cassé ne doit pas gêner le bot.
+    """
+    try:
+        latences = [s["latence_ms"] for s in etat_shards(bot)
+                    if s["connecte"] and s["latence_ms"] is not None]
+        if not latences:
+            return None
+        instant = time.time() if maintenant is None else maintenant
+        point = {"t": instant, "ms": round(sum(latences) / len(latences))}
+        points = lire_historique(instant, chemin) + [point]
+        cible = _chemin_historique(chemin)
+        os.makedirs(os.path.dirname(cible) or ".", exist_ok=True)
+        temporaire = cible + ".tmp"
+        with open(temporaire, "w", encoding="utf-8") as f:
+            json.dump(points, f)
+        try:
+            os.chmod(temporaire, 0o600)
+        except OSError:
+            pass
+        os.replace(temporaire, cible)
+        return point
+    except Exception:
+        return None
+
+
+def resume_historique(points):
+    if not points:
+        return None
+    valeurs = [p["ms"] for p in points]
+    return {"min": min(valeurs), "max": max(valeurs),
+            "moy": round(sum(valeurs) / len(valeurs)),
+            "nb": len(valeurs)}

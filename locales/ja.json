@@ -541,5 +541,11 @@
   "web.admin.mon_compte": "Mon compte",
   "web.admin.compte_profil": "Profil Discord",
   "web.admin.compte_langue": "Langue de l'interface",
-  "web.admin.compte_brouillon": "Tes modifications en cours dans le dashboard sont gardées en brouillon sur cet appareil uniquement, pour les retrouver après un rechargement. Elles s'effacent dès l'enregistrement."
+  "web.admin.compte_brouillon": "Tes modifications en cours dans le dashboard sont gardées en brouillon sur cet appareil uniquement, pour les retrouver après un rechargement. Elles s'effacent dès l'enregistrement.",
+  "web.public.copie": "コピーしました！",
+  "web.public.copie_echec": "コピーできませんでした",
+  "web.public.copier": "コマンドをコピー",
+  "web.statut.latence_24h": "過去24時間のレイテンシ",
+  "web.statut.latence_resume": "最小 {min} ms、平均 {moy} ms、最大 {max} ms。",
+  "web.statut.latence_vide": "まだ測定値が足りません。グラフは数時間かけて埋まります。"
 }

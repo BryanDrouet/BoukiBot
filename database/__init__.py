@@ -546,7 +546,7 @@ class pythonboat_database_handler:
 			color = self.discord_blue_rgb_code
 			embed = discord.Embed(description=f"⏱ ️Tu pourras redevenir une catin dans {delay_remaining} ({timestamp_dans(delay_remaining_seconds)}).",color=color)
 			embed.set_author(name=username, icon_url=user_pfp)
-			embed.set_footer(text=f"{nom_bot} | {format_datetime(datetime.datetime.now(), format='d MMMM y à HH:mm', locale='fr_FR')}", icon_url=BOT_ICON)
+			embed.set_footer(text=f"{nom_bot} | {format_datetime(datetime.datetime.now(), format='d MMMM y à HH:mm', locale='fr_FR')}", icon_url=(BOT_ICON or None))
 			await channel.send(embed=harmoniser(embed))
 			return "success", "success"
 		# else:
@@ -574,7 +574,7 @@ class pythonboat_database_handler:
 			embed = discord.Embed(
 				description=f"{lose_phrases} {str(self.currency_symbol)} **{'{:,}'.format(int(loss))}**", color=color)
 			embed.set_author(name=username, icon_url=user_pfp)
-			embed.set_footer(text=f"{nom_bot} | {format_datetime(datetime.datetime.now(), format='d MMMM y à HH:mm', locale='fr_FR')}", icon_url=BOT_ICON)
+			embed.set_footer(text=f"{nom_bot} | {format_datetime(datetime.datetime.now(), format='d MMMM y à HH:mm', locale='fr_FR')}", icon_url=(BOT_ICON or None))
 			await channel.send(embed=harmoniser(embed))
 			json_user_content["cash"] -= loss
 			# update last slut time
@@ -595,7 +595,7 @@ class pythonboat_database_handler:
 			embed = discord.Embed(
 				description=f"{win_phrases} {str(self.currency_symbol)} **{'{:,}'.format(int(gain))}**", color=color)
 			embed.set_author(name=username, icon_url=user_pfp)
-			embed.set_footer(text=f"{nom_bot} | {format_datetime(datetime.datetime.now(), format='d MMMM y à HH:mm', locale='fr_FR')}", icon_url=BOT_ICON)
+			embed.set_footer(text=f"{nom_bot} | {format_datetime(datetime.datetime.now(), format='d MMMM y à HH:mm', locale='fr_FR')}", icon_url=(BOT_ICON or None))
 			await channel.send(embed=harmoniser(embed))
 			json_user_content["cash"] += gain
 			# update last slut time
@@ -666,7 +666,7 @@ class pythonboat_database_handler:
 			color = self.discord_blue_rgb_code
 			embed = discord.Embed(description=f"⏱ Tu pourras refaire un crime dans {delay_remaining} ({timestamp_dans(delay_remaining_seconds)}).", color=color)
 			embed.set_author(name=username, icon_url=user_pfp)
-			embed.set_footer(text=f"{nom_bot} | {format_datetime(datetime.datetime.now(), format='d MMMM y à HH:mm', locale='fr_FR')}", icon_url=BOT_ICON)
+			embed.set_footer(text=f"{nom_bot} | {format_datetime(datetime.datetime.now(), format='d MMMM y à HH:mm', locale='fr_FR')}", icon_url=(BOT_ICON or None))
 			await channel.send(embed=harmoniser(embed))
 			return "success", "success"
 	
@@ -681,7 +681,7 @@ class pythonboat_database_handler:
 			embed = discord.Embed(
 				description=f"{win_phrases} {str(self.currency_symbol)} **{'{:,}'.format(int(gain))}**", color=color)
 			embed.set_author(name=username, icon_url=user_pfp)
-			embed.set_footer(text=f"{nom_bot} | {format_datetime(datetime.datetime.now(), format='d MMMM y à HH:mm', locale='fr_FR')}", icon_url=BOT_ICON)
+			embed.set_footer(text=f"{nom_bot} | {format_datetime(datetime.datetime.now(), format='d MMMM y à HH:mm', locale='fr_FR')}", icon_url=(BOT_ICON or None))
 			await channel.send(embed=harmoniser(embed))
 			json_user_content["cash"] += gain
 		else:
@@ -695,7 +695,7 @@ class pythonboat_database_handler:
 			embed = discord.Embed(
 				description=f"{lose_phrases} {str(self.currency_symbol)} **{'{:,}'.format(int(loss))}**", color=color)
 			embed.set_author(name=username, icon_url=user_pfp)
-			embed.set_footer(text=f"{nom_bot} | {format_datetime(datetime.datetime.now(), format='d MMMM y à HH:mm', locale='fr_FR')}", icon_url=BOT_ICON)
+			embed.set_footer(text=f"{nom_bot} | {format_datetime(datetime.datetime.now(), format='d MMMM y à HH:mm', locale='fr_FR')}", icon_url=(BOT_ICON or None))
 			await channel.send(embed=harmoniser(embed))
 			json_user_content["cash"] -= loss
 	
@@ -778,7 +778,7 @@ class pythonboat_database_handler:
 			color = self.discord_blue_rgb_code
 			embed = discord.Embed(description=f"⏱️ Tu pourras faire une nouvelle aventure dans {delay_remaining} ({timestamp_dans(delay_remaining_seconds)}).", color=color)
 			embed.set_author(name=username, icon_url=user_pfp)
-			embed.set_footer(text=f"{nom_bot} | {format_datetime(datetime.datetime.now(), format='d MMMM y à HH:mm', locale='fr_FR')}", icon_url=BOT_ICON)
+			embed.set_footer(text=f"{nom_bot} | {format_datetime(datetime.datetime.now(), format='d MMMM y à HH:mm', locale='fr_FR')}", icon_url=(BOT_ICON or None))
 			await channel.send(embed=harmoniser(embed))
 			return "success", "success"
 	
@@ -798,7 +798,7 @@ class pythonboat_database_handler:
 			embed = discord.Embed(
 				description=f"{win_phrases} {str(self.currency_symbol)} **{'{:,}'.format(int(gain))}**", color=color)
 			embed.set_author(name=username, icon_url=user_pfp)
-			embed.set_footer(text=f"{nom_bot} | {format_datetime(datetime.datetime.now(), format='d MMMM y à HH:mm', locale='fr_FR')}", icon_url=BOT_ICON)
+			embed.set_footer(text=f"{nom_bot} | {format_datetime(datetime.datetime.now(), format='d MMMM y à HH:mm', locale='fr_FR')}", icon_url=(BOT_ICON or None))
 			await channel.send(embed=harmoniser(embed))
 			json_user_content["cash"] += gain
 			# mise à jour de last_adventure
@@ -821,7 +821,7 @@ class pythonboat_database_handler:
 			embed = discord.Embed(
 				description=f"{lose_phrases} {str(self.currency_symbol)} **{'{:,}'.format(int(loss))}**", color=color)
 			embed.set_author(name=username, icon_url=user_pfp)
-			embed.set_footer(text=f"{nom_bot} | {format_datetime(datetime.datetime.now(), format='d MMMM y à HH:mm', locale='fr_FR')}", icon_url=BOT_ICON)
+			embed.set_footer(text=f"{nom_bot} | {format_datetime(datetime.datetime.now(), format='d MMMM y à HH:mm', locale='fr_FR')}", icon_url=(BOT_ICON or None))
 			await channel.send(embed=harmoniser(embed))
 			json_user_content["cash"] -= loss
 			# mise à jour de last_adventure
@@ -897,7 +897,7 @@ class pythonboat_database_handler:
 			color = self.discord_blue_rgb_code
 			embed = discord.Embed(description=f"⏱ ️Tu pourras travailler dans {delay_remaining} ({timestamp_dans(delay_remaining_seconds)}).",color=color)
 			embed.set_author(name=username, icon_url=user_pfp)
-			embed.set_footer(text=f"{nom_bot} | {format_datetime(datetime.datetime.now(), format='d MMMM y à HH:mm', locale='fr_FR')}", icon_url=BOT_ICON)
+			embed.set_footer(text=f"{nom_bot} | {format_datetime(datetime.datetime.now(), format='d MMMM y à HH:mm', locale='fr_FR')}", icon_url=(BOT_ICON or None))
 			await channel.send(embed=harmoniser(embed))
 			return "success", "success"
 		# else:
@@ -915,7 +915,7 @@ class pythonboat_database_handler:
 		color = self.discord_success_rgb_code
 		embed = discord.Embed(description=f"{win_phrases} {str(self.currency_symbol)} **{'{:,}'.format(int(gain))}**",color=color)
 		embed.set_author(name=username, icon_url=user_pfp)
-		embed.set_footer(text=f"{nom_bot} | {format_datetime(datetime.datetime.now(), format='d MMMM y à HH:mm', locale='fr_FR')}", icon_url=BOT_ICON)
+		embed.set_footer(text=f"{nom_bot} | {format_datetime(datetime.datetime.now(), format='d MMMM y à HH:mm', locale='fr_FR')}", icon_url=(BOT_ICON or None))
 		await channel.send(embed=harmoniser(embed))
 		json_user_content["cash"] += gain
 		# update last slut time
@@ -963,7 +963,7 @@ class pythonboat_database_handler:
 			color = self.discord_error_rgb_code
 			embed = discord.Embed(description=f"{emoji_error}  Tu as atteint la limite de 3 vols cette semaine.", color=color)
 			embed.set_author(name=username, icon_url=user_pfp)
-			embed.set_footer(text=f"{nom_bot} | {format_datetime(datetime.datetime.now(), format='d MMMM y à HH:mm', locale='fr_FR')}", icon_url=BOT_ICON)
+			embed.set_footer(text=f"{nom_bot} | {format_datetime(datetime.datetime.now(), format='d MMMM y à HH:mm', locale='fr_FR')}", icon_url=(BOT_ICON or None))
 			await channel.send(embed=harmoniser(embed))
 			return "success", "success"
 		
@@ -1004,7 +1004,7 @@ class pythonboat_database_handler:
 			color = self.discord_blue_rgb_code
 			embed = discord.Embed(description=f"⏱ ️Tu pourras de nouveau voler quelqu'un dans {delay_remaining} ({timestamp_dans(delay_remaining_seconds)}).", color=color)
 			embed.set_author(name=username, icon_url=user_pfp)
-			embed.set_footer(text=f"{nom_bot} | {format_datetime(datetime.datetime.now(), format='d MMMM y à HH:mm', locale='fr_FR')}", icon_url=BOT_ICON)
+			embed.set_footer(text=f"{nom_bot} | {format_datetime(datetime.datetime.now(), format='d MMMM y à HH:mm', locale='fr_FR')}", icon_url=(BOT_ICON or None))
 			await channel.send(embed=harmoniser(embed))
 			return "success", "success"
 	
@@ -1019,7 +1019,7 @@ class pythonboat_database_handler:
 			embed = discord.Embed(description=f"{emoji_error}  Argument non valide  `<membre>`.\n\nUtilisation : `/rob <membre>`",
 								  color=color)
 			embed.set_author(name=username, icon_url=user_pfp)
-			embed.set_footer(text=f"{nom_bot} | {format_datetime(datetime.datetime.now(), format='d MMMM y à HH:mm', locale='fr_FR')}", icon_url=BOT_ICON)
+			embed.set_footer(text=f"{nom_bot} | {format_datetime(datetime.datetime.now(), format='d MMMM y à HH:mm', locale='fr_FR')}", icon_url=(BOT_ICON or None))
 			await channel.send(embed=harmoniser(embed))
 			return "success", "success"
 	
@@ -1027,7 +1027,7 @@ class pythonboat_database_handler:
 			color = self.discord_error_rgb_code
 			embed = discord.Embed(description=f"{emoji_error}  Tu ne peux pas te voler toi-même !", color=color)
 			embed.set_author(name=username, icon_url=user_pfp)
-			embed.set_footer(text=f"{nom_bot} | {format_datetime(datetime.datetime.now(), format='d MMMM y à HH:mm', locale='fr_FR')}", icon_url=BOT_ICON)
+			embed.set_footer(text=f"{nom_bot} | {format_datetime(datetime.datetime.now(), format='d MMMM y à HH:mm', locale='fr_FR')}", icon_url=(BOT_ICON or None))
 			await channel.send(embed=harmoniser(embed))
 			return "success", "success"
 	
@@ -1038,7 +1038,7 @@ class pythonboat_database_handler:
 			color = self.discord_error_rgb_code
 			embed = discord.Embed(description=f"{emoji_error}  La cible n'a pas d'argent liquide à voler.", color=color)
 			embed.set_author(name=username, icon_url=user_pfp)
-			embed.set_footer(text=f"{nom_bot} | {format_datetime(datetime.datetime.now(), format='d MMMM y à HH:mm', locale='fr_FR')}", icon_url=BOT_ICON)
+			embed.set_footer(text=f"{nom_bot} | {format_datetime(datetime.datetime.now(), format='d MMMM y à HH:mm', locale='fr_FR')}", icon_url=(BOT_ICON or None))
 			await channel.send(embed=harmoniser(embed))
 			return "success", "success"
 	
@@ -1058,7 +1058,7 @@ class pythonboat_database_handler:
 			embed = discord.Embed(
 				description=f"{emoji_error}  {lose_phrases} {str(self.currency_symbol)} **{'{:,}'.format(int(loss))}**", color=color)
 			embed.set_author(name=username, icon_url=user_pfp)
-			embed.set_footer(text=f"{nom_bot} | {format_datetime(datetime.datetime.now(), format='d MMMM y à HH:mm', locale='fr_FR')}", icon_url=BOT_ICON)
+			embed.set_footer(text=f"{nom_bot} | {format_datetime(datetime.datetime.now(), format='d MMMM y à HH:mm', locale='fr_FR')}", icon_url=(BOT_ICON or None))
 			await channel.send(embed=harmoniser(embed))
 			json_user_content["last_rob"] = str(now)
 			json_content["userdata"][user_index] = json_user_content
@@ -1076,7 +1076,7 @@ class pythonboat_database_handler:
 			embed = discord.Embed(
 				description=f"{emoji_worked}  {win_phrases} {str(self.currency_symbol)} **{'{:,}'.format(int(gain))}**", color=color)
 			embed.set_author(name=username, icon_url=user_pfp)
-			embed.set_footer(text=f"{nom_bot} | {format_datetime(datetime.datetime.now(), format='d MMMM y à HH:mm', locale='fr_FR')}", icon_url=BOT_ICON)
+			embed.set_footer(text=f"{nom_bot} | {format_datetime(datetime.datetime.now(), format='d MMMM y à HH:mm', locale='fr_FR')}", icon_url=(BOT_ICON or None))
 			await channel.send(embed=harmoniser(embed))
 			json_user_content["cash"] += gain
 			robbed_user_data["cash"] -= gain
@@ -1118,7 +1118,7 @@ class pythonboat_database_handler:
 		embed.add_field(name="🏦 Banque", value=f"{str(self.currency_symbol)} {check_bank}", inline=True)
 		embed.add_field(name="💰 Total", value=f"**{str(self.currency_symbol)} {check_bal}**", inline=True)
 		embed.set_author(name=username_to_check, icon_url=userpfp_to_check)
-		embed.set_footer(text=f"{nom_bot} | {format_datetime(datetime.datetime.now(), format='d MMMM y à HH:mm', locale='fr_FR')}", icon_url=BOT_ICON)
+		embed.set_footer(text=f"{nom_bot} | {format_datetime(datetime.datetime.now(), format='d MMMM y à HH:mm', locale='fr_FR')}", icon_url=(BOT_ICON or None))
 		await channel.send(embed=harmoniser(embed))
 
 		self.overwrite_json(json_content)
@@ -1160,7 +1160,7 @@ class pythonboat_database_handler:
 			description=f"{emoji_worked}  Tu as déposé {str(self.currency_symbol)} {'{:,}'.format(int(amount))} dans ta banque !",
 			color=color)
 		embed.set_author(name=username, icon_url=user_pfp)
-		embed.set_footer(text=f"{nom_bot} | {format_datetime(datetime.datetime.now(), format='d MMMM y à HH:mm', locale='fr_FR')}", icon_url=BOT_ICON)
+		embed.set_footer(text=f"{nom_bot} | {format_datetime(datetime.datetime.now(), format='d MMMM y à HH:mm', locale='fr_FR')}", icon_url=(BOT_ICON or None))
 		await channel.send(embed=harmoniser(embed))
 
 		# overwrite, end
@@ -1253,7 +1253,7 @@ class pythonboat_database_handler:
 			description=f"{emoji_worked} Tu as retiré {str(self.currency_symbol)} {'{:,}'.format(amount)} de ta banque !",
 			color=color)
 		embed.set_author(name=username, icon_url=user_pfp)
-		embed.set_footer(text=f"{nom_bot} | {format_datetime(datetime.datetime.now(), format='d MMMM y à HH:mm', locale='fr_FR')}", icon_url=BOT_ICON)
+		embed.set_footer(text=f"{nom_bot} | {format_datetime(datetime.datetime.now(), format='d MMMM y à HH:mm', locale='fr_FR')}", icon_url=(BOT_ICON or None))
 		await channel.send(embed=harmoniser(embed))
 	
 		# Sauvegarder les données
@@ -1299,7 +1299,7 @@ class pythonboat_database_handler:
 			description=f"{emoji_worked}  {recept_uname.mention} a reçu {str(self.currency_symbol)} {'{:,}'.format(int(amount))}",
 			color=color)
 		embed.set_author(name=username, icon_url=user_pfp)
-		embed.set_footer(text=f"{nom_bot} | {format_datetime(datetime.datetime.now(), format='d MMMM y à HH:mm', locale='fr_FR')}", icon_url=BOT_ICON)
+		embed.set_footer(text=f"{nom_bot} | {format_datetime(datetime.datetime.now(), format='d MMMM y à HH:mm', locale='fr_FR')}", icon_url=(BOT_ICON or None))
 		await channel.send(embed=harmoniser(embed))
 
 		# overwrite, end
@@ -1518,7 +1518,7 @@ class pythonboat_database_handler:
 			pos_name = "rd"
 		else:
 			pos_name = ""
-		embed.set_footer(text=f"{nom_bot} | {format_datetime(datetime.datetime.now(), format='d MMMM y à HH:mm', locale='fr_FR')} | Page {page_number}/{page_count}  •  Votre place : {user_lb_position}{pos_name}", icon_url=BOT_ICON)
+		embed.set_footer(text=f"{nom_bot} | {format_datetime(datetime.datetime.now(), format='d MMMM y à HH:mm', locale='fr_FR')} | Page {page_number}/{page_count}  •  Votre place : {user_lb_position}{pos_name}", icon_url=(BOT_ICON or None))
 		await channel.send(embed=harmoniser(embed))
 
 		return "success", "success"
@@ -1591,7 +1591,7 @@ class pythonboat_database_handler:
 			description=f"{emoji_worked}  Tu as ajouté {str(self.currency_symbol)} {'{:,}'.format(int(amount))} à la banque de {recept_uname.mention}",
 			color=color)
 		embed.set_author(name=username, icon_url=user_pfp)
-		embed.set_footer(text=f"{nom_bot} | {format_datetime(datetime.datetime.now(), format='d MMMM y à HH:mm', locale='fr_FR')}", icon_url=BOT_ICON)
+		embed.set_footer(text=f"{nom_bot} | {format_datetime(datetime.datetime.now(), format='d MMMM y à HH:mm', locale='fr_FR')}", icon_url=(BOT_ICON or None))
 		await channel.send(embed=harmoniser(embed))
 
 		# overwrite, end
@@ -1622,7 +1622,7 @@ class pythonboat_database_handler:
 			description=f"{emoji_worked}  Tu as retirés {str(self.currency_symbol)} {'{:,}'.format(int(amount))} de la balance de {recept_uname.mention} {mode}",
 			color=color)
 		embed.set_author(name=username, icon_url=user_pfp)
-		embed.set_footer(text=f"{nom_bot} | {format_datetime(datetime.datetime.now(), format='d MMMM y à HH:mm', locale='fr_FR')}", icon_url=BOT_ICON)
+		embed.set_footer(text=f"{nom_bot} | {format_datetime(datetime.datetime.now(), format='d MMMM y à HH:mm', locale='fr_FR')}", icon_url=(BOT_ICON or None))
 		await channel.send(embed=harmoniser(embed))
 
 		# overwrite, end
@@ -1659,7 +1659,7 @@ class pythonboat_database_handler:
 			description=f"{emoji_worked}  Variable '{variable_name}' modifiée dans '{module_name}'\nAvant: '{old_value}'. Après: {new_value}",
 			color=color)
 		embed.set_author(name=username, icon_url=user_pfp)
-		embed.set_footer(text=f"{nom_bot} | {format_datetime(datetime.datetime.now(), format='d MMMM y à HH:mm', locale='fr_FR')}", icon_url=BOT_ICON)
+		embed.set_footer(text=f"{nom_bot} | {format_datetime(datetime.datetime.now(), format='d MMMM y à HH:mm', locale='fr_FR')}", icon_url=(BOT_ICON or None))
 		await channel.send(embed=harmoniser(embed))
 
 		# overwrite, end
@@ -1702,7 +1702,7 @@ class pythonboat_database_handler:
 				f"(pluriel : {pluriel_monnaie(cfg)})"),
 			color=self.discord_success_rgb_code)
 		embed.set_author(name=username, icon_url=user_pfp)
-		embed.set_footer(text=f"{nom_bot} | {format_datetime(datetime.datetime.now(), format='d MMMM y à HH:mm', locale='fr_FR')}", icon_url=BOT_ICON)
+		embed.set_footer(text=f"{nom_bot} | {format_datetime(datetime.datetime.now(), format='d MMMM y à HH:mm', locale='fr_FR')}", icon_url=(BOT_ICON or None))
 		await channel.send(embed=harmoniser(embed))
 		return "success", "success"
 
@@ -1726,7 +1726,7 @@ class pythonboat_database_handler:
 		color = self.discord_success_rgb_code
 		embed = discord.Embed(description=f"{emoji_worked}  Revenu réinitialisé à　`{new_income_reset}`", color=color)
 		embed.set_author(name=username, icon_url=user_pfp)
-		embed.set_footer(text=f"{nom_bot} | {format_datetime(datetime.datetime.now(), format='d MMMM y à HH:mm', locale='fr_FR')} | info : si vrai (par défaut), le salaire quotidien est réinitialisé tous les jours et ne s’accumule pas.", icon_url=BOT_ICON)
+		embed.set_footer(text=f"{nom_bot} | {format_datetime(datetime.datetime.now(), format='d MMMM y à HH:mm', locale='fr_FR')} | info : si vrai (par défaut), le salaire quotidien est réinitialisé tous les jours et ne s’accumule pas.", icon_url=(BOT_ICON or None))
 		await channel.send(embed=harmoniser(embed))
 
 		# overwrite, end
@@ -1872,7 +1872,7 @@ class pythonboat_database_handler:
 			description=f"{emoji_worked}  Tu as retiré {'{:,}'.format(int(amount_removed))} {item_name} de {recept_uname.mention}.",
 			color=color)
 		embed.set_author(name=username, icon_url=user_pfp)
-		embed.set_footer(text=f"{nom_bot} | {format_datetime(datetime.datetime.now(), format='d MMMM y à HH:mm', locale='fr_FR')}", icon_url=BOT_ICON)
+		embed.set_footer(text=f"{nom_bot} | {format_datetime(datetime.datetime.now(), format='d MMMM y à HH:mm', locale='fr_FR')}", icon_url=(BOT_ICON or None))
 		await channel.send(embed=harmoniser(embed))
 
 		# overwrite, end
@@ -2052,7 +2052,7 @@ class pythonboat_database_handler:
 			description=f"Tu as acheté {amount} {item_display_name} pour {str(self.currency_symbol)} **{'{:,}'.format(int(sum_price))}**",
 			color=color)
 		embed.set_author(name=username, icon_url=user_pfp)
-		embed.set_footer(text=f"{nom_bot} | {format_datetime(datetime.datetime.now(), format='d MMMM y à HH:mm', locale='fr_FR')} | {reply_message}", icon_url=BOT_ICON)
+		embed.set_footer(text=f"{nom_bot} | {format_datetime(datetime.datetime.now(), format='d MMMM y à HH:mm', locale='fr_FR')} | {reply_message}", icon_url=(BOT_ICON or None))
 		await channel.send(embed=harmoniser(embed))
 
 		# overwrite, end
@@ -2129,7 +2129,7 @@ class pythonboat_database_handler:
 				description=f"{emoji_worked}  {recept_uname.mention} a reçu {'{:,}'.format(int(amount))} {item_name}!",
 				color=color)
 		embed.set_author(name=username, icon_url=user_pfp)
-		embed.set_footer(text=f"{nom_bot} | {format_datetime(datetime.datetime.now(), format='d MMMM y à HH:mm', locale='fr_FR')}", icon_url=BOT_ICON)
+		embed.set_footer(text=f"{nom_bot} | {format_datetime(datetime.datetime.now(), format='d MMMM y à HH:mm', locale='fr_FR')}", icon_url=(BOT_ICON or None))
 		await channel.send(embed=harmoniser(embed))
 
 		# overwrite, end
@@ -2197,7 +2197,7 @@ class pythonboat_database_handler:
 			description=f"{emoji_worked}  Tu as utilisés {'{:,}'.format(int(amount))} {item_name} !",
 			color=color)
 		embed.set_author(name=username, icon_url=user_pfp)
-		embed.set_footer(text=f"{nom_bot} | {format_datetime(datetime.datetime.now(), format='d MMMM y à HH:mm', locale='fr_FR')}", icon_url=BOT_ICON)
+		embed.set_footer(text=f"{nom_bot} | {format_datetime(datetime.datetime.now(), format='d MMMM y à HH:mm', locale='fr_FR')}", icon_url=(BOT_ICON or None))
 		await channel.send(embed=harmoniser(embed))
 
 		# overwrite, end
@@ -2283,7 +2283,7 @@ class pythonboat_database_handler:
 			page_number = 1
 
 		embed.set_author(name=username, icon_url=user_pfp)
-		embed.set_footer(text=f"{nom_bot} | {format_datetime(datetime.datetime.now(), format='d MMMM y à HH:mm', locale='fr_FR')} | Page {page_number} sur {page_count}", icon_url=BOT_ICON)
+		embed.set_footer(text=f"{nom_bot} | {format_datetime(datetime.datetime.now(), format='d MMMM y à HH:mm', locale='fr_FR')} | Page {page_number} sur {page_count}", icon_url=(BOT_ICON or None))
 		sent_embed = await channel.send(embed=harmoniser(embed))
 
 		# overwrite, end
@@ -2465,7 +2465,7 @@ class pythonboat_database_handler:
 					return "success", "success"
 
 				# embed.set_author(name=username, icon_url=user_pfp)
-				embed.set_footer(text=f"{nom_bot} | {format_datetime(datetime.datetime.now(), format='d MMMM y à HH:mm', locale='fr_FR')} | AVERTISSEMENT : l’URL pour l'image n’a pas été trouvée. Celle-ci pourrait être déplacée\nVeuillez consulter le fichier json manuellement ou demande de l'aide à un membre du staff ou à @Bryan_Drouet.", icon_url=BOT_ICON) if img_prob else embed.set_footer(text=f"{nom_bot} | {format_datetime(datetime.datetime.now(), format='d MMMM y à HH:mm', locale='fr_FR')} | Info : toujours utiliser le nom court pour les commandes.", icon_url=BOT_ICON)
+				embed.set_footer(text=f"{nom_bot} | {format_datetime(datetime.datetime.now(), format='d MMMM y à HH:mm', locale='fr_FR')} | AVERTISSEMENT : l’URL pour l'image n’a pas été trouvée. Celle-ci pourrait être déplacée\nVeuillez consulter le fichier json manuellement ou demande de l'aide à un membre du staff ou à @Bryan_Drouet.", icon_url=(BOT_ICON or None)) if img_prob else embed.set_footer(text=f"{nom_bot} | {format_datetime(datetime.datetime.now(), format='d MMMM y à HH:mm', locale='fr_FR')} | Info : toujours utiliser le nom court pour les commandes.", icon_url=(BOT_ICON or None))
 				sent_embed = await channel.send(embed=harmoniser(embed))
 				return "success", "success"
 		for i in range(len(catalog_final)):
@@ -2503,7 +2503,7 @@ class pythonboat_database_handler:
 			description=f"Rôle a salaire ajouté\nrole_id : {income_role_id}, salaire : {str(self.currency_symbol)} **{'{:,}'.format(int(income))}**",
 			color=color)
 		embed.set_author(name=username, icon_url=user_pfp)
-		embed.set_footer(text=f"{nom_bot} | {format_datetime(datetime.datetime.now(), format='d MMMM y à HH:mm', locale='fr_FR')}", icon_url=BOT_ICON)
+		embed.set_footer(text=f"{nom_bot} | {format_datetime(datetime.datetime.now(), format='d MMMM y à HH:mm', locale='fr_FR')}", icon_url=(BOT_ICON or None))
 		await channel.send(embed=harmoniser(embed))
 
 		# overwrite, end
@@ -2728,12 +2728,12 @@ class pythonboat_database_handler:
 				role_names = "\n- **" + "**\n- **".join([role.name for role in roles_received]) + "**"
 				embed = discord.Embed(description=f"Tu as reçu ton salaire de {self.currency_symbol} **{'{:,}'.format(int(income_total))}** de {received_instances} rôles différents :{role_names}", color=color)
 				embed.set_author(name=username, icon_url=user_pfp)
-				embed.set_footer(text=f"{nom_bot} | {format_datetime(datetime.datetime.now(), format='d MMMM y à HH:mm', locale='fr_FR')}", icon_url=BOT_ICON)
+				embed.set_footer(text=f"{nom_bot} | {format_datetime(datetime.datetime.now(), format='d MMMM y à HH:mm', locale='fr_FR')}", icon_url=(BOT_ICON or None))
 				await channel.send(embed=harmoniser(embed))
 			else:
 				embed = discord.Embed(description=f"**Tu as déjà récolté ton salaire !**\nReset dans : **{hours_remaining}.**", color=color)
 				embed.set_author(name=username, icon_url=user_pfp)
-				embed.set_footer(text=f"{nom_bot} | {format_datetime(datetime.datetime.now(), format='d MMMM y à HH:mm', locale='fr_FR')}", icon_url=BOT_ICON)
+				embed.set_footer(text=f"{nom_bot} | {format_datetime(datetime.datetime.now(), format='d MMMM y à HH:mm', locale='fr_FR')}", icon_url=(BOT_ICON or None))
 				await channel.send(embed=harmoniser(embed))
 
 		# overwrite, end
@@ -2778,7 +2778,7 @@ class pythonboat_database_handler:
 			description=f"{emoji_worked}  Tu as retiré {self.currency_symbol} {'{:,}'.format(int(amount_removed))} d'un total de {'{:,}'.format(int(len(role.members)))} membres ayant ce rôle !",
 			color=color)
 		embed.set_author(name=username, icon_url=user_pfp)
-		embed.set_footer(text=f"{nom_bot} | {format_datetime(datetime.datetime.now(), format='d MMMM y à HH:mm', locale='fr_FR')}", icon_url=BOT_ICON)
+		embed.set_footer(text=f"{nom_bot} | {format_datetime(datetime.datetime.now(), format='d MMMM y à HH:mm', locale='fr_FR')}", icon_url=(BOT_ICON or None))
 		await channel.send(embed=harmoniser(embed))
 
 		# overwrite, end
@@ -2810,7 +2810,7 @@ class pythonboat_database_handler:
 		embed.add_field(name=f"**Total en banque**", value=f"{self.currency_symbol} {'{:,}'.format(int(total_bank))}", inline=False)
 		embed.add_field(name=f"**Total**", value=f"{self.currency_symbol} {'{:,}'.format(int(total_total))}", inline=False)
 		embed.set_author(name="Statistiques économiques", icon_url="https://upload.wikimedia.org/wikipedia/commons/5/5e/Map_symbol_museum_02.png")
-		embed.set_footer(text=f"{nom_bot} | {format_datetime(datetime.datetime.now(), format='d MMMM y à HH:mm', locale='fr_FR')}", icon_url=BOT_ICON)
+		embed.set_footer(text=f"{nom_bot} | {format_datetime(datetime.datetime.now(), format='d MMMM y à HH:mm', locale='fr_FR')}", icon_url=(BOT_ICON or None))
 		await channel.send(embed=harmoniser(embed))
 
 		return "success", "success"

@@ -545,5 +545,11 @@
   "web.admin.mon_compte": "Mon compte",
   "web.admin.compte_profil": "Profil Discord",
   "web.admin.compte_langue": "Langue de l'interface",
-  "web.admin.compte_brouillon": "Tes modifications en cours dans le dashboard sont gardées en brouillon sur cet appareil uniquement, pour les retrouver après un rechargement. Elles s'effacent dès l'enregistrement."
+  "web.admin.compte_brouillon": "Tes modifications en cours dans le dashboard sont gardées en brouillon sur cet appareil uniquement, pour les retrouver après un rechargement. Elles s'effacent dès l'enregistrement.",
+  "web.public.copie": "Copiado!",
+  "web.public.copie_echec": "Não foi possível copiar",
+  "web.public.copier": "Copiar o comando",
+  "web.statut.latence_24h": "Latência das últimas 24 h",
+  "web.statut.latence_resume": "Mínimo {min} ms, média {moy} ms, máximo {max} ms.",
+  "web.statut.latence_vide": "Ainda não há medições suficientes: o gráfico vai preencher-se ao longo das horas."
 }

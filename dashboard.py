@@ -296,6 +296,9 @@ _TEXTES_WEB = {
                                    "Search for a command…"),
     "web.public.toutes_commandes": ("Toutes les commandes (32)",
                                     "All commands (32)"),
+    "web.public.copier": ("Copier la commande", "Copy command"),
+    "web.public.copie": ("Copié !", "Copied!"),
+    "web.public.copie_echec": ("Copie impossible", "Copy failed"),
     "web.public.panel_titre": ("Tout se règle depuis le panel",
                                "Everything is set from the panel"),
     "web.public.panel_texte": (
@@ -328,6 +331,16 @@ _TEXTES_WEB = {
     "web.statut.etat": ("État", "State"),
     "web.statut.verifie": ("Dernière vérification : {date}.",
                            "Last checked: {date}."),
+    "web.statut.latence_24h": ("Latence des dernières 24 h",
+                               "Latency over the last 24 hours"),
+    "web.statut.latence_vide": (
+        "Pas encore assez de mesures : le graphique se remplira "
+        "au fil des heures.",
+        "Not enough measurements yet: the chart will fill in "
+        "over the coming hours."),
+    "web.statut.latence_resume": (
+        "Minimum {min} ms, moyenne {moy} ms, maximum {max} ms.",
+        "Minimum {min} ms, average {moy} ms, maximum {max} ms."),
     "web.erreur.retour": ("Retour", "Back"),
     "web.erreur.introuvable": ("Page introuvable.", "Page not found."),
     "web.erreur.interne": ("Erreur interne.", "Internal error."),
@@ -1475,10 +1488,9 @@ def _set_config(guild_id, updates):
 
 def _nom_bot_et_icone():
     try:
-        from config import BOT_ICON, nom_bot
-        icone = BOT_ICON if isinstance(BOT_ICON, str) and \
-            BOT_ICON.startswith("https://cdn.discordapp.com/") else ""
-        return str(nom_bot), icone
+        from config import nom_bot
+        from presentation import icone_bot
+        return str(nom_bot), icone_bot() or ""
     except Exception:
         return "BoukiBot", ""
 
@@ -3042,6 +3054,7 @@ async def page_statut(request):
     """
     nom_bot, icone = _nom_bot_et_icone()
     etat = statut_bot.etat_bot(request.app.get("bot"))
+    etat["historique_latence"] = statut_bot.lire_historique()
     return _reponse_html(request, _page_statut_html(
         nom_bot, icone, etat, _url_admin(request),
         _langue_requete(request, automatique=True), request.path,
@@ -4764,11 +4777,13 @@ def _page_publique_html(nom_bot, icone, url_invitation, url_admin,
             if commande.startswith(prefixes):
                 return index
         return len(categories)
+    copier = _t_html("web.public.copier", langue)
     liste_commandes = "".join(
         f'<li data-categorie="{_categorie(commande)}">'
         f'<code>{commande}</code><span>'
         f'{_t_html("web.public.commande." + slug, langue, (fr, en))}'
-        f'</span></li>'
+        f'</span><button type="button" class="bouton-copier" '
+        f'data-copier="{commande}" title="{copier}">⧉</button></li>'
         for commande, slug, fr, en in commandes)
     pied = _pied_de_page_html(nom, langue=langue, chemin=chemin,
                               langue_explicite=langue_explicite)
@@ -4851,6 +4866,9 @@ def _page_publique_html(nom_bot, icone, url_invitation, url_admin,
       {liste_commandes}
     </ul>
     <p class="muet" id="commandes-aucune" hidden>{t('web.public.sim_aucune')}</p>
+    <p class="visuellement-cache" id="copie-retour" role="status"
+       data-copie="{t('web.public.copie')}"
+       data-echec="{t('web.public.copie_echec')}"></p>
   </section>
 
   <section id="panel" class="section panel" aria-labelledby="titre-panel">
@@ -4866,6 +4884,40 @@ def _page_publique_html(nom_bot, icone, url_invitation, url_admin,
 </body>
 </html>
 """
+
+
+def _graphique_latence_html(points, langue="fr"):
+    """Mini-graphique SVG inline de la latence 24 h, sans bibliothèque."""
+    titre = _t_html("web.statut.latence_24h", langue)
+    if len(points) < 2:
+        vide = _t_html("web.statut.latence_vide", langue)
+        return (f'<h2>{titre}</h2><div class="statut-carte">'
+                f'<p>{vide}</p></div>')
+    resume = statut_bot.resume_historique(points)
+    largeur, hauteur, marge = 720, 180, 8
+    t_min, t_max = points[0]["t"], points[-1]["t"]
+    ms_max = max(resume["max"], 1)
+    def x(t):
+        if t_max == t_min:
+            return largeur / 2
+        return marge + (t - t_min) / (t_max - t_min) * (largeur - 2 * marge)
+    def y(ms):
+        return hauteur - marge - ms / ms_max * (hauteur - 2 * marge)
+    coords = " ".join(f"{x(p['t']):.1f},{y(p['ms']):.1f}" for p in points)
+    aire = (f"{x(points[0]['t']):.1f},{hauteur - marge} " + coords +
+            f" {x(points[-1]['t']):.1f},{hauteur - marge}")
+    texte_resume = _t_html("web.statut.latence_resume", langue,
+                           min=resume["min"], moy=resume["moy"],
+                           max=resume["max"])
+    return (
+        f'<h2>{titre}</h2><div class="statut-carte">'
+        f'<svg class="statut-graphique" viewBox="0 0 {largeur} {hauteur}" '
+        f'role="img" aria-label="{html.escape(texte_resume, quote=True)}">'
+        f'<line class="axe" x1="{marge}" y1="{hauteur - marge}" '
+        f'x2="{largeur - marge}" y2="{hauteur - marge}"></line>'
+        f'<polygon class="aire" points="{aire}"></polygon>'
+        f'<polyline class="ligne" points="{coords}"></polyline></svg>'
+        f'<p>{texte_resume}</p></div>')
 
 
 def _page_statut_html(nom_bot, icone, etat, url_admin, langue="fr",
@@ -4897,6 +4949,8 @@ def _page_statut_html(nom_bot, icone, etat, url_admin, langue="fr",
             f'<div class="statut-carte"><p>Shard {shard["id"]}</p>'
             f'<p class="valeur">{latence}</p>'
             f"<p>{html.escape(etat_shard)}</p></div>")
+    graphique = _graphique_latence_html(
+        etat.get("historique_latence") or [], langue)
     version = (f'<div class="statut-carte"><p>{t("web.statut.version")}</p>'
                f'<p class="valeur">{html.escape(etat["commit"])}</p></div>'
                if etat["commit"] else "")
@@ -4942,6 +4996,7 @@ def _page_statut_html(nom_bot, icone, etat, url_admin, langue="fr",
     </div>
     <h2>Shards</h2>
     <div class="statut-grille">{''.join(lignes)}</div>
+    {graphique}
     <p class="muet">{_texte_web('web.statut.verifie', langue, date=verifie)}</p>
   </section>
 </main>
@@ -5046,6 +5101,20 @@ main { padding:var(--espace-4) var(--espace-3) var(--espace-7);
   align-items:baseline; padding:var(--espace-2) var(--espace-3); background:var(--panneau);
   border:1px solid var(--bord); border-radius:var(--rayon-l); }
 .liste-repli span { color:var(--muet); font-size:var(--texte-s); }
+.bouton-copier { margin-left:auto; flex:none; min-width:var(--cible);
+  min-height:var(--cible); display:inline-flex; align-items:center;
+  justify-content:center; background:var(--panneau2);
+  border:1px solid var(--bord); border-radius:var(--rayon-l);
+  color:var(--vert-clair); cursor:pointer; font-size:var(--texte-m); }
+.bouton-copier:hover, .bouton-copier:focus-visible {
+  border-color:var(--vert); background:var(--succes-fond); }
+.bouton-copier.copie-ok { color:var(--vert); border-color:var(--vert); }
+[dir="rtl"] .bouton-copier { margin-left:0; margin-right:auto; }
+.statut-graphique { width:100%; height:auto; display:block; }
+.statut-graphique .ligne { fill:none; stroke:var(--vert);
+  stroke-width:2.5; stroke-linejoin:round; stroke-linecap:round; }
+.statut-graphique .aire { fill:var(--vert); opacity:.14; stroke:none; }
+.statut-graphique .axe { stroke:var(--bord); stroke-width:1; }
 /* Mobile : en-tête compact (marque + bouton gérants) pour que le
    bouton d'ajout du héros reste visible. */
 .barre { gap:var(--espace-1) var(--espace-3);
@@ -7683,6 +7752,40 @@ document.addEventListener("DOMContentLoaded", () => {
   const saisie = document.getElementById("saisie-commande");
   const liste = document.getElementById("liste-commandes");
   const aucune = document.getElementById("commandes-aucune");
+  const retour = document.getElementById("copie-retour");
+  document.querySelectorAll("[data-copier]").forEach((bouton) => {
+    bouton.setAttribute("aria-label",
+      bouton.title + " : " + bouton.dataset.copier);
+    bouton.addEventListener("click", async () => {
+      const texte = bouton.dataset.copier;
+      let ok = false;
+      try {
+        await navigator.clipboard.writeText(texte);
+        ok = true;
+      } catch (e) {
+        const zone = document.createElement("textarea");
+        zone.value = texte;
+        zone.setAttribute("readonly", "");
+        zone.style.position = "fixed";
+        zone.style.opacity = "0";
+        document.body.appendChild(zone);
+        zone.select();
+        try { ok = document.execCommand("copy"); } catch (e2) {}
+        zone.remove();
+      }
+      const avant = bouton.textContent;
+      bouton.textContent = ok ? "✓" : "✕";
+      bouton.classList.toggle("copie-ok", ok);
+      if (retour) {
+        retour.textContent = (ok ? retour.dataset.copie
+          : retour.dataset.echec) + " : " + texte;
+      }
+      setTimeout(() => {
+        bouton.textContent = avant;
+        bouton.classList.remove("copie-ok");
+      }, 1600);
+    });
+  });
   if (!saisie || !liste) return;
   const normaliser = (t) => t.toLowerCase()
     .normalize("NFD").replace(/[\u0300-\u036f]/g, "");

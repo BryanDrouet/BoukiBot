@@ -249,6 +249,7 @@ class AideView(discord.ui.View):
 # on_ready peut se redéclencher à chaque reconnexion : gardes anti-doublon.
 # ---------------------------------------------------------------------------
 _presence_task = None
+_latence_task = None
 _dashboard_demarre = False
 _dashboard_etat = "non démarré"
 _commandes_synchronisees = False
@@ -359,12 +360,34 @@ async def _rotation_presence():
         evenement.clear()
 
 
+async def _echantillonner_latence():
+    """Historique latence 24 h pour la page Statut, toutes les 5 min."""
+    import statut as statut_bot
+    while True:
+        try:
+            statut_bot.enregistrer_echantillon(bot)
+        except Exception:
+            pass
+        await asyncio.sleep(300)
+
+
 @bot.event
 async def on_ready():
-    global _presence_task, _dashboard_demarre, _dashboard_etat, _commandes_synchronisees
+    global _presence_task, _latence_task, _dashboard_demarre, _dashboard_etat, _commandes_synchronisees
     await _purges_rgpd_demarrage()
+    try:
+        from presentation import definir_icone_bot
+        avatar = getattr(getattr(bot, "user", None),
+                         "display_avatar", None)
+        url = getattr(avatar, "url", None)
+        if url:
+            definir_icone_bot(str(url).split("?")[0] + "?size=128")
+    except Exception:
+        pass
     if _presence_task is None or _presence_task.done():
         _presence_task = asyncio.create_task(_rotation_presence())
+    if _latence_task is None or _latence_task.done():
+        _latence_task = asyncio.create_task(_echantillonner_latence())
     if not _dashboard_demarre:
         _dashboard_demarre = True
         try:

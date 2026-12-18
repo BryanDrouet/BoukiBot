@@ -64,4 +64,4 @@ log_channel = int(os.environ.get("CHANNEL_LOGS_ID", "0"))
 TARGET_CHANNEL_ID = int(os.environ.get("CHANNEL_POSTS_ID", "0"))
 
 """Lien de l'image de la photo de profil de votre Bot"""
-BOT_ICON = os.environ.get("BOT_ICON_URL", "")
+BOT_ICON = os.environ.get("BOT_ICON_URL", "").strip()  # sinon avatar Discord CDN size=128 (presentation.definir_icone_bot)
