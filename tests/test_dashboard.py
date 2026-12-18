@@ -157,8 +157,7 @@ class TestValidationConfig(unittest.TestCase):
             self.assertIsNotNone(erreur, invalide)
 
     def test_longueurs_et_types(self):
-        for invalide in ({"prefix": "beaucoup-trop-long"},
-                         {"prefix": "a b"},
+        for invalide in ({"prefix": "!"},
                          {"role_gerant": "x" * 101},
                          {"monnaie": 42},
                          {}):
@@ -172,14 +171,13 @@ class TestValidationConfig(unittest.TestCase):
             "nom_serveur": "Mon serveur",
             "nom_monnaie": "Pièces",
             "monnaie": "🪙",
-            "prefix": "!",
             "role_gerant": "Admins",
             "role_mafieux": "Bandits",
             "modules": {"posts": False},
         })
         self.assertIsNone(erreur)
         self.assertEqual(updates["mode"], "rp")
-        self.assertEqual(updates["prefix"], "!")
+        self.assertNotIn("prefix", updates)
         self.assertEqual(updates["modules"], {"posts": False})
 
 

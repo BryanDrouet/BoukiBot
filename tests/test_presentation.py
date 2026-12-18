@@ -31,10 +31,9 @@ class TestFormats(unittest.TestCase):
         self.assertEqual(p.duree(3600), "1 h")
 
     def test_usage(self):
-        texte = p.usage("deposit <montant>", "+deposit <montant>",
-                        "deposit montant:500")
+        texte = p.usage("deposit <montant>", "deposit montant:500")
         self.assertIn("`/deposit <montant>`", texte)
-        self.assertIn("`+deposit <montant>`", texte)
+        self.assertNotIn("+deposit", texte)
         self.assertIn("Exemple", texte)
 
 

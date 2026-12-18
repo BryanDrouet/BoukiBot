@@ -27,9 +27,6 @@ President = "PR・Président de la République"
 """Nom du role du Premier Ministre"""
 PremierMinistre = "PM・Premier Ministre"
 
-"""Préfix des commandes du Bot"""
-BOT_PREFIX = "+"
-
 """Nom du Bot"""
 nom_bot = "BoukiBot"
 

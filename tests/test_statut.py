@@ -79,12 +79,12 @@ class TestEtatBot(unittest.TestCase):
     def test_autosharded_dans_main(self):
         with open(os.path.join(RACINE, "main.py"), encoding="utf-8") as f:
             source = f.read()
-        self.assertIn("AutoShardedBot(command_prefix=", source)
+        self.assertIn("AutoShardedBot(command_prefix=None", source)
 
 
 class TestPageStatut(unittest.IsolatedAsyncioTestCase):
     ENV = {
-        "DISCORD_CLIENT_ID": "000000000000000000",
+        "DISCORD_CLIENT_ID": "0000000000000000000",
         "DISCORD_CLIENT_SECRET": "secret-de-test",
         "DASHBOARD_BASE_URL": "https://admin-boukibot.example.com",
         "PUBLIC_BASE_URL": "https://boukibot.example.com",

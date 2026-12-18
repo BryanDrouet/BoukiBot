@@ -48,7 +48,7 @@ class TestGuildConfig(unittest.TestCase):
     def test_defauts_nouveau_serveur(self):
         with patch.dict(os.environ, {"GUILD_ID": "111"}):
             cfg = g.get_config(222)
-            self.assertEqual(cfg["prefix"], "!")
+            self.assertNotIn("prefix", cfg)
             self.assertEqual(cfg["nom_monnaie"], "Pièce")
             self.assertEqual(cfg["monnaie"], "🪙")
             self.assertEqual(g.pluriel_monnaie(cfg), "Pièces")

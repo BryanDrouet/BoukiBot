@@ -394,7 +394,6 @@ _TEXTES_WEB = {
     "web.config.nom_monnaie": ("Nom de la monnaie", "Currency name"),
     "web.config.pluriel_monnaie": ('Pluriel (vide = nom + s)', 'Plural (empty = name + s)'),
     "web.config.emoji_monnaie": ('Emoji monnaie', 'Currency emoji'),
-    "web.config.prefixe": ("Préfixe des commandes", "Command prefix"),
     "web.config.role_gerant": ("Rôle gérant", "Manager role"),
     "web.config.role_mafieux": ("Rôle mafieux", "Mafia role"),
     "web.config.role_banque": ("Rôle banque", "Bank role"),
@@ -1098,7 +1097,7 @@ def valider_config(payload):
     possibles, "rp" = commandes sur le serveur uniquement), langue
     ("" = automatique ou code i18n),
     nom_monnaie, nom_monnaie_pluriel, monnaie,
-    prefix, rôles (gérant, mafieux, banque, JOs, ping annonces), salons
+    rôles (gérant, mafieux, banque, JOs, ping annonces), salons
     (annonces, logs, posts), emoji_worked, emoji_error, modules,
     nom_serveur. Tout champ inconnu ou invalide
     rejette l'ensemble (validation stricte, rien n'est appliqué à moitié).
@@ -1109,7 +1108,7 @@ def valider_config(payload):
         return None, "Corps JSON vide ou invalide."
     autorises = {"mode", "langue", "nom_monnaie", "nom_monnaie_pluriel",
                  "monnaie",
-                 "prefix", "role_gerant", "role_mafieux", "role_banque",
+                 "role_gerant", "role_mafieux", "role_banque",
                  "role_jos", "role_ping_annonces", "salon_annonces",
                  "salon_logs", "salon_posts", "emoji_worked",
                  "emoji_error", "modules", "nom_serveur"}
@@ -1186,15 +1185,6 @@ def valider_config(payload):
             if erreur:
                 return None, erreur
             updates[champ] = valeur
-    if "prefix" in payload and not (
-            isinstance(payload["prefix"], str)
-            and not payload["prefix"].strip()):
-        valeur, erreur = _texte(payload["prefix"], 1, 5, "prefix")
-        if erreur:
-            return None, erreur
-        if any(c.isspace() for c in valeur):
-            return None, "« prefix » ne doit pas contenir d'espace."
-        updates["prefix"] = valeur
     if "modules" in payload:
         modules = payload["modules"]
         if not isinstance(modules, dict) or not modules:
@@ -1787,7 +1777,7 @@ def _config_publique(config, guild):
         "est_serveur_historique": _est_serveur_historique(
             getattr(guild, "id", None)),
     }
-    for cle in ("prefix", "role_gerant", "role_mafieux", "role_banque",
+    for cle in ("role_gerant", "role_mafieux", "role_banque",
                 "role_jos", "monnaie", "nom_monnaie",
                 "nom_monnaie_pluriel", "emoji_worked", "emoji_error"):
         publique[cle] = config.get(cle)
@@ -2719,7 +2709,7 @@ async def api_post_income_role(request):
         if any(str(r["role_id"]) == role_id for r in existants):
             raise ErreurApi(409, "Ce rôle a déjà un salaire.")
         # Format exact de new_income_role ; role_id en chaîne, comme le
-        # chemin commande préfixe (les comparaisons de la base le tolèrent,
+        # chemin interne (les comparaisons de la base le tolèrent,
         # int(role_id) est utilisé partout où un nombre est requis).
         nouveau = {
             "role_id": role_id,
@@ -4447,7 +4437,8 @@ tbody tr:hover { background:var(--panneau2); }
    bordure transparente ; la piste s'arrête avant les coins arrondis
    des panneaux pour ne jamais les traverser. */
 html, textarea, .tableau-conteneur, .selecteur-liste,
-.liste-options, .panneau-emojis, .liste-repli, .onglets, .rail {
+.liste-options, .panneau-emojis, .liste-repli, .onglets, .rail,
+#liste-items, #liste-salaires {
   scrollbar-width:none; -ms-overflow-style:none;
   overscroll-behavior:contain; }
 html::-webkit-scrollbar, textarea::-webkit-scrollbar,
@@ -4522,6 +4513,40 @@ html::-webkit-scrollbar, textarea::-webkit-scrollbar,
   .liste-repli::-webkit-scrollbar-corner,
   .onglets::-webkit-scrollbar-corner, .rail::-webkit-scrollbar-corner {
     background:transparent; }
+}
+
+/* Fondu de débordement : quand une zone défile et qu'il reste du
+   contenu au-delà d'un bord, ce bord s'estompe en transparent
+   (mask-image). Le JS partagé pose .fondu-haut/bas/gauche/droite
+   selon la position réelle : aucun fondu quand tout tient ou
+   quand on est arrivé au bout. Sans JS, aucun masque, le contenu
+   reste entièrement lisible. */
+.fondu-debordement {
+  --fondu:2rem; --f-haut:0px; --f-bas:0px;
+  --f-gauche:0px; --f-droite:0px;
+  -webkit-mask-image:
+    linear-gradient(to bottom, transparent 0,
+      #000 var(--f-haut), #000 calc(100% - var(--f-bas)),
+      transparent 100%),
+    linear-gradient(to right, transparent 0,
+      #000 var(--f-gauche), #000 calc(100% - var(--f-droite)),
+      transparent 100%);
+  -webkit-mask-composite:source-in;
+  mask-image:
+    linear-gradient(to bottom, transparent 0,
+      #000 var(--f-haut), #000 calc(100% - var(--f-bas)),
+      transparent 100%),
+    linear-gradient(to right, transparent 0,
+      #000 var(--f-gauche), #000 calc(100% - var(--f-droite)),
+      transparent 100%);
+  mask-composite:intersect;
+}
+.fondu-debordement.fondu-haut { --f-haut:var(--fondu); }
+.fondu-debordement.fondu-bas { --f-bas:var(--fondu); }
+.fondu-debordement.fondu-gauche { --f-gauche:var(--fondu); }
+.fondu-debordement.fondu-droite { --f-droite:var(--fondu); }
+@media (forced-colors: active) {
+  .fondu-debordement { -webkit-mask-image:none; mask-image:none; }
 }
 
 /* Sélecteurs rôles/salons façon panel : recherche, chips, couleurs. */
@@ -5455,7 +5480,6 @@ def _page_html(nom_bot, icone, langue="fr", chemin="/"):
         <label for="cfg-pluriel-monnaie">{t('web.config.pluriel_monnaie')}
           <input id="cfg-pluriel-monnaie" maxlength="30" placeholder="Pièces"></label>
         <div class="champ-liste"><span class="etiquette-selecteur" id="cfg-monnaie-etiquette">{brut('web.config.emoji_monnaie')}</span><div class="champ-emoji"><input id="cfg-monnaie" readonly maxlength="100" aria-labelledby="cfg-monnaie-etiquette"><button type="button" class="bouton-emoji" data-emoji-cible="cfg-monnaie" aria-haspopup="dialog" aria-expanded="false" aria-label="Choisir un emoji"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M8 14s1.5 2 4 2 4-2 4-2"/><line x1="9" x2="9.01" y1="9" y2="9"/><line x1="15" x2="15.01" y1="9" y2="9"/></svg></button></div></div>
-        <label for="cfg-prefix">{t('web.config.prefixe')} <input id="cfg-prefix" maxlength="5" placeholder="!"></label>
         </div></details>
         <details class="section-repliable"><summary>{t('web.admin.section_roles')}</summary>
         <div class="grille-champs">
@@ -5959,6 +5983,9 @@ label.case.maitre { margin:0; }
 /* Classement mobile : on garde l'essentiel sans défilement latéral
    (la colonne Items revient sur écran plus large). */
 #onglet-economie .tableau-conteneur table { min-width:0; }
+#liste-items, #liste-salaires { max-height:22rem; overflow-y:auto;
+  overscroll-behavior:contain; scroll-padding-block:var(--espace-2);
+  padding-right:var(--espace-2); }
 #onglet-economie th:nth-child(6), #onglet-economie td:nth-child(6) {
   display:none; }
 #table-users tr.selectionne { background:var(--panneau2);
@@ -6930,14 +6957,13 @@ function remplirConfig(config, nomDiscord) {
   window.BoukiListes.definir("cfg-mode",
     config.mode === "rp" ? "rp" : "normal");
   // Nom rempli dynamiquement depuis Discord, modifiable (retirer
-  // des emojis par exemple) ; monnaie/pluriel/emoji/préfixe par
+  // des emojis par exemple) ; monnaie/pluriel/emoji par
   // défaut si non remplis.
   $("cfg-nom-serveur").value = config.nom_serveur || nomDiscord || "";
   $("cfg-nom-monnaie").value = config.nom_monnaie || "Pièce";
   $("cfg-pluriel-monnaie").value = config.nom_monnaie_pluriel ||
     plurielParDefaut($("cfg-nom-monnaie").value);
   $("cfg-monnaie").value = config.monnaie || "🪙";
-  $("cfg-prefix").value = config.prefix || "!";
   $("cfg-role-gerant").value = config.role_gerant || "";
   $("cfg-role-mafieux").value = config.role_mafieux || "";
   $("cfg-role-banque").value = config.role_banque || "";
@@ -7688,7 +7714,6 @@ function brancherFormulaires() {
           nom_monnaie: $("cfg-nom-monnaie").value,
           nom_monnaie_pluriel: $("cfg-pluriel-monnaie").value,
           monnaie: $("cfg-monnaie").value,
-          prefix: $("cfg-prefix").value,
           ...($("cfg-role-gerant").value
             ? { role_gerant: $("cfg-role-gerant").value } : {}),
           ...($("cfg-role-mafieux").value
@@ -8082,6 +8107,78 @@ window.BoukiListes = (() => {
         ".liste-valeur").textContent : "";
     },
   };
+})();
+
+// Fondu de débordement : bord transparent seulement quand il reste
+// du contenu à faire défiler de ce côté. Zones concernées partout
+// (public, statut, légal, dashboard) ; le contenu dynamique du
+// dashboard est suivi par observateurs, sans boucle de rendu.
+window.BoukiFondu = (() => {
+  const SELECTEUR = ".liste-repli, .rail, .onglets, " +
+    ".selecteur-liste, .liste-options, .panneau-emojis, " +
+    ".selecteur-boite, .tableau-conteneur, " +
+    "#liste-items, #liste-salaires";
+  const zones = new Set();
+  const MARGE = 2;  // tolérance d'arrondi des navigateurs
+  function maj(zone) {
+    const resteBas = zone.scrollHeight - zone.clientHeight -
+      zone.scrollTop;
+    const maxX = zone.scrollWidth - zone.clientWidth;
+    const rtl = getComputedStyle(zone).direction === "rtl";
+    const posX = Math.min(maxX, Math.max(0,
+      rtl ? -zone.scrollLeft : zone.scrollLeft));
+    zone.classList.toggle("fondu-haut", zone.scrollTop > MARGE);
+    zone.classList.toggle("fondu-bas", resteBas > MARGE);
+    // En RTL le contenu caché au départ est à gauche, pas à droite.
+    zone.classList.toggle("fondu-gauche",
+      (rtl ? maxX - posX : posX) > MARGE);
+    zone.classList.toggle("fondu-droite",
+      (rtl ? posX : maxX - posX) > MARGE);
+  }
+  const observateurTaille = "ResizeObserver" in window
+    ? new ResizeObserver((entrees) => {
+        for (const entree of entrees) maj(entree.target);
+      })
+    : null;
+  function brancher(zone) {
+    if (zones.has(zone)) { maj(zone); return; }
+    zones.add(zone);
+    zone.classList.add("fondu-debordement");
+    zone.addEventListener("scroll", () => maj(zone),
+      { passive: true });
+    if (observateurTaille) observateurTaille.observe(zone);
+    maj(zone);
+  }
+  function balayer(racine) {
+    if (racine.matches && racine.matches(SELECTEUR)) {
+      brancher(racine);
+    }
+    if (racine.querySelectorAll) {
+      racine.querySelectorAll(SELECTEUR).forEach(brancher);
+    }
+    zones.forEach(maj);
+  }
+  document.addEventListener("DOMContentLoaded", () => {
+    balayer(document);
+    new MutationObserver((mutations) => {
+      for (const mutation of mutations) {
+        for (const noeud of mutation.addedNodes) {
+          if (noeud.nodeType === 1) balayer(noeud);
+        }
+        if (mutation.target.nodeType === 1) {
+          const zone = mutation.target.closest
+            ? mutation.target.closest(SELECTEUR) : null;
+          if (zone) maj(zone);
+        }
+      }
+      zones.forEach(maj);
+    }).observe(document.body,
+      { childList: true, subtree: true, attributes: true,
+        attributeFilter: ["hidden"] });
+    window.addEventListener("resize", () => zones.forEach(maj),
+      { passive: true });
+  });
+  return { maj, balayer };
 })();
 
 document.addEventListener("DOMContentLoaded", () => {

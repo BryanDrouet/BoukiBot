@@ -23,7 +23,7 @@ import threading
 from i18n import LANGUES, LOCALES_DISCORD
 from json_secours import charger_json, ecrire_json
 from config import (
-    Gerant, Mafieux, Banque, JOs, BOT_PREFIX, monnaie, nom_monnaie,
+    Gerant, Mafieux, Banque, JOs, monnaie, nom_monnaie,
     channelBot, log_channel, TARGET_CHANNEL_ID, ping_annonces_bot,
     emoji_worked, emoji_error,
 )
@@ -46,7 +46,7 @@ MODULES_DEFAUT = {
     "posts": True,      # /post publier/modifier/supprimer
 }
 
-# Défauts d'un nouveau serveur : préfixe « ! », monnaie Pièce 🪙
+# Défauts d'un nouveau serveur : monnaie Pièce 🪙
 # (pluriel automatique), rôles/salons/emojis vides — aux gérants de
 # les compléter dans le dashboard, rien n'est pré-rempli avec les
 # valeurs du Boukistan.
@@ -58,7 +58,6 @@ DEFAULTS = {
     "langue": "",
     "nom_serveur": "",
     "modules": dict(MODULES_DEFAUT),
-    "prefix": "!",
     "role_gerant": "",
     "role_mafieux": "",
     "role_banque": "",
@@ -77,7 +76,6 @@ DEFAULTS = {
 # Serveur historique (GUILD_ID) et contexte sans serveur : les valeurs
 # historiques restent le défaut, pour ne rien casser ni perdre.
 _DEFAUTS_HISTORIQUE = {
-    "prefix": BOT_PREFIX,
     "role_gerant": Gerant,
     "role_mafieux": Mafieux,
     "role_banque": Banque,
@@ -165,8 +163,8 @@ def get_config(guild_id):
                 continue
             if isinstance(defaut, int) and not isinstance(valeur, int):
                 continue
-            # Monnaie/préfixe non remplis : le défaut s'applique.
-            if cle in ("monnaie", "nom_monnaie", "prefix") and \
+            # Monnaie non remplie : le défaut s'applique.
+            if cle in ("monnaie", "nom_monnaie") and \
                     isinstance(valeur, str) and not valeur.strip():
                 continue
             cfg[cle] = valeur

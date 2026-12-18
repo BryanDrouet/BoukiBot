@@ -36,12 +36,14 @@ except locale.Error:
     pass  # locale fr absente (hors Docker) : on garde la locale par défaut
 discord_error_rgb_code = discord.Color.from_rgb(239, 83, 80)
 intents = discord.Intents.default()
-intents.message_content = True  # commandes préfixe et réponses aux assistants
+# Slash uniquement. Message Content reste nécessaire pour lire les
+# réponses aux jeux interactifs et assistants guidés (wait_for).
+intents.message_content = True
 intents.members = True  # classement, rôles à salaire, recherche de membres
 # AutoShardedBot : 1 shard à notre taille, discord.py en ajoutera
 # seul quand le nombre de serveurs grandira (obligatoire à 2 500,
 # gratuit). Présence, dashboard et sync des commandes inchangés.
-bot = AutoShardedBot(command_prefix=BOT_PREFIX, intents=intents)
+bot = AutoShardedBot(command_prefix=None, intents=intents)
 db_handler = database.pythonboat_database_handler(bot)
 
 sys.stdout.reconfigure(encoding='utf-8')
@@ -757,106 +759,54 @@ async def test(interaction: discord.Interaction):
     await interaction.response.send_message(embed=harmoniser(embed))
 """
 
+# Anciennes commandes texte connues : un rappel slash court, au
+# maximum une fois par heure et par personne/salon, jamais d'exécution.
+_ANCIENNES_COMMANDES = (
+    mp_serveur.COMMANDES_MP | mp_serveur.COMMANDES_SERVEUR_UNIQUEMENT
+    | {"bal", "bl", "dep", "dp", "with", "pay", "lb", "info",
+       "aventure", "adv", "av", "moduleinfo", "edit", "edit_currency",
+       "change-income-reset", "new-item", "item-create", "delete-item",
+       "remove-item", "clean-lb", "add-role-income",
+       "delete-income-role", "remove-role-income",
+       "delete-role-income", "remove-role-money",
+       "update-income-solo", "economy-stats", "statistics"})
+_RAPPELS_SLASH = {}
+
+
 @bot.event
 async def on_message(message):
-    if message.author.bot:
+    """Slash uniquement : les anciennes commandes « ! »/« + » ne sont
+    plus exécutées. Si le nom est une ancienne commande connue, un
+    rappel court est envoyé, au maximum une fois par heure et par
+    personne dans le salon, pour ne jamais spammer. Tout le reste
+    est ignoré en silence."""
+    if message.author.bot or not message.content:
         return
-
-    global not_done
-    last_message = None
-    if message.author == bot.user:
+    contenu = message.content.strip()
+    if len(contenu) < 2 or contenu[0] not in "!+":
         return
-    if last_message == message.content:
+    nom = contenu[1:].split(None, 1)[0].lower() if contenu[1:].strip() \
+        else ""
+    if nom not in _ANCIENNES_COMMANDES:
         return
-    last_message = message.content
-
-    prefix = get_config(message.guild.id if message.guild else None)["prefix"]
-    if not message.content.startswith(prefix):
+    cle = (message.author.id, message.channel.id)
+    maintenant = datetime.now().timestamp()
+    if maintenant - _RAPPELS_SLASH.get(cle, 0) < 3600:
         return
-    usedPrefix = prefix
-    command = message.content[len(prefix):].lower().split(" ")
-
-    if command[0] in ["", " "]: return 0;
-
-    param_index = 1
-    param = ["none", "none", "none", "none"]
-    command_updated = []
-
-    try:
-        for test_cmd in range(len(command)):
-            if command[test_cmd].startswith('"') or command[test_cmd].startswith("'"):
-                new_slide = ""
-                temp_cmd = test_cmd
-                while not(command[temp_cmd].endswith('"') or command[temp_cmd].endswith("'")):
-                    new_slide += command[temp_cmd] + " "
-                    temp_cmd += 1
-                new_slide += command[temp_cmd]
-                command_updated.append(new_slide[1:len(new_slide)-1])
-                break
-            elif command[test_cmd] in [" ", ""]:
-                continue
-            else:
-                command_updated.append(command[test_cmd])
-    except:
-        if message.guild is not None:
-            set_contexte_serveur(
-                get_config(message.guild.id), message.guild.name,
-                locale=getattr(message.guild, "preferred_locale", None))
-        await message.channel.send(_t(
-            "Erreur. Tu as peut-être ouvert un simple/double guillement "
-            "ou un < et ne l’avez pas fermé"))
-        return
-    command = command_updated
-    for param_index in range(len(command)):
-        if param_index < len(param):
-            param[param_index] = command[param_index]
-
-    if message.guild is None:
-        # MP : commandes éligibles rattachées au serveur normal choisi.
-        if command and command[0] in mp_serveur.COMMANDES_MP:
-            guild, membre, cfg, etat = mp_serveur.resoudre_serveur_mp(
-                bot, message.author.id)
-            if etat in ("ok", "auto"):
-                adaptateur = SimpleNamespace(
-                    author=membre, channel=message.channel, guild=guild,
-                    content=message.content, locale=None)
-                await executer_commande(command, param, adaptateur)
-                return
-            set_contexte_serveur(get_config(None))
-            if etat == "rp":
-                texte = _t(
-                    "**{serveur}** est en mode RP : les commandes se "
-                    "font sur le serveur, pas en message privé.",
-                    cle="core.mp.serveur_rp", serveur=guild.name)
-            elif etat == "choix_requis":
-                texte = _t(
-                    "Choisis d'abord ton serveur avec "
-                    "`/serveur choisir`, puis relance ta commande.",
-                    cle="core.mp.choix_requis")
-            elif etat == "parti":
-                texte = _t(
-                    "Tu n'es plus membre de **{serveur}** : choisis "
-                    "un autre serveur avec `/serveur choisir`.",
-                    cle="core.mp.plus_membre",
-                    serveur=guild.name if guild else "?")
-            else:
-                texte = _t(
-                    "Tu n'as aucun serveur en mode normal en commun "
-                    "avec le bot. Rejoins un serveur où le bot est "
-                    "présent, ou demande à ses gérants de passer en "
-                    "mode normal.", cle="core.mp.aucun_serveur")
-            await message.channel.send(f"{emoji_error}  " + texte)
-            return
+    _RAPPELS_SLASH[cle] = maintenant
+    if message.guild is not None:
+        set_contexte_serveur(
+            get_config(message.guild.id), message.guild.name,
+            locale=getattr(message.guild, "preferred_locale", None))
+    else:
         set_contexte_serveur(get_config(None))
-        await message.channel.send(
-            f"{emoji_error}  " + _t(
-                "Cette commande s'utilise sur le serveur, pas en "
-                "message privé.",
-                cle="core.mp.commande_serveur_uniquement"))
-        return
-    await executer_commande(command, param, message)
-    await bot.process_commands(message)
-
+    try:
+        await message.channel.send(_t(
+            "Les commandes texte n'existent plus : utilise les "
+            "commandes slash, par exemple `/help`.",
+            cle="core.commandes_slash_uniquement"))
+    except discord.HTTPException:
+        pass
 
 async def executer_commande(command, param, message):
     """Garantie d'erreur : aucune commande ne plante en silence.
@@ -898,7 +848,7 @@ async def executer_commande(command, param, message):
 
 
 async def _executer_commande_impl(command, param, message):
-    """Logique partagée par les commandes préfixe et les slash commands.
+    """Logique métier des slash commands.
 
     `command` est la liste des mots de la commande (command[0] = nom),
     `param` la liste des paramètres (param[0] = nom, param[1..3] = arguments,
@@ -916,8 +866,8 @@ async def _executer_commande_impl(command, param, message):
         return
     database.set_current_guild(message.guild.id)
     cfg = get_config(message.guild.id)
-    # Slash : locale Discord de l'utilisateur (adaptateur _slash).
-    # Préfixe : pas de locale utilisateur, repli sur celle du serveur.
+    # Locale Discord de l'utilisateur (adaptateur _slash), repli
+    # sur celle du serveur.
     locale = (getattr(message, "locale", None)
               or getattr(message.guild, "preferred_locale", None))
     set_contexte_serveur(cfg, message.guild.name, locale=locale)
@@ -1818,7 +1768,7 @@ async def _executer_commande_impl(command, param, message):
             await channel.send(embed=harmoniser(embed))
             return
 
-        # /admin monnaie [nom] [emoji] [pluriel] ; en préfixe :
+        # /admin monnaie [nom] [emoji] [pluriel] :
         # +change-currency <emoji> [nom] [pluriel]. « none » = inchangé.
         new_emoji_name = None if param[1] == "none" else param[1]
         new_name = None if param[2] == "none" else param[2]
@@ -3256,10 +3206,8 @@ async def _executer_commande_impl(command, param, message):
 # spawn-item (attribution par un gérant) -> /admin item-attribuer ;
 # start/stop/maintenance/post -> /annonce depart/retour/maintenance/arret.
 #
-# Chaque commande construit les mêmes paramètres que la commande
-# préfixe équivalente et appelle executer_commande : logique,
-# permissions et messages strictement identiques. Les alias préfixe
-# historiques (+balance, +deposit…) continuent de fonctionner.
+# Chaque commande construit ses paramètres et appelle
+# executer_commande : logique métier unique, slash uniquement.
 # ---------------------------------------------------------------------------
 
 
@@ -4211,7 +4159,7 @@ async def on_guild_join(guild):
                 "boutique, salaires et posts\n"
                 "• `/config personnaliser` — le nom, la photo et la "
                 "description du bot sur **votre** serveur uniquement\n\n"
-                "Par défaut : préfixe `!`, monnaie Pièce 🪙. Rôles, "
+                "Par défaut : monnaie Pièce 🪙. Rôles, "
                 "salons et emojis sont vides : complète-les dans le "
                 "dashboard ou via `/config serveur` pour débloquer les "
                 "commandes réservées."
@@ -4257,7 +4205,6 @@ async def on_guild_remove(guild):
     role_ping_annonces="Rôle pingé lors des annonces du bot",
     emoji_succes="Emoji des messages de succès du serveur",
     emoji_erreur="Emoji des messages d'erreur du serveur",
-    prefixe="Préfixe des anciennes commandes texte",
     mode="Mode du serveur : normal (commandes en MP) ou RP "
          "(serveur uniquement)",
 )
@@ -4280,7 +4227,6 @@ async def slash_setup(interaction: discord.Interaction,
                       role_ping_annonces: discord.Role = None,
                       emoji_succes: str = None,
                       emoji_erreur: str = None,
-                      prefixe: str = None,
                       mode: app_commands.Choice[str] = None):
     _contexte_interaction(interaction)
     if interaction.guild is None or not interaction.user.guild_permissions.administrator:
@@ -4311,7 +4257,6 @@ async def slash_setup(interaction: discord.Interaction,
                                 if role_ping_annonces else None),
             emoji_worked=emoji_succes,
             emoji_error=emoji_erreur,
-            prefix=prefixe,
             mode=mode.value if mode else None,
             **(monnaie_updates or {}),
         )
@@ -4345,7 +4290,6 @@ async def slash_setup(interaction: discord.Interaction,
                     value=(f"{cfg['monnaie']} {cfg['nom_monnaie']} "
                            f"(pluriel : {pluriel_monnaie(cfg)})"),
                     inline=True)
-    embed.add_field(name="Préfixe texte", value=f"`{cfg['prefix']}`", inline=True)
     # Rôles/salons/emojis vides par défaut : « à compléter » plutôt
     # que des mentions cassées.
     def _ou_a_completer(valeur, mention=None):

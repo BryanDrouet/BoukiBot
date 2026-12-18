@@ -157,8 +157,6 @@ def infos_debug(bot, dashboard_etat=None, mode=None, env=None):
         "intents_membres": bool(getattr(intents, "members", False)),
         "intents_messages": bool(
             getattr(intents, "message_content", False)),
-        "prefixe": getattr(bot, "command_prefix", None)
-        if isinstance(getattr(bot, "command_prefix", None), str) else None,
         "executable": os.path.basename(sys.executable or "") or None,
     }
 

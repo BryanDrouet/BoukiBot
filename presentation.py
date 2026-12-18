@@ -1,7 +1,7 @@
 """Présentation partagée de BoukiBot : embeds, couleurs et formats.
 
 Un seul endroit pour l'identité visuelle du bot, afin que toutes les
-commandes (slash comme préfixe) parlent avec la même voix. Un seul
+commandes slash parlent avec la même voix. Un seul
 mode, « generique », pour tous les serveurs : footer au nom du
 serveur et monnaie du serveur. Les phrases existantes en base sont
 affichées telles quelles, jamais neutralisées ni réécrites.
@@ -293,12 +293,9 @@ def duree(secondes, langue=None):
     return f"{secs} {u_s}"
 
 
-def usage(slash, prefixe=None, exemple=None):
-    """Bloc d'utilisation harmonisé, slash d'abord, préfixe en rappel."""
+def usage(slash, exemple=None):
+    """Bloc d'utilisation harmonisé, slash uniquement."""
     lignes = [f"**{texte_localise('Utilisation')} :** `/{slash}`"]
-    if prefixe:
-        lignes.append(
-            f"{texte_localise('ou avec le préfixe')} : `{prefixe}`")
     if exemple:
         lignes.append(f"**{texte_localise('Exemple')} :** `/{exemple}`")
     return "\n".join(lignes)
@@ -771,8 +768,7 @@ def harmoniser(embed, categorie=None):
 
 # ---------------------------------------------------------------------------
 # Aide : catégories et descriptions courtes, source unique pour /help.
-# Arborescence slash regroupée (18 commandes de premier niveau) ; les
-# anciennes commandes préfixe restent des alias de compatibilité.
+# Arborescence slash regroupée (commandes de premier niveau).
 # ---------------------------------------------------------------------------
 # categorie -> (titre, module requis ou None, [(commande, description)])
 AIDE = {
@@ -906,10 +902,7 @@ def embed_aide(categorie=None, cfg=None, nom_serveur=None, locale=None):
         description=(
             intro + "\n\n" + texte_localise(
                 "Choisis une catégorie dans le menu ci-dessous pour voir "
-                "ses commandes. Toutes existent aussi avec le préfixe du "
-                "serveur (par défaut `{prefixe}balance`, "
-                "`{prefixe}work`…).",
-                prefixe=cfg.get("prefix", "+"))),
+                "ses commandes.")),
         miniature=True)
     for titre_cat, _module, commandes in categories.values():
         embed.add_field(
