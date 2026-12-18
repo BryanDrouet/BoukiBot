@@ -425,6 +425,65 @@ def retoucher_texte(texte):
     return _formater_montants_texte(texte)
 
 
+# Limites Discord d'un embed : au-delà, l'API refuse tout le message.
+_LIMITES_EMBED = {"titre": 256, "description": 4096, "auteur": 256,
+                  "footer": 2048, "nom_champ": 256, "valeur_champ": 1024,
+                  "champs": 25, "total": 6000}
+
+
+def _tronquer(texte, limite):
+    texte = "" if texte is None else str(texte)
+    if len(texte) <= limite:
+        return texte
+    return texte[:max(0, limite - 1)].rstrip() + "…"
+
+
+def tronquer_embed(embed):
+    """Ramène un embed dans les limites Discord, sans le dénaturer.
+
+    Titre 256, description 4096, auteur 256, footer 2048, champs
+    25 max (nom 256, valeur 1024), total 6000 caractères : le
+    surplus est coupé proprement avec « … », en commençant par les
+    derniers champs puis la description.
+    """
+    if embed.title:
+        embed.title = _tronquer(embed.title, _LIMITES_EMBED["titre"])
+    if embed.description:
+        embed.description = _tronquer(
+            embed.description, _LIMITES_EMBED["description"])
+    if embed.author and embed.author.name:
+        nom = _tronquer(embed.author.name, _LIMITES_EMBED["auteur"])
+        if nom != embed.author.name:
+            embed.set_author(name=nom, icon_url=embed.author.icon_url)
+    if embed.footer and embed.footer.text:
+        texte = _tronquer(embed.footer.text, _LIMITES_EMBED["footer"])
+        if texte != embed.footer.text:
+            embed.set_footer(text=texte, icon_url=embed.footer.icon_url)
+    champs = [(_tronquer(c.name, _LIMITES_EMBED["nom_champ"]) or "\u200b",
+               _tronquer(c.value, _LIMITES_EMBED["valeur_champ"])
+               or "\u200b", c.inline)
+              for c in list(embed.fields)[:_LIMITES_EMBED["champs"]]]
+    if champs != [(c.name, c.value, c.inline) for c in embed.fields]:
+        embed.clear_fields()
+        for nom_champ, valeur, inline in champs:
+            embed.add_field(name=nom_champ, value=valeur, inline=inline)
+
+    def _total():
+        total = len(embed.title or "") + len(embed.description or "")
+        total += len(embed.author.name or "") if embed.author else 0
+        total += len(embed.footer.text or "") if embed.footer else 0
+        total += sum(len(c.name) + len(c.value) for c in embed.fields)
+        return total
+
+    while _total() > _LIMITES_EMBED["total"] and embed.fields:
+        embed.remove_field(len(embed.fields) - 1)
+    if _total() > _LIMITES_EMBED["total"] and embed.description:
+        surplus = _total() - _LIMITES_EMBED["total"]
+        embed.description = _tronquer(
+            embed.description, max(0, len(embed.description) - surplus))
+    return embed
+
+
 def creer_embed(categorie="info", titre=None, description=None, auteur=None,
                 avatar=None, miniature=False, footer_extra=None):
     """Fabrique d'embeds BoukiBot : couleur, emoji, footer, horodatage."""
@@ -451,7 +510,7 @@ def creer_embed(categorie="info", titre=None, description=None, auteur=None,
         text=footer_texte(retoucher_texte(footer_extra)
                           if footer_extra else None),
         icon_url=icone_bot())
-    return embed
+    return tronquer_embed(embed)
 
 
 def embed_erreur(message, usage_texte=None, auteur=None, avatar=None):
@@ -736,7 +795,7 @@ def harmoniser(embed, categorie=None):
     embed.set_footer(
         text=footer_texte(retoucher_texte(extra) if extra else None),
         icon_url=icone_bot())
-    return embed
+    return tronquer_embed(embed)
 
 
 # ---------------------------------------------------------------------------

@@ -861,8 +861,22 @@ async def executer_commande(command, param, message):
     (permissions, salon supprimé, rate limit) sont absorbées après
     journalisation : réessayer en boucle aggraverait le rate limit.
     """
+    # Verrou par serveur : sérialise lecture -> modification ->
+    # écriture de la base du serveur (doubles dépenses impossibles).
+    # Jeux interactifs et assistants guidés exclus : ils réservent /
+    # écrivent sous verrou à l'intérieur, sans bloquer le serveur
+    # pendant l'attente d'une réponse.
+    _INTERACTIVES = {"blackjack", "bj", "roulette", "rl",
+                     "create-item", "new-item", "item-create",
+                     "delete-item", "remove-item", "remove-user-item"}
     try:
-        await _executer_commande_impl(command, param, message)
+        nom = command[0] if command else ""
+        if message.guild is not None and nom not in _INTERACTIVES:
+            database.set_current_guild(message.guild.id)
+            async with db_handler.verrou_base():
+                await _executer_commande_impl(command, param, message)
+        else:
+            await _executer_commande_impl(command, param, message)
     except discord.HTTPException as erreur:
         logger.info(f"Erreur Discord pendant une commande : {erreur}")
     except Exception:
@@ -1764,7 +1778,6 @@ async def _executer_commande_impl(command, param, message):
             return
 
         try:
-            new_value = str(new_value)
             status, edit_return = await db_handler.edit_variables(user, channel, username, user_pfp, module_name, variable_name, new_value)
 
             if status == "error":
@@ -2554,7 +2567,7 @@ async def _executer_commande_impl(command, param, message):
                             monnaie=cfg["monnaie"],
                             prix=nombre(price * amount)))
     
-                    await transfer_money_to_vendor(vendeur_id, price * amount)
+                    # Vendeur déjà crédité dans la transaction d'achat.
     
                 except discord.NotFound:
                     logger.info(f"Erreur: Vendeur avec ID {vendeur_id} introuvable.")
@@ -3637,10 +3650,15 @@ class ConfirmationSuppressionDonnees(discord.ui.View):
         self._desactiver()
         await interaction.response.edit_message(view=self)
         try:
-            resume = await asyncio.to_thread(
-                rgpd.supprimer_donnees,
-                self.guild_id or interaction.guild_id,
-                interaction.user.id)
+            # Même verrou que les commandes : pas de résurrection par
+            # une écriture concurrente pendant la suppression.
+            database.set_current_guild(
+                self.guild_id or interaction.guild_id)
+            async with db_handler.verrou_base():
+                resume = await asyncio.to_thread(
+                    rgpd.supprimer_donnees,
+                    self.guild_id or interaction.guild_id,
+                    interaction.user.id)
         except Exception as erreur:
             logger.info(f"RGPD : suppression impossible : {erreur}")
             await interaction.edit_original_response(

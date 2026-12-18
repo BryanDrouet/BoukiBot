@@ -8,6 +8,7 @@ from presentation import (harmoniser, creer_embed, montant, nombre, duree,
                           timestamp_dans, pseudo_discord)
 from guild_config import get_config, set_config, pluriel_monnaie, valider_monnaie
 import anonymisation
+from variables_modules import normaliser_variables, valider_variable
 from chemins_donnees import chemin_donnees
 
 sys.stdout.reconfigure(encoding='utf-8')
@@ -159,6 +160,23 @@ _DEFAULT_DATABASE_JSON = json.dumps(_base_par_defaut(), ensure_ascii=False)
 
 
 
+# Verrous par fichier de base : sérialisent les transactions
+# lecture -> modification -> écriture d'un même serveur (commandes
+# Discord, dashboard, RGPD), sans bloquer les autres serveurs.
+# Sans cela, deux commandes simultanées chargeaient le même état,
+# attendaient l'envoi Discord, puis s'écrasaient : doubles dépenses
+# et gains perdus. Les jeux interactifs réservent la mise sous
+# verrou, jouent hors verrou, puis règlent sous verrou.
+_verrous_bases = {}
+
+
+def verrou_pour_chemin(chemin):
+    verrou = _verrous_bases.get(chemin)
+    if verrou is None:
+        verrou = _verrous_bases[chemin] = asyncio.Lock()
+    return verrou
+
+
 class pythonboat_database_handler:    
 	def __init__(self, client):
 		self._currency_symbol_override = None
@@ -186,6 +204,10 @@ class pythonboat_database_handler:
 		self.discord_success_rgb_code = discord.Color.from_rgb(102, 187, 106)
 
 		self._ensure_db_file(self._legacy_path)
+
+	def verrou_base(self):
+		"""Verrou de la base du serveur de la commande en cours."""
+		return verrou_pour_chemin(self.pathToJson)
 
 	@property
 	def currency_symbol(self):
@@ -306,6 +328,7 @@ class pythonboat_database_handler:
 				text = cached[1]
 			content = json.loads(text)
 			migrer_variables_defaut(content)
+			normaliser_variables(content)
 			return content
 
 	# need to overwrite the whole json when updating, luckily the database won't be enormous
@@ -388,48 +411,49 @@ class pythonboat_database_handler:
 	"""
 
 	async def blackjack(self, user, bet, bot, channel, username, user_pfp, message):
-		# load json
-		json_content = self._load_json()
-		user_index, new_data = self.find_index_in_db(json_content["userdata"], user)
-
-		if new_data != "none":
-			json_content["userdata"] = new_data
-
-		json_user_content = json_content["userdata"][user_index]
-
-		# get user stuff
-		user_cash = json_user_content["cash"]
-		
-		if bet == "all":
-			bet = user_cash
-			if bet < 100:
-				return "error", f"{emoji_error}  Il te manque minimum 100 {self.currency_plural} en cash. Tu as {str(self.currency_symbol)} {'{:,}'.format(user_cash)} en cash."
-		else:
-			bet = int(bet)
-		
-		if bet > user_cash:
-			return "erreure", f"{emoji_error}  C'est beau de rever mais il te manque un petit paquet de {self.currency_plural}. Tu n'as que {str(self.currency_symbol)} {'{:,}'.format(user_cash)} en poche."
-		
-		# the actual game
-		# start it
-		startInstance = blackjack_discord_implementation(bot, channel, self.currency_symbol)
-		bjPlay = await startInstance.play(bot, channel, username, user_pfp, message, bet)
-
-		if bjPlay == "win":
-			json_user_content["cash"] += bet
-		elif bjPlay == "blackjack":
-			json_user_content["cash"] += bet * 1.5
-		elif bjPlay == "loss":
+		# Transaction 1 (sous verrou) : contrôle + débit de la mise.
+		# La partie se joue hors verrou ; transaction 2 : règlement sur
+		# un état frais. Équivalent net historique, double dépense
+		# impossible pendant la partie.
+		async with self.verrou_base():
+			json_content = self._load_json()
+			user_index, new_data = self.find_index_in_db(json_content["userdata"], user)
+			if new_data != "none":
+				json_content["userdata"] = new_data
+			json_user_content = json_content["userdata"][user_index]
+			user_cash = json_user_content["cash"]
+			if bet == "all":
+				bet = user_cash
+				if bet < 100:
+					return "error", f"{emoji_error}  Il te manque minimum 100 {self.currency_plural} en cash. Tu as {str(self.currency_symbol)} {'{:,}'.format(user_cash)} en cash."
+			else:
+				bet = int(bet)
+			if bet > user_cash:
+				return "erreure", f"{emoji_error}  C'est beau de rever mais il te manque un petit paquet de {self.currency_plural}. Tu n'as que {str(self.currency_symbol)} {'{:,}'.format(user_cash)} en poche."
 			json_user_content["cash"] -= bet
-		elif bjPlay == "bust":
-			pass
-		else:
+			json_content["userdata"][user_index] = json_user_content
+			self.overwrite_json(json_content)
+
+		startInstance = blackjack_discord_implementation(bot, channel, self.currency_symbol)
+		try:
+			bjPlay = await startInstance.play(bot, channel, username, user_pfp, message, bet)
+		except Exception:
+			bjPlay = None
+		payouts = {"win": bet * 2, "blackjack": bet * 2.5,
+				   "loss": 0, "bust": bet}
+		if bjPlay not in payouts:
+			# Erreur inconnue : mise remboursée, jamais perdue en silence.
+			async with self.verrou_base():
+				json_content = self._load_json()
+				user_index, _ = self.find_index_in_db(json_content["userdata"], user)
+				json_content["userdata"][user_index]["cash"] += bet
+				self.overwrite_json(json_content)
 			return "error", f"{emoji_error}  error unknown, contact admin"
-
-		# overwrite, end
-		json_content["userdata"][user_index] = json_user_content
-		self.overwrite_json(json_content)
-
+		async with self.verrou_base():
+			json_content = self._load_json()
+			user_index, _ = self.find_index_in_db(json_content["userdata"], user)
+			json_content["userdata"][user_index]["cash"] += payouts[bjPlay]
+			self.overwrite_json(json_content)
 		return "success", "success"
 
 	#
@@ -437,47 +461,47 @@ class pythonboat_database_handler:
 	#
 
 	async def roulette(self, user, bet, space, bot, channel, username, user_pfp, mention):
-		# load json
-		json_content = self._load_json()
-		user_index, new_data = self.find_index_in_db(json_content["userdata"], user)
-
-		if new_data != "none":
-			json_content["userdata"] = new_data
-
-		json_user_content = json_content["userdata"][user_index]
-
-		# get user stuff
-		user_cash = json_user_content["cash"]
-		
-		if bet == "all":
-			bet = user_cash
-			if bet < 100:
-				return "error", f"{emoji_error}  Il te faut au minimum 100 {self.currency_plural}. Tu as actuellement{str(self.currency_symbol)} {'{:,}'.format(user_cash)} en main"
-		else:
-			bet = int(bet)
-			
-		if bet > user_cash:
-			return "error", f"{emoji_error}  Tu n'as pas beaucoup d’argent en main. Tu as actuellement {str(self.currency_symbol)} {'{:,}'.format(user_cash)} en main."
-
-		# the actual game
-		# start it
-		startInstance = roulette_discord_implementation(bot, channel, self.currency_symbol)
-		roulettePlay, multiplicator = await startInstance.play(bot, channel, username, user_pfp, bet, space, mention)
-		# logger.info("done with roulette call")
-		# roulettePlay will be 1 for won, 0 for lost
-		if roulettePlay:
-			json_user_content["cash"] += (bet * multiplicator) - bet
-		elif roulettePlay == 0:
+		# Même patron que le blackjack : mise débitée sous verrou,
+		# partie hors verrou, règlement sous verrou sur état frais.
+		async with self.verrou_base():
+			json_content = self._load_json()
+			user_index, new_data = self.find_index_in_db(json_content["userdata"], user)
+			if new_data != "none":
+				json_content["userdata"] = new_data
+			json_user_content = json_content["userdata"][user_index]
+			user_cash = json_user_content["cash"]
+			if bet == "all":
+				bet = user_cash
+				if bet < 100:
+					return "error", f"{emoji_error}  Il te faut au minimum 100 {self.currency_plural}. Tu as actuellement{str(self.currency_symbol)} {'{:,}'.format(user_cash)} en main"
+			else:
+				bet = int(bet)
+			if bet > user_cash:
+				return "error", f"{emoji_error}  Tu n'as pas beaucoup d’argent en main. Tu as actuellement {str(self.currency_symbol)} {'{:,}'.format(user_cash)} en main."
 			json_user_content["cash"] -= bet
-		else:
-			return "error", f"{emoji_error}  Erreur interne, demande de l'aide à un membre du staff ou à @Bryan_Drouet."
+			json_content["userdata"][user_index] = json_user_content
+			self.overwrite_json(json_content)
 
-		# overwrite, end
-		json_content["userdata"][user_index] = json_user_content
-		self.overwrite_json(json_content)
-		# logger.info("FINISHED writing")
+		startInstance = roulette_discord_implementation(bot, channel, self.currency_symbol)
+		try:
+			roulettePlay, multiplicator = await startInstance.play(bot, channel, username, user_pfp, bet, space, mention)
+		except Exception:
+			roulettePlay, multiplicator = None, 0
+		if roulettePlay not in (0, 1):
+			async with self.verrou_base():
+				json_content = self._load_json()
+				user_index, _ = self.find_index_in_db(json_content["userdata"], user)
+				json_content["userdata"][user_index]["cash"] += bet
+				self.overwrite_json(json_content)
+			return "error", f"{emoji_error}  Erreur interne, demande de l'aide à un membre du staff ou à @Bryan_Drouet."
+		if roulettePlay:
+			async with self.verrou_base():
+				json_content = self._load_json()
+				user_index, _ = self.find_index_in_db(json_content["userdata"], user)
+				json_content["userdata"][user_index]["cash"] += bet * multiplicator
+				self.overwrite_json(json_content)
 		return "success", "success"
-	
+
 	#
 	# SLUT
 	#
@@ -570,6 +594,7 @@ class pythonboat_database_handler:
 			loss = balance * (lose_percentage / 100)
 			# round up, no floats
 			loss = min(round(loss, 0), max(json_user_content["cash"], 0))
+			json_user_content["cash"] -= loss
 			color = self.discord_error_rgb_code
 			embed = discord.Embed(
 				description=f"{lose_phrases} {str(self.currency_symbol)} **{'{:,}'.format(int(loss))}**", color=color)
@@ -691,6 +716,7 @@ class pythonboat_database_handler:
 			balance = json_user_content["cash"] + json_user_content["bank"]
 			loss = balance * (lose_percentage / 100)
 			loss = min(round(loss, 0), max(json_user_content["cash"], 0))
+			json_user_content["cash"] -= loss
 			color = self.discord_error_rgb_code
 			embed = discord.Embed(
 				description=f"{lose_phrases} {str(self.currency_symbol)} **{'{:,}'.format(int(loss))}**", color=color)
@@ -817,6 +843,7 @@ class pythonboat_database_handler:
 			loss = balance * (lose_percentage / 100)
 			# arrondi, pas de flottants
 			loss = min(round(loss, 0), max(json_user_content["cash"], 0))
+			json_user_content["cash"] -= loss
 			color = self.discord_error_rgb_code
 			embed = discord.Embed(
 				description=f"{lose_phrases} {str(self.currency_symbol)} **{'{:,}'.format(int(loss))}**", color=color)
@@ -1054,6 +1081,7 @@ class pythonboat_database_handler:
 			lose_percentage = random.randint(rob_data["min_lose_amount_percentage"], rob_data["max_lose_amount_percentage"])
 			loss = robbed_cash * (lose_percentage / 100)
 			loss = min(round(loss, 0), max(json_user_content["cash"], 0))
+			json_user_content["cash"] -= loss
 			color = self.discord_error_rgb_code
 			embed = discord.Embed(
 				description=f"{emoji_error}  {lose_phrases} {str(self.currency_symbol)} **{'{:,}'.format(int(loss))}**", color=color)
@@ -1314,7 +1342,32 @@ class pythonboat_database_handler:
 	# REMOVE GONE USERS / CLEAN LEADERBOARD
 	#
 	
+	async def _membres_complets(self, server):
+		"""True si le cache des membres est complet (chunk si besoin).
+
+		Sans cela, clean-leaderboard supprimerait les comptes de
+		membres simplement absents du cache, et les salaires
+		oublieraient des bénéficiaires.
+		"""
+		try:
+			attendus = getattr(server, "member_count", None)
+			if attendus is not None and len(server.members) >= attendus:
+				return True
+			if hasattr(server, "chunk"):
+				await server.chunk()
+			attendus = getattr(server, "member_count", None)
+			if attendus is None:
+				return True
+			# Marge : arrivées/départs pendant le chunk.
+			return len(server.members) >= max(0, attendus - 2)
+		except Exception as erreur:
+			logger.info(f"Chunk membres impossible : {erreur}")
+			return False
+
 	async def clean_leaderboard(self, server):
+		if not await self._membres_complets(server):
+			return "error", ("Cache des membres incomplet : nettoyage "
+				"annulé pour ne supprimer aucun compte à tort.")
 		# load json
 		json_content = self._load_json()
 		
@@ -1644,12 +1697,16 @@ class pythonboat_database_handler:
 		module_index = self.variable_dict[module_name]
 
 		json_module_content = json_content["variables"][module_index]
-		try:
-			old_value = json_module_content[variable_name]
-		except:
+		if variable_name not in json_module_content:
 			return "error", f"{emoji_error}  nom de la variable module {module_name} non trouvée"
-
-		# changing value
+		old_value = json_module_content[variable_name]
+		# Validation stricte partagée avec le dashboard : entier borné,
+		# jamais de chaîne stockée, cohérence min <= max.
+		valeur, erreur = valider_variable(
+			variable_name, new_value, json_module_content)
+		if erreur:
+			return "error", f"{emoji_error}  {erreur}"
+		new_value = valeur
 		json_module_content[variable_name] = new_value
 
 		# not asking for verification, would just have to reverse by another edit
@@ -2000,6 +2057,19 @@ class pythonboat_database_handler:
 		
 		# 8. rem money, substract stock, add to inventory
 		user_content["cash"] -= sum_price
+		# Paiement vendeur dans la MÊME transaction/base serveur :
+		# avant, buy_item retournait "success", main attendait un dict
+		# et créditait un users.json global que rien ne lisait : le
+		# vendeur ne recevait jamais rien.
+		vendeur_brut = str(item.get("vendeur") or "none")
+		vendeur_id = vendeur_brut.strip("<@>").strip("!")
+		if vendeur_id.isdigit():
+			vendeur_index, _ = self.find_index_in_db(
+				json_content["userdata"], vendeur_id)
+			if vendeur_index == user_index:
+				user_content["cash"] += sum_price
+			else:
+				json_content["userdata"][vendeur_index]["cash"] += sum_price
 		try:
 			item["amount_in_stock"] -= amount
 		except:
@@ -2060,7 +2130,8 @@ class pythonboat_database_handler:
 		json_content["items"] = json_items
 		self.overwrite_json(json_content)
 
-		return "success", "success"
+		return "success", {"vendeur": vendeur_brut,
+						   "price": item_price}
 
 	#
 	# GIVE ITEM
@@ -2572,6 +2643,9 @@ class pythonboat_database_handler:
 	# okay were gonna change it to an hourly income (10.06.2023)
 
 	async def update_incomes(self, user, channel, username, user_pfp, server_object):
+		if not await self._membres_complets(server_object):
+			return "error", ("Cache des membres incomplet : salaires "
+				"non distribués pour n'oublier personne, réessaie.")
 		# load json
 		json_content = self._load_json()
 
@@ -2585,6 +2659,7 @@ class pythonboat_database_handler:
 		role_error = 0  # if a role is deleted or so
 
 		for role_index in range(len(json_income_roles)):
+			income_total = 0
 			role_id = json_income_roles[role_index]["role_id"]
 
 			# new edit for hourly income:
@@ -2749,6 +2824,9 @@ class pythonboat_database_handler:
 	#
 
 	async def remove_money_role(self, user, channel, username, user_pfp, server_object, income_role, amount_removed):
+		if not await self._membres_complets(server_object):
+			return "error", ("Cache des membres incomplet : aucun "
+				"retrait, pour n'oublier personne, réessaie.")
 		# load json
 		json_content = self._load_json()
 

@@ -63,6 +63,7 @@ from urllib.parse import urlencode, urlparse
 from aiohttp import ClientSession, ClientTimeout, web
 
 import anonymisation
+from json_secours import charger_json
 from chemins_donnees import chemin_donnees as _chemin_donnees
 import statut as statut_bot
 
@@ -83,6 +84,7 @@ VARIABLES_REQUISES = (
 
 _COOKIE_SESSION = "boukibot_session"
 _DUREE_SESSION = 30 * 24 * 3600     # 30 jours glissants, renouvelés
+_DUREE_SESSION_MAX = 30 * 24 * 3600  # plafond absolu depuis la connexion
 # à chaque visite authentifiée (cookie + session serveur)
 # Persistance du renouvellement au plus une fois par heure et par
 # session : le cookie, lui, est reposé à chaque visite.
@@ -887,13 +889,8 @@ _ID_RE = re.compile(r"^[0-9]{5,20}$")
 _NOM_ITEM_RE = re.compile(r"^[^\s]{1,100}$")
 _AVATAR_RE = re.compile(r"^[A-Za-z0-9_]+$")
 
-# Verrou global des accès base du dashboard : sérialise lectures/écritures
-# du dashboard entre elles (set_current_guild + _load_json + overwrite_json
-# dans la même tâche, sans await entre les deux). Il ne couvre pas les
-# commandes Discord du bot, qui n'utilisent pas ce verrou : une commande et
-# une écriture dashboard simultanées restent « dernier écrivain gagne »,
-# mais overwrite_json étant atomique, le fichier ne peut pas être tronqué.
-_DB_LOCK = asyncio.Lock()
+# Accès base du dashboard : verrou par serveur partagé avec les
+# commandes Discord (database.verrou_pour_chemin), voir _avec_base.
 
 _runner_actuel = None  # garde d'idempotence pour demarrer_dashboard
 
@@ -1414,7 +1411,10 @@ async def _avec_base(request, guild_id, fonction):
     if db_handler is None:
         raise ErreurApi(503, "Base de données temporairement "
                              "indisponible, réessaie dans un instant.")
-    async with _DB_LOCK:
+    # Même verrou par serveur que les commandes Discord : un
+    # ajustement dashboard ne peut plus écraser une commande en cours.
+    database.set_current_guild(guild_id)
+    async with db_handler.verrou_base():
         try:
             database.set_current_guild(guild_id)
             database.set_current_currency(_get_config(guild_id))
@@ -1485,16 +1485,16 @@ def _session_valide(session):
             and isinstance(session.get("csrf"), str)
             and bool(session.get("csrf"))
             and isinstance(session.get("expires"), (int, float))
-            and session["expires"] > time.time())
+            and session["expires"] > time.time()
+            and (not isinstance(session.get("auth_time"), (int, float))
+                 or session["auth_time"] + _DUREE_SESSION_MAX
+                 > time.time()))
 
 
 def _charger_sessions(chemin):
     """Sessions persistées non expirées, {} si fichier absent/illisible."""
-    try:
-        with open(chemin, "r", encoding="utf-8") as f:
-            data = json.load(f)
-    except (OSError, ValueError):
-        return {}
+    # Corrompu : quarantaine, jamais écrasé silencieusement.
+    data = charger_json(chemin, {})
     if not isinstance(data, dict):
         return {}
     return {cle: sess for cle, sess in data.items()
@@ -1609,6 +1609,9 @@ def _renouveler_session(request, reponse):
     maintenant = time.time()
     ancienne = session["expires"]
     nouvelle = maintenant + _DUREE_SESSION
+    auth_time = session.get("auth_time")
+    if isinstance(auth_time, (int, float)):
+        nouvelle = min(nouvelle, auth_time + _DUREE_SESSION_MAX)
     if nouvelle > ancienne:
         session["expires"] = nouvelle
         if nouvelle - ancienne >= _SEUIL_PERSISTANCE_SESSION:
@@ -1682,21 +1685,42 @@ async def _peut_gerer_serveur(request, session, guild_oauth):
                              "illisible, réessaie dans un instant.")
     if not isinstance(config, dict):
         config = {}
-    if guild_oauth.get("owner") is True:
-        return True, guild, config
-    if peut_gerer(guild_oauth.get("permissions"), [],
-                  config.get("role_gerant")):
-        return True, guild, config  # admin / gérer le serveur : pas de fetch
-    noms_roles = []
-    membre = guild.get_member(int(session["user"]["id"]))
+    # Revérification en direct : l'instantané OAuth de la session peut
+    # dater de 30 jours (rôle retiré, membre parti, admin révoqué).
+    # Si le membre est résoluble, ses permissions et rôles ACTUELS
+    # font foi ; membre introuvable chez Discord = accès refusé.
+    # Repli sur l'instantané uniquement si la vérification est
+    # impossible (erreur réseau transitoire, pas de fetch).
+    membre = None
+    verification_impossible = False
+    try:
+        membre = guild.get_member(int(session["user"]["id"]))
+    except Exception:
+        membre = None
     if membre is None and hasattr(guild, "fetch_member"):
         try:
             membre = await guild.fetch_member(int(session["user"]["id"]))
-        except Exception:
-            membre = None
+        except Exception as erreur:
+            if type(erreur).__name__ == "NotFound":
+                return False, guild, config  # plus membre du serveur
+            verification_impossible = True
     if membre is not None:
+        if getattr(guild, "owner_id", None) is not None and \
+                str(guild.owner_id) == str(session["user"]["id"]):
+            return True, guild, config
+        permissions = getattr(membre, "guild_permissions", None)
+        valeur = getattr(permissions, "value", None)
         noms_roles = [role.name for role in getattr(membre, "roles", [])]
-    autorise = peut_gerer(guild_oauth.get("permissions"), noms_roles,
+        autorise = peut_gerer(valeur, noms_roles,
+                              config.get("role_gerant"))
+        return autorise, guild, config
+    if not verification_impossible and hasattr(guild, "fetch_member"):
+        # fetch_member existe mais n'a rien rendu sans erreur connue :
+        # on ne fait pas confiance à l'instantané seul.
+        return False, guild, config
+    if guild_oauth.get("owner") is True:
+        return True, guild, config
+    autorise = peut_gerer(guild_oauth.get("permissions"), [],
                           config.get("role_gerant"))
     return autorise, guild, config
 
@@ -1994,7 +2018,15 @@ async def api_supprimer_mes_donnees(request):
                  "suppression définitive de tes données sur ce serveur.")
     _exporter, supprimer = _fonctions_rgpd()
     try:
-        resultat = supprimer(guild_id, str(session["user"]["id"]))
+        # Même verrou par serveur que les commandes Discord.
+        import database as _database
+        _database.set_current_guild(guild_id)
+        _handler = request.app.get("db_handler")
+        if _handler is not None:
+            async with _handler.verrou_base():
+                resultat = supprimer(guild_id, str(session["user"]["id"]))
+        else:
+            resultat = supprimer(guild_id, str(session["user"]["id"]))
     except ErreurApi:
         raise
     except Exception:
@@ -2753,24 +2785,23 @@ async def api_post_module(request):
     variable = payload.get("variable")
     if not isinstance(variable, str) or not variable or len(variable) > 64:
         raise ErreurApi(400, "« variable » est requise.")
-    valeur = payload.get("valeur")
-    if isinstance(valeur, bool) or not isinstance(valeur, (int, float)) \
-            or not math.isfinite(valeur):
-        raise ErreurApi(400, "« valeur » doit être un nombre.")
-    if valeur < 0 or valeur > 10 ** 9:
-        raise ErreurApi(400, "« valeur » doit être entre 0 et 1 000 000 000.")
-    if variable == "proba" and valeur > 100:
-        raise ErreurApi(400, "« proba » doit être entre 0 et 100 (%).")
-    if float(valeur).is_integer():
-        valeur = int(valeur)
+    from variables_modules import valider_variable
+    valeur, erreur = valider_variable(variable, payload.get("valeur"))
+    if erreur:
+        raise ErreurApi(400, erreur)
 
-    def modifier(content):
+    def modifier(content, valeur=valeur):
         module = _module_variables(content, nom)
+        # Une ancienne valeur stockée en chaîne reste corrigeable ici.
         if module is None or variable not in module or \
                 isinstance(module[variable], bool) or \
-                not isinstance(module[variable], (int, float)):
+                not isinstance(module[variable], (int, float, str)):
             raise ErreurApi(400, f"Variable numérique « {variable} » "
                                  f"introuvable dans le module {nom}.")
+        from variables_modules import valider_variable
+        valeur, erreur = valider_variable(variable, valeur, module)
+        if erreur:
+            raise ErreurApi(400, erreur)
         ancienne = module[variable]
         module[variable] = valeur
         return {"ok": True, "module": nom, "variable": variable,
@@ -3067,6 +3098,7 @@ async def auth_callback(request):
                    and _id_valide(g.get("id"))],
         "csrf": secrets.token_urlsafe(32),
         "expires": time.time() + _DUREE_SESSION,
+        "auth_time": time.time(),
     }
     request.app.setdefault("sessions_revoquees", set()).discard(
         _empreinte_session(session_id))

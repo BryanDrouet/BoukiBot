@@ -213,11 +213,8 @@ def _chemin_historique(chemin=None):
 def lire_historique(maintenant=None, chemin=None):
     """Points [{t, ms}] des dernières 24 h, triés, fichier toléré."""
     instant = time.time() if maintenant is None else maintenant
-    try:
-        with open(_chemin_historique(chemin), encoding="utf-8") as f:
-            brut = json.load(f)
-    except Exception:
-        return []
+    from json_secours import charger_json
+    brut = charger_json(_chemin_historique(chemin), [])
     points = []
     for entree in brut if isinstance(brut, list) else []:
         try:

@@ -20,7 +20,8 @@ import time
 import discord
 
 from chemins_donnees import chemin_donnees, dossier_donnees
-from presentation import VuePagesLog, creer_embed
+from json_secours import charger_json, ecrire_json
+from presentation import VuePagesLog, creer_embed, tronquer_embed
 
 SALON_LOGS_BOUKISTAN = int(os.environ.get("CHANNEL_LOGS_ID", "0"))
 MAX_EVENEMENTS = 30
@@ -32,29 +33,13 @@ def _chemin_etat():
 
 
 def charger_etat():
-    try:
-        with open(_chemin_etat(), encoding="utf-8") as fichier:
-            etat = json.load(fichier)
-        return etat if isinstance(etat, dict) else {}
-    except (OSError, ValueError):
-        return {}
+    # Corrompu : quarantaine, jamais écrasé silencieusement.
+    etat = charger_json(_chemin_etat(), {})
+    return etat if isinstance(etat, dict) else {}
 
 
 def enregistrer_etat(etat):
-    os.makedirs(dossier_donnees(), exist_ok=True)
-    fd, temporaire = tempfile.mkstemp(dir=dossier_donnees(),
-                                      suffix=".tmp")
-    try:
-        with os.fdopen(fd, "w", encoding="utf-8") as fichier:
-            json.dump(etat, fichier, ensure_ascii=False)
-        os.chmod(temporaire, 0o600)
-        os.replace(temporaire, _chemin_etat())
-    except OSError:
-        try:
-            os.unlink(temporaire)
-        except OSError:
-            pass
-        raise
+    ecrire_json(_chemin_etat(), etat, indent=None)
 
 
 def _page_historique(evenements):
@@ -127,6 +112,7 @@ async def publier_log(bot, salon, pages, titre, detail="",
                     text=f"{base} • Page {index}/{total}" if base
                     else f"Page {index}/{total}",
                     icon_url=embed.footer.icon_url)
+                tronquer_embed(embed)
             return toutes
 
         toutes = _assembler(pages)

@@ -51,6 +51,13 @@ class _Db:
     def __init__(self, content=None, erreur=None):
         self.content = content
         self.erreur = erreur
+        self._verrou = None
+
+    def verrou_base(self):
+        import asyncio
+        if self._verrou is None:
+            self._verrou = asyncio.Lock()
+        return self._verrou
 
     def _load_json(self):
         if self.erreur:

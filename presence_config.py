@@ -16,6 +16,8 @@ Placeholders dans les textes :
 - {monnaie} : nom (pluriel) de la monnaie du serveur historique
 """
 import json
+
+from json_secours import charger_json, ecrire_json
 import os
 import re
 import tempfile
@@ -78,10 +80,8 @@ def valider_textes(textes):
 
 def charger_textes():
     """Textes personnalisés stockés, [] si aucun (rotation par défaut)."""
-    try:
-        with open(_PATH, "r", encoding="utf-8") as f:
-            data = json.load(f)
-    except (FileNotFoundError, json.JSONDecodeError):
+    data = charger_json(_PATH, {})
+    if not isinstance(data, (dict, list)):
         return []
     textes = data.get("textes") if isinstance(data, dict) else data
     valides, erreur = valider_textes(textes if isinstance(textes, list)
@@ -99,22 +99,7 @@ def enregistrer_textes(textes):
     if erreur:
         raise ValueError(erreur)
     with _LOCK:
-        os.makedirs(os.path.dirname(_PATH), exist_ok=True)
-        fd, tmp = tempfile.mkstemp(dir=os.path.dirname(_PATH),
-                                   prefix=".presence-", suffix=".tmp")
-        try:
-            with os.fdopen(fd, "w", encoding="utf-8") as f:
-                json.dump({"textes": valides}, f,
-                          ensure_ascii=False, indent=4)
-                f.flush()
-                os.fsync(f.fileno())
-            os.replace(tmp, _PATH)
-        except BaseException:
-            try:
-                os.unlink(tmp)
-            except OSError:
-                pass
-            raise
+        ecrire_json(_PATH, {"textes": valides}, indent=4)
     return valides
 
 

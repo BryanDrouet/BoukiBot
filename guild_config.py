@@ -21,6 +21,7 @@ import tempfile
 import threading
 
 from i18n import LANGUES, LOCALES_DISCORD
+from json_secours import charger_json, ecrire_json
 from config import (
     Gerant, Mafieux, Banque, JOs, BOT_PREFIX, monnaie, nom_monnaie,
     channelBot, log_channel, TARGET_CHANNEL_ID, ping_annonces_bot,
@@ -101,12 +102,9 @@ def _est_historique(guild_id):
 def _load_all():
     # Migration : ancien emplacement à la racine (volume /app) lu en repli
     chemin = _PATH if os.path.exists(_PATH) else _LEGACY_PATH
-    try:
-        with open(chemin, "r", encoding="utf-8") as f:
-            data = json.load(f)
-        return data if isinstance(data, dict) else {}
-    except (FileNotFoundError, json.JSONDecodeError):
-        return {}
+    # Corrompu : mis en quarantaine, jamais écrasé silencieusement.
+    data = charger_json(chemin, {})
+    return data if isinstance(data, dict) else {}
 
 
 def _mode_par_defaut(guild_id):
@@ -242,21 +240,7 @@ def set_config(guild_id, **updates):
                             if k in MODULES_DEFAUT})
             entry["modules"] = actuels
         data[str(guild_id)] = entry
-        os.makedirs(os.path.dirname(_PATH), exist_ok=True)
-        fd, tmp = tempfile.mkstemp(dir=os.path.dirname(_PATH),
-                                   prefix=".guildcfg-", suffix=".tmp")
-        try:
-            with os.fdopen(fd, "w", encoding="utf-8") as f:
-                json.dump(data, f, ensure_ascii=False, indent=4)
-                f.flush()
-                os.fsync(f.fileno())
-            os.replace(tmp, _PATH)
-        except BaseException:
-            try:
-                os.unlink(tmp)
-            except OSError:
-                pass
-            raise
+        ecrire_json(_PATH, data, indent=4)
     return get_config(guild_id)
 
 

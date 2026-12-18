@@ -34,6 +34,7 @@ import threading
 
 import anonymisation
 from chemins_donnees import chemin_donnees
+from json_secours import charger_json, ecrire_json
 
 _LOCK = threading.Lock()
 
@@ -65,36 +66,13 @@ def _chemin():
 
 
 def _charger():
-    try:
-        with open(_chemin(), "r", encoding="utf-8") as f:
-            data = json.load(f)
-        return data if isinstance(data, dict) else {}
-    except (FileNotFoundError, json.JSONDecodeError, OSError):
-        return {}
+    # Corrompu : quarantaine, jamais écrasé silencieusement.
+    data = charger_json(_chemin(), {})
+    return data if isinstance(data, dict) else {}
 
 
 def _enregistrer(data):
-    chemin = _chemin()
-    dossier = os.path.dirname(chemin)
-    os.makedirs(dossier, exist_ok=True)
-    fd, tmp = tempfile.mkstemp(dir=dossier, prefix=".mp-", suffix=".tmp")
-    try:
-        os.fchmod(fd, 0o600)
-        with os.fdopen(fd, "w", encoding="utf-8") as f:
-            json.dump(data, f, ensure_ascii=False, indent=2)
-            f.flush()
-            os.fsync(f.fileno())
-        os.replace(tmp, chemin)
-        try:
-            os.chmod(chemin, 0o600)
-        except OSError:
-            pass
-    except BaseException:
-        try:
-            os.unlink(tmp)
-        except OSError:
-            pass
-        raise
+    ecrire_json(_chemin(), data, indent=2)
 
 
 def serveur_choisi(user_id):
