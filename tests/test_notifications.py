@@ -24,11 +24,28 @@ class TestNotifications(unittest.TestCase):
         self.assertIn("toast-conteneur", d._CSS)
         self.assertIn("toast-progression", js)
         self.assertIn("visibles.length - 4", js)
-        for genre in ("succes", "erreur", "attention", "info"):
+        for genre in ("succes", "erreur", "attention"):
             self.assertIn(genre, js)
         self.assertIn("mouseenter", js)  # pause au survol
         self.assertIn("focusin", js)     # pause au focus
         self.assertIn("texte-secondaire", js)
+
+    def test_pas_de_toast_info_de_routine(self):
+        # Erreurs, warnings et succès d'action seulement : pas de
+        # chargement, brouillon restauré ni déconnexion en toast.
+        js = d._JS
+        for inutile in ("Chargement du serveur…", "Brouillon restauré",
+                        "Tu es déconnecté.", 'info: "i"',
+                        'T("Info", "Info")'):
+            self.assertNotIn(inutile, js)
+        # Reconnexion et choix de serveur requis : warnings gardés.
+        self.assertIn("reconnexion…", js)
+        self.assertIn('"attention");', js)
+        self.assertIn("Connexion rétablie.", js)
+        # Succès d'action utilisateur gardés.
+        for utile in ("Configuration enregistrée.", "Item supprimé.",
+                      "Annonce publiée"):
+            self.assertIn(utile, js)
 
     def test_401_sans_connexion_pas_de_toast_expire(self):
         # Le premier /api/me sans session ne doit pas afficher
