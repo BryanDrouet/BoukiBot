@@ -609,5 +609,6 @@
   "web.public.copier": "نسخ الأمر",
   "web.statut.latence_24h": "زمن الاستجابة في آخر 24 ساعة",
   "web.statut.latence_resume": "الأدنى {min} · المتوسط {moy} · الأقصى {max} مللي ثانية",
+  "web.statut.latence_aide": "اضغط مطولًا لعرض القياس.",
   "web.statut.latence_vide": "جارٍ جمع القياسات."
 }

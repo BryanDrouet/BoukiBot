@@ -601,5 +601,6 @@
   "web.public.copier": "Kopiuj polecenie",
   "web.statut.latence_24h": "Opóźnienie z ostatnich 24 godzin",
   "web.statut.latence_resume": "Min. {min} · Śr. {moy} · Maks. {max} ms",
+  "web.statut.latence_aide": "Przytrzymaj, aby zobaczyć pomiar.",
   "web.statut.latence_vide": "Trwa zbieranie pomiarów."
 }

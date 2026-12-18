@@ -589,5 +589,6 @@
   "web.public.copier": "复制命令",
   "web.statut.latence_24h": "过去 24 小时延迟",
   "web.statut.latence_resume": "最小 {min} · 平均 {moy} · 最大 {max} ms",
+  "web.statut.latence_aide": "长按查看读数。",
   "web.statut.latence_vide": "正在收集测量数据。"
 }

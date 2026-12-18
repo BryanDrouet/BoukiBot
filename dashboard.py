@@ -316,6 +316,9 @@ _TEXTES_WEB = {
     "web.statut.latence_resume": (
         "Min {min} · Moy. {moy} · Max {max} ms",
         "Min {min} · Avg {moy} · Max {max} ms"),
+    "web.statut.latence_aide": (
+        "Maintiens pour voir le relevé.",
+        "Press and hold to see a reading."),
     "web.erreur.retour": ("Retour", "Back"),
     "web.erreur.introuvable": ("Page introuvable.", "Page not found."),
     "web.erreur.interne": ("Erreur interne.", "Internal error."),
@@ -4191,6 +4194,10 @@ _CSS_BASE = r"""
 h1, h2, h3, h4, p, ul, ol, figure { margin:0; }
 [hidden] { display:none !important; }
 html { scroll-behavior:smooth; }
+/* Défilement fluide uniformisé sur les zones défilantes (sauf saisie). */
+.tableau-conteneur, .selecteur-liste, .liste-options, .panneau-emojis,
+.liste-repli, .onglets, .rail, #liste-items, #liste-salaires {
+  scroll-behavior:smooth; }
 body { margin:0; color:var(--texte); background:var(--fond);
   font-family:var(--police); line-height:1.55; font-size:1rem;
   display:flex; flex-direction:column; min-height:100dvh;
@@ -4714,7 +4721,9 @@ html::-webkit-scrollbar, textarea::-webkit-scrollbar,
   [dir="rtl"] .toast { right:auto; left:var(--espace-4); }
 }
 @media (prefers-reduced-motion: reduce) {
-  html { scroll-behavior:auto; }
+  html, .tableau-conteneur, .selecteur-liste, .liste-options,
+  .panneau-emojis, .liste-repli, .onglets, .rail,
+  #liste-items, #liste-salaires { scroll-behavior:auto; }
   *, *::before, *::after { animation:none !important;
     transition:none !important; }
 }
@@ -5000,30 +5009,47 @@ def _graphique_latence_html(points, langue="fr"):
         return (f'<h2 class="texte-principal">{titre}</h2><div class="statut-carte">'
                 f'<p class="texte-secondaire">{vide}</p></div>')
     resume = statut_bot.resume_historique(points)
-    largeur, hauteur, marge = 720, 180, 8
+    # Pleine largeur de la carte : marge horizontale quasi nulle (juste
+    # l'épaisseur du trait), marges égales via le padding de la carte.
+    largeur, hauteur, marge_x, marge_y = 720, 180, 3, 10
     t_min, t_max = points[0]["t"], points[-1]["t"]
     ms_max = max(resume["max"], 1)
     def x(t):
         if t_max == t_min:
             return largeur / 2
-        return marge + (t - t_min) / (t_max - t_min) * (largeur - 2 * marge)
+        return marge_x + (t - t_min) / (t_max - t_min) * (largeur - 2 * marge_x)
     def y(ms):
-        return hauteur - marge - ms / ms_max * (hauteur - 2 * marge)
+        return hauteur - marge_y - ms / ms_max * (hauteur - 2 * marge_y)
     coords = " ".join(f"{x(p['t']):.1f},{y(p['ms']):.1f}" for p in points)
-    aire = (f"{x(points[0]['t']):.1f},{hauteur - marge} " + coords +
-            f" {x(points[-1]['t']):.1f},{hauteur - marge}")
+    aire = (f"{x(points[0]['t']):.1f},{hauteur - marge_y} " + coords +
+            f" {x(points[-1]['t']):.1f},{hauteur - marge_y}")
     texte_resume = _t_html("web.statut.latence_resume", langue,
                            min=resume["min"], moy=resume["moy"],
                            max=resume["max"])
+    aide = _t_html("web.statut.latence_aide", langue)
+    donnees = html.escape(
+        json.dumps([[round(p["t"]), p["ms"]] for p in points],
+                   separators=(",", ":")), quote=True)
     return (
-        f'<h2 class="texte-principal">{titre}</h2><div class="statut-carte">'
+        f'<h2 class="texte-principal">{titre}</h2>'
+        f'<div class="statut-carte statut-carte-graphique">'
+        f'<figure class="graphique-latence" tabindex="0" '
+        f'data-points="{donnees}" '
+        f'aria-label="{html.escape(texte_resume + ". " + aide, quote=True)}">'
         f'<svg class="statut-graphique" viewBox="0 0 {largeur} {hauteur}" '
-        f'role="img" aria-label="{html.escape(texte_resume, quote=True)}">'
-        f'<line class="axe" x1="{marge}" y1="{hauteur - marge}" '
-        f'x2="{largeur - marge}" y2="{hauteur - marge}"></line>'
+        f'preserveAspectRatio="none" aria-hidden="true">'
+        f'<line class="axe" x1="{marge_x}" y1="{hauteur - marge_y}" '
+        f'x2="{largeur - marge_x}" y2="{hauteur - marge_y}"></line>'
         f'<polygon class="aire" points="{aire}"></polygon>'
-        f'<polyline class="ligne" points="{coords}"></polyline></svg>'
-        f'<p class="texte-secondaire">{texte_resume}</p></div>')
+        f'<polyline class="ligne" points="{coords}"></polyline>'
+        f'<line class="curseur-ligne" x1="0" y1="{marge_y}" x2="0" '
+        f'y2="{hauteur - marge_y}" hidden></line>'
+        f'<circle class="curseur-point" r="5" cx="0" cy="0" hidden></circle>'
+        f'</svg>'
+        f'<div class="graphique-infobulle" aria-live="polite" hidden></div>'
+        f'</figure>'
+        f'<p class="texte-secondaire">{texte_resume}</p>'
+        f'<p class="texte-secondaire">{aide}</p></div>')
 
 
 def _page_statut_html(nom_bot, icone, etat, url_admin, langue="fr",
@@ -5080,6 +5106,7 @@ def _page_statut_html(nom_bot, icone, etat, url_admin, langue="fr",
 <link rel="preload" as="style" href="{_asset('/static/public.css', _CSS_PUBLIC)}">
 <link rel="stylesheet" href="{_asset('/static/public.css', _CSS_PUBLIC)}">
 <script src="{_asset('/static/langue.js', _JS_LANGUE)}" defer></script>
+<script src="{_asset('/static/public.js', _JS_PUBLIC)}" defer></script>
 </head>
 <body>
 <a class="lien-evitement" href="#contenu">{t('web.commun.aller_contenu')}</a>
@@ -5232,11 +5259,37 @@ main { padding:var(--espace-4) var(--espace-3) var(--espace-7);
   border-color:var(--vert); background:var(--succes-fond); }
 .bouton-copier.copie-ok { color:var(--vert); border-color:var(--vert); }
 [dir="rtl"] .bouton-copier { margin-left:0; margin-right:auto; }
+.statut-carte-graphique { padding:var(--espace-3); width:100%;
+  box-sizing:border-box; align-self:stretch; }
+.graphique-latence { position:relative; margin:0; width:100%;
+  touch-action:none; cursor:crosshair; border-radius:var(--rayon-l); }
+.graphique-latence:focus-visible { outline:2px solid var(--vert);
+  outline-offset:2px; }
 .statut-graphique { width:100%; height:auto; display:block; }
 .statut-graphique .ligne { fill:none; stroke:var(--vert);
-  stroke-width:2.5; stroke-linejoin:round; stroke-linecap:round; }
+  stroke-width:2.5; stroke-linejoin:round; stroke-linecap:round;
+  vector-effect:non-scaling-stroke; }
 .statut-graphique .aire { fill:var(--vert); opacity:.14; stroke:none; }
-.statut-graphique .axe { stroke:var(--bord); stroke-width:1; }
+.statut-graphique .axe { stroke:var(--bord); stroke-width:1;
+  vector-effect:non-scaling-stroke; }
+.statut-graphique .curseur-ligne { stroke:var(--rouge); stroke-width:1.5;
+  stroke-dasharray:4 3; vector-effect:non-scaling-stroke; }
+.statut-graphique .curseur-point { fill:var(--rouge);
+  stroke:var(--fond); stroke-width:2; vector-effect:non-scaling-stroke; }
+.graphique-infobulle { position:absolute; z-index:2; pointer-events:none;
+  opacity:0; transform:translate(-50%,calc(-100% - var(--espace-1)));
+  transition:opacity 180ms ease,left 120ms ease-out,top 120ms ease-out,
+    transform 180ms ease;
+  background:var(--panneau2); border:1px solid var(--vert);
+  border-radius:var(--rayon-l); color:var(--texte); font-weight:700;
+  padding:var(--espace-1) var(--espace-3); white-space:nowrap;
+  box-shadow:0 4px 16px rgb(0 0 0 / .45); }
+.graphique-infobulle.visible { opacity:1;
+  transform:translate(-50%,calc(-100% - var(--espace-2))); }
+.graphique-infobulle[hidden] { display:none; }
+.statut-graphique .curseur-ligne, .statut-graphique .curseur-point {
+  transition:opacity 180ms ease; }
+.statut-graphique [hidden] { display:none; }
 /* Mobile : en-tête compact (marque + bouton gérants) pour que le
    bouton d'ajout du héros reste visible. */
 .barre { gap:var(--espace-1) var(--espace-3);
@@ -7924,6 +7977,92 @@ document.addEventListener("DOMContentLoaded", () => {
         bouton.classList.remove("copie-ok");
       }, 1600);
     });
+  });
+  // Graphique de latence (page Statut) : maintien du doigt, survol
+  // souris ou flèches clavier -> relevé précis du point le plus proche.
+  document.querySelectorAll(".graphique-latence").forEach((fig) => {
+    let points = [];
+    try { points = JSON.parse(fig.dataset.points || "[]"); } catch (e) {}
+    if (points.length < 2) return;
+    const svg = fig.querySelector("svg");
+    const ligne = fig.querySelector(".curseur-ligne");
+    const point = fig.querySelector(".curseur-point");
+    const bulle = fig.querySelector(".graphique-infobulle");
+    const tMin = points[0][0], tMax = points[points.length - 1][0];
+    const msMax = Math.max(...points.map((p) => p[1]), 1);
+    let index = -1;
+    const fmt = new Intl.DateTimeFormat(
+      document.documentElement.lang || "fr",
+      { day: "2-digit", month: "2-digit", hour: "2-digit",
+        minute: "2-digit" });
+    function montrer(i) {
+      index = Math.max(0, Math.min(points.length - 1, i));
+      const [t, ms] = points[index];
+      const ratio = tMax === tMin ? .5 : (t - tMin) / (tMax - tMin);
+      const x = 3 + ratio * (720 - 6);
+      const y = 180 - 10 - ms / msMax * (180 - 20);
+      ligne.setAttribute("x1", x); ligne.setAttribute("x2", x);
+      point.setAttribute("cx", x); point.setAttribute("cy", y);
+      ligne.removeAttribute("hidden"); point.removeAttribute("hidden");
+      bulle.textContent = fmt.format(new Date(t * 1000)) + " · " + ms + " ms";
+      clearTimeout(bulle._masquage);
+      if (bulle.hidden) {
+        bulle.hidden = false;
+        requestAnimationFrame(() => bulle.classList.add("visible"));
+      } else bulle.classList.add("visible");
+      const rect = fig.getBoundingClientRect();
+      const gauche = Math.max(56, Math.min(rect.width - 56,
+        ratio * rect.width));
+      bulle.style.left = gauche + "px";
+      bulle.style.top = (y / 180 * rect.height) + "px";
+    }
+    function cacher() {
+      index = -1;
+      bulle.classList.remove("visible");
+      clearTimeout(bulle._masquage);
+      bulle._masquage = setTimeout(() => {
+        ligne.setAttribute("hidden", "");
+        point.setAttribute("hidden", ""); bulle.hidden = true;
+      }, 180);
+    }
+    function depuisEvenement(e) {
+      const rect = fig.getBoundingClientRect();
+      const ratio = Math.max(0, Math.min(1,
+        (e.clientX - rect.left) / rect.width));
+      const cible = tMin + ratio * (tMax - tMin);
+      let proche = 0;
+      points.forEach((p, i) => {
+        if (Math.abs(p[0] - cible) < Math.abs(points[proche][0] - cible)) {
+          proche = i;
+        }
+      });
+      montrer(proche);
+    }
+    fig.addEventListener("pointerdown", (e) => {
+      fig.setPointerCapture(e.pointerId);
+      depuisEvenement(e);
+    });
+    fig.addEventListener("pointermove", (e) => {
+      if (e.pointerType === "mouse" || e.buttons > 0) depuisEvenement(e);
+    });
+    fig.addEventListener("pointerup", (e) => {
+      if (e.pointerType !== "mouse") cacher();
+    });
+    fig.addEventListener("pointercancel", cacher);
+    fig.addEventListener("pointerleave", (e) => {
+      if (e.pointerType === "mouse") cacher();
+    });
+    fig.addEventListener("keydown", (e) => {
+      if (e.key === "ArrowRight" || e.key === "ArrowLeft") {
+        e.preventDefault();
+        montrer((index < 0 ? points.length - 1 : index) +
+          (e.key === "ArrowRight" ? 1 : -1));
+      } else if (e.key === "Home") { e.preventDefault(); montrer(0); }
+      else if (e.key === "End") {
+        e.preventDefault(); montrer(points.length - 1);
+      } else if (e.key === "Escape") cacher();
+    });
+    fig.addEventListener("blur", cacher);
   });
   if (!saisie || !liste) return;
   const normaliser = (t) => t.toLowerCase()

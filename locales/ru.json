@@ -601,5 +601,6 @@
   "web.public.copier": "Копировать команду",
   "web.statut.latence_24h": "Задержка за последние 24 часа",
   "web.statut.latence_resume": "Мин. {min} · Сред. {moy} · Макс. {max} мс",
+  "web.statut.latence_aide": "Удерживайте, чтобы увидеть значение.",
   "web.statut.latence_vide": "Идёт сбор измерений."
 }

@@ -589,5 +589,6 @@
   "web.public.copier": "명령어 복사",
   "web.statut.latence_24h": "지난 24시간 지연 시간",
   "web.statut.latence_resume": "최소 {min} · 평균 {moy} · 최대 {max} ms",
+  "web.statut.latence_aide": "길게 눌러 측정값 보기.",
   "web.statut.latence_vide": "측정 데이터 수집 중."
 }

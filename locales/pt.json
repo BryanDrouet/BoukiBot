@@ -593,5 +593,6 @@
   "web.public.copier": "Copiar o comando",
   "web.statut.latence_24h": "Latência das últimas 24 h",
   "web.statut.latence_resume": "Mín. {min} · Média {moy} · Máx. {max} ms",
+  "web.statut.latence_aide": "Mantenha premido para ver a medição.",
   "web.statut.latence_vide": "Medições em recolha."
 }

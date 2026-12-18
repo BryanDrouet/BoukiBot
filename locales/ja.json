@@ -589,5 +589,6 @@
   "web.public.copier": "コマンドをコピー",
   "web.statut.latence_24h": "過去24時間のレイテンシ",
   "web.statut.latence_resume": "最小 {min}・平均 {moy}・最大 {max} ms",
+  "web.statut.latence_aide": "長押しで測定値を表示。",
   "web.statut.latence_vide": "測定データを収集中。"
 }

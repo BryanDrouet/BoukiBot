@@ -593,5 +593,6 @@
   "web.public.copier": "Copier la commande",
   "web.statut.latence_24h": "Latence des dernières 24 h",
   "web.statut.latence_resume": "Min {min} · Moy. {moy} · Max {max} ms",
+  "web.statut.latence_aide": "Maintiens pour voir le relevé.",
   "web.statut.latence_vide": "Mesures en cours de collecte."
 }

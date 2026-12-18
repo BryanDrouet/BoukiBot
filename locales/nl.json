@@ -593,5 +593,6 @@
   "web.public.copier": "Commando kopiëren",
   "web.statut.latence_24h": "Latentie van de afgelopen 24 uur",
   "web.statut.latence_resume": "Min. {min} · Gem. {moy} · Max. {max} ms",
+  "web.statut.latence_aide": "Houd ingedrukt om de meting te zien.",
   "web.statut.latence_vide": "Metingen worden verzameld."
 }

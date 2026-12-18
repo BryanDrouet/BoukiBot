@@ -593,5 +593,6 @@
   "web.public.copier": "Copy command",
   "web.statut.latence_24h": "Latency over the last 24 hours",
   "web.statut.latence_resume": "Min {min} · Avg {moy} · Max {max} ms",
+  "web.statut.latence_aide": "Press and hold to see a reading.",
   "web.statut.latence_vide": "Measurements being collected."
 }
