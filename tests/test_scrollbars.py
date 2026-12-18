@@ -1,4 +1,4 @@
-"""Barres de défilement : invisibles au tactile, fines à la souris."""
+"""Barres : mobile discrètes pendant le défilement, fines à la souris."""
 import os
 import sys
 import unittest
@@ -8,7 +8,10 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import dashboard as d
 
 ZONES = ("textarea", ".tableau-conteneur",
-         ".selecteur-liste", ".liste-options", ".panneau-emojis",
+         ".selecteur-liste-contenu", ".liste-options-contenu",
+         ".panneau-emojis-contenu", ".bouton-info-panneau",
+         ".modale-confirmation", ".modale-c",
+         "#liste-items", "#liste-salaires",
          ".liste-repli", ".onglets-contenu", ".rail-contenu")
 
 
@@ -21,8 +24,8 @@ class TestScrollbars(unittest.TestCase):
             self.assertIn(zone, d._CSS_BASE)
 
     def test_desktop_souris_barres_fines_theme(self):
-        self.assertIn("@media (hover:hover) and (pointer:fine)",
-                      d._CSS_BASE)
+        self.assertIn("@media (hover:hover) and (pointer:fine) "
+                      "and (min-width:721px)", d._CSS_BASE)
         self.assertIn("scrollbar-width:thin", d._CSS_BASE)
         self.assertIn("scrollbar-color:var(--scrollbar-pouce) transparent",
                       d._CSS_BASE)
@@ -46,10 +49,35 @@ class TestScrollbars(unittest.TestCase):
         self.assertIn("scroll-padding-inline:var(--espace-3)", d._CSS)
         self.assertIn("scroll-padding-block:var(--espace-3)", d._CSS)
 
+    def test_mobile_barre_discrete_pendant_defilement(self):
+        # Masquage universel par défaut, puis barre fine invisible
+        # au repos, visible seulement pendant le défilement.
+        self.assertIn("width:3px; height:3px", d._CSS_BASE)
+        self.assertIn(".en-defilement::-webkit-scrollbar-thumb",
+                      d._CSS_BASE)
+        self.assertIn("transition:background-color 350ms ease",
+                      d._CSS_BASE)
+        self.assertIn("scrollbar-color:transparent transparent",
+                      d._CSS_BASE)
+        # JS partagé : classe retirée 700 ms après le dernier geste.
+        self.assertIn('classList.add("en-defilement")', d._JS_LANGUE)
+        self.assertIn('classList.remove("en-defilement"), 700)',
+                      d._JS_LANGUE)
+        self.assertIn("*, html, body {\n"
+                      "  scrollbar-width:none", d._CSS_BASE)
+        self.assertIn("*::-webkit-scrollbar", d._CSS_BASE)
+        # Les barres fines exigent souris ET écran large : un
+        # téléphone hybride (hover/pointer fine) reste sans barre.
+        bloc = d._CSS_BASE.split("scrollbar-width:thin")[0]
+        self.assertIn("(min-width:721px)", bloc.rsplit("@media", 1)[1])
+        for zone in ZONES:
+            self.assertIn(zone + "::-webkit-scrollbar", d._CSS_BASE)
+
     def test_aucune_barre_fine_permanente(self):
-        # Plus de scrollbar-width:thin hors du bloc souris.
-        self.assertEqual(d._CSS.count("scrollbar-width:thin"), 1)
-        self.assertEqual(d._CSS_PUBLIC.count("scrollbar-width:thin"), 1)
+        # thin : barre transitoire mobile + bloc souris desktop,
+        # jamais de barre permanente visible sur mobile.
+        self.assertEqual(d._CSS.count("scrollbar-width:thin"), 2)
+        self.assertEqual(d._CSS_PUBLIC.count("scrollbar-width:thin"), 2)
 
 
 if __name__ == "__main__":

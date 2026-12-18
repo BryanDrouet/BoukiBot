@@ -626,8 +626,8 @@ def _page_erreur_html(status, langue="fr", url_accueil="/",
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name=color-scheme content=dark>
-<meta name=theme-color content=#0a100b>
+<meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#0a100b">
 <meta name="robots" content="noindex">
 <title>{status} — {html.escape(nom_bot)}</title>
 <style>{_CSS_ERREUR}</style>
@@ -744,7 +744,8 @@ def _drapeau_langue(code):
     formes = _DRAPEAUX_LANGUES.get(code)
     if formes is None:
         return ""
-    return ('<span class="drapeau-langue" aria-hidden="true">'
+    classe = "drapeau-langue" + (" drapeau-langue-auto" if code == "" else "")
+    return (f'<span class="{classe}" aria-hidden="true">'
             '<svg viewBox="0 0 24 16" focusable="false">'
             f'{formes}</svg></span>')
 
@@ -795,8 +796,9 @@ def _liste_deroulante(identifiant, options, valeur="",
         f'<span>{html.escape(libelle_actuel)}</span></span>'
         '<span class="liste-fleche" aria-hidden="true">▾</span></button>'
         f'<div class="liste-options" '
-        f'id="{html.escape(identifiant, quote=True)}-options" '
-        f'role="listbox"{aria} hidden>' + "".join(boutons) + '</div></div>')
+        f'id="{html.escape(identifiant, quote=True)}-options" hidden>'
+        f'<div class="liste-options-contenu" role="listbox"{aria}>'
+        + "".join(boutons) + '</div></div></div>')
 
 
 def _selecteur_langue(langue="fr", chemin="/"):
@@ -3530,8 +3532,8 @@ def _page_legale_html(titre, corps, nom_bot, langue="fr", chemin="/",
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name=color-scheme content=dark>
-<meta name=theme-color content=#0a100b>
+<meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#0a100b">
 <title>{titre_echappe} — {nom}</title>
 <link rel="stylesheet" href="{_asset('/static/legal.css', _CSS_LEGAL)}">
 <script src="{_asset('/static/langue.js', _JS_LANGUE)}" defer></script>
@@ -4423,7 +4425,8 @@ h1, h2, h3, h4, p, ul, ol, figure { margin:0; }
 [hidden] { display:none !important; }
 html { scroll-behavior:smooth; }
 /* Défilement fluide uniformisé sur les zones défilantes (sauf saisie). */
-.tableau-conteneur, .selecteur-liste, .liste-options, .panneau-emojis-contenu,
+.tableau-conteneur, .selecteur-liste-contenu,
+.liste-options-contenu, .panneau-emojis-contenu,
 .liste-repli, .onglets-contenu, .rail-contenu,
 .selecteur-contenu, #liste-items, #liste-salaires {
   scroll-behavior:smooth; }
@@ -4506,7 +4509,9 @@ code { background:var(--panneau2); border:1px solid var(--bord);
 .bouton-info-panneau { position:absolute; right:0;
   bottom:calc(var(--cible) + var(--espace-2));
   display:flex; flex-direction:column; gap:var(--espace-1);
-  min-width:12rem; padding:var(--espace-2);
+  min-width:12rem; max-width:calc(100vw - 2 * var(--espace-4));
+  max-height:calc(100dvh - var(--cible) - 2 * var(--espace-4));
+  overflow:hidden auto; padding:var(--espace-2);
   background:var(--panneau); border:1px solid var(--bord-fort);
   border-radius:var(--rayon-m); box-shadow:var(--ombre); }
 [dir="rtl"] .bouton-info-panneau {
@@ -4705,88 +4710,226 @@ tbody tr:hover { background:var(--panneau2); }
    à la souris. Le pouce est arrondi et détaché des bords par une
    bordure transparente ; la piste s'arrête avant les coins arrondis
    des panneaux pour ne jamais les traverser. */
-html, textarea, .tableau-conteneur, .selecteur-liste,
-.liste-options, .panneau-emojis-contenu, .liste-repli,
-  .onglets-contenu, .rail-contenu,
-#liste-items, #liste-salaires {
-  scrollbar-width:none; -ms-overflow-style:none;
-  overscroll-behavior:contain; }
-html::-webkit-scrollbar, textarea::-webkit-scrollbar,
-.tableau-conteneur::-webkit-scrollbar,
-.selecteur-liste::-webkit-scrollbar,
-.liste-options::-webkit-scrollbar,
-.panneau-emojis-contenu::-webkit-scrollbar, .liste-repli::-webkit-scrollbar,
-.onglets-contenu::-webkit-scrollbar,
-  .rail-contenu::-webkit-scrollbar {
+/* Aucune barre visible par défaut, sur aucun élément : mobile et
+   tactile n'en montrent jamais, le fondu de débordement signale
+   qu'il reste du contenu. Les barres fines du thème ne reviennent
+   qu'à la souris sur écran large (bloc ci-dessous). */
+*, html, body {
+  scrollbar-width:none; -ms-overflow-style:none; }
+*::-webkit-scrollbar, html::-webkit-scrollbar,
+body::-webkit-scrollbar {
   width:0; height:0; display:none; }
-@media (hover:hover) and (pointer:fine) {
-  html, textarea, .tableau-conteneur, .selecteur-liste,
-  .liste-options, .panneau-emojis-contenu, .liste-repli,
-    .onglets-contenu, .rail-contenu {
+html, textarea, .tableau-conteneur, .selecteur-liste-contenu,
+.liste-options-contenu, .panneau-emojis-contenu, .liste-repli,
+  .onglets-contenu, .rail-contenu, .bouton-info-panneau,
+.modale-confirmation, .modale-c, .selecteur-contenu,
+#liste-items, #liste-salaires {
+  overscroll-behavior:contain; }
+/* Mobile/tactile : barre fine et discrète, invisible au repos,
+   visible seulement pendant le défilement (classe posée par le JS
+   partagé), disparition rapide en fondu fluide juste après.
+   Jamais de barre permanente. */
+html, body, textarea, .tableau-conteneur, .selecteur-liste-contenu,
+.liste-options-contenu, .panneau-emojis-contenu, .liste-repli,
+  .onglets-contenu, .rail-contenu, .bouton-info-panneau,
+.modale-confirmation, .modale-c, .selecteur-contenu,
+#liste-items, #liste-salaires {
+  scrollbar-width:thin; scrollbar-color:transparent transparent; }
+html::-webkit-scrollbar, body::-webkit-scrollbar,
+textarea::-webkit-scrollbar, .tableau-conteneur::-webkit-scrollbar,
+.selecteur-liste-contenu::-webkit-scrollbar,
+.liste-options-contenu::-webkit-scrollbar,
+.panneau-emojis-contenu::-webkit-scrollbar,
+.liste-repli::-webkit-scrollbar, .onglets-contenu::-webkit-scrollbar,
+.rail-contenu::-webkit-scrollbar,
+.bouton-info-panneau::-webkit-scrollbar,
+.modale-confirmation::-webkit-scrollbar, .modale-c::-webkit-scrollbar,
+.selecteur-contenu::-webkit-scrollbar,
+#liste-items::-webkit-scrollbar, #liste-salaires::-webkit-scrollbar {
+  width:3px; height:3px; display:block; background:transparent; }
+html::-webkit-scrollbar-track, body::-webkit-scrollbar-track,
+textarea::-webkit-scrollbar-track,
+.tableau-conteneur::-webkit-scrollbar-track,
+.selecteur-liste-contenu::-webkit-scrollbar-track,
+.liste-options-contenu::-webkit-scrollbar-track,
+.panneau-emojis-contenu::-webkit-scrollbar-track,
+.liste-repli::-webkit-scrollbar-track,
+.onglets-contenu::-webkit-scrollbar-track,
+.rail-contenu::-webkit-scrollbar-track,
+.bouton-info-panneau::-webkit-scrollbar-track,
+.modale-confirmation::-webkit-scrollbar-track,
+.modale-c::-webkit-scrollbar-track,
+.selecteur-contenu::-webkit-scrollbar-track,
+#liste-items::-webkit-scrollbar-track,
+#liste-salaires::-webkit-scrollbar-track { background:transparent; }
+html::-webkit-scrollbar-thumb, body::-webkit-scrollbar-thumb,
+textarea::-webkit-scrollbar-thumb,
+.tableau-conteneur::-webkit-scrollbar-thumb,
+.selecteur-liste-contenu::-webkit-scrollbar-thumb,
+.liste-options-contenu::-webkit-scrollbar-thumb,
+.panneau-emojis-contenu::-webkit-scrollbar-thumb,
+.liste-repli::-webkit-scrollbar-thumb,
+.onglets-contenu::-webkit-scrollbar-thumb,
+.rail-contenu::-webkit-scrollbar-thumb,
+.bouton-info-panneau::-webkit-scrollbar-thumb,
+.modale-confirmation::-webkit-scrollbar-thumb,
+.modale-c::-webkit-scrollbar-thumb,
+.selecteur-contenu::-webkit-scrollbar-thumb,
+#liste-items::-webkit-scrollbar-thumb,
+#liste-salaires::-webkit-scrollbar-thumb {
+  background:transparent; border-radius:var(--rayon-rond);
+  transition:background-color 350ms ease; }
+html.en-defilement, body.en-defilement, textarea.en-defilement,
+.tableau-conteneur.en-defilement,
+.selecteur-liste-contenu.en-defilement,
+.liste-options-contenu.en-defilement,
+.panneau-emojis-contenu.en-defilement, .liste-repli.en-defilement,
+.onglets-contenu.en-defilement, .rail-contenu.en-defilement,
+.bouton-info-panneau.en-defilement,
+.modale-confirmation.en-defilement, .modale-c.en-defilement,
+.selecteur-contenu.en-defilement,
+#liste-items.en-defilement, #liste-salaires.en-defilement {
+  scrollbar-color:var(--scrollbar-pouce) transparent; }
+html.en-defilement::-webkit-scrollbar-thumb,
+body.en-defilement::-webkit-scrollbar-thumb,
+textarea.en-defilement::-webkit-scrollbar-thumb,
+.tableau-conteneur.en-defilement::-webkit-scrollbar-thumb,
+.selecteur-liste-contenu.en-defilement::-webkit-scrollbar-thumb,
+.liste-options-contenu.en-defilement::-webkit-scrollbar-thumb,
+.panneau-emojis-contenu.en-defilement::-webkit-scrollbar-thumb,
+.liste-repli.en-defilement::-webkit-scrollbar-thumb,
+.onglets-contenu.en-defilement::-webkit-scrollbar-thumb,
+.rail-contenu.en-defilement::-webkit-scrollbar-thumb,
+.bouton-info-panneau.en-defilement::-webkit-scrollbar-thumb,
+.modale-confirmation.en-defilement::-webkit-scrollbar-thumb,
+.modale-c.en-defilement::-webkit-scrollbar-thumb,
+.selecteur-contenu.en-defilement::-webkit-scrollbar-thumb,
+#liste-items.en-defilement::-webkit-scrollbar-thumb,
+#liste-salaires.en-defilement::-webkit-scrollbar-thumb {
+  background:var(--scrollbar-pouce); }
+@media (prefers-reduced-motion:reduce) {
+  html::-webkit-scrollbar-thumb, body::-webkit-scrollbar-thumb,
+  textarea::-webkit-scrollbar-thumb,
+  .tableau-conteneur::-webkit-scrollbar-thumb,
+  .selecteur-liste-contenu::-webkit-scrollbar-thumb,
+  .liste-options-contenu::-webkit-scrollbar-thumb,
+  .panneau-emojis-contenu::-webkit-scrollbar-thumb,
+  .liste-repli::-webkit-scrollbar-thumb,
+  .onglets-contenu::-webkit-scrollbar-thumb,
+  .rail-contenu::-webkit-scrollbar-thumb,
+  .bouton-info-panneau::-webkit-scrollbar-thumb,
+  .modale-confirmation::-webkit-scrollbar-thumb,
+  .modale-c::-webkit-scrollbar-thumb,
+  .selecteur-contenu::-webkit-scrollbar-thumb,
+  #liste-items::-webkit-scrollbar-thumb,
+  #liste-salaires::-webkit-scrollbar-thumb { transition:none; } }
+@media (hover:hover) and (pointer:fine) and (min-width:721px) {
+  html, body, textarea, .tableau-conteneur, .selecteur-liste-contenu,
+  .liste-options-contenu, .panneau-emojis-contenu, .liste-repli,
+    .onglets-contenu, .rail-contenu, .bouton-info-panneau,
+  .modale-confirmation, .modale-c,
+  #liste-items, #liste-salaires {
     scrollbar-width:thin;
     scrollbar-color:var(--scrollbar-pouce) transparent; }
   /* Gouttière réservée : le contenu ne saute pas quand la barre
      apparaît, et reste espacé d'elle. */
-  textarea, .selecteur-liste, .liste-options, .panneau-emojis-contenu,
+  textarea, .selecteur-liste-contenu, .liste-options-contenu,
+  .panneau-emojis-contenu, .bouton-info-panneau,
+  .modale-confirmation, .modale-c,
+  #liste-items, #liste-salaires,
   .liste-repli, .onglets-contenu { scrollbar-gutter:stable; }
-  html::-webkit-scrollbar, textarea::-webkit-scrollbar,
+  html::-webkit-scrollbar, body::-webkit-scrollbar,
+  textarea::-webkit-scrollbar,
   .tableau-conteneur::-webkit-scrollbar,
-  .selecteur-liste::-webkit-scrollbar,
-  .liste-options::-webkit-scrollbar,
+  .selecteur-liste-contenu::-webkit-scrollbar,
+  .liste-options-contenu::-webkit-scrollbar,
   .panneau-emojis-contenu::-webkit-scrollbar, .liste-repli::-webkit-scrollbar,
   .onglets-contenu::-webkit-scrollbar,
+  .bouton-info-panneau::-webkit-scrollbar,
+  .modale-confirmation::-webkit-scrollbar,
+  .modale-c::-webkit-scrollbar,
+  #liste-items::-webkit-scrollbar, #liste-salaires::-webkit-scrollbar,
   .rail-contenu::-webkit-scrollbar {
     width:var(--scrollbar-epaisseur);
     height:var(--scrollbar-epaisseur); display:block; }
-  html::-webkit-scrollbar-track, textarea::-webkit-scrollbar-track,
+  html::-webkit-scrollbar-track, body::-webkit-scrollbar-track,
+  textarea::-webkit-scrollbar-track,
   .tableau-conteneur::-webkit-scrollbar-track,
-  .selecteur-liste::-webkit-scrollbar-track,
-  .liste-options::-webkit-scrollbar-track,
+  .selecteur-liste-contenu::-webkit-scrollbar-track,
+  .liste-options-contenu::-webkit-scrollbar-track,
   .panneau-emojis-contenu::-webkit-scrollbar-track,
   .liste-repli::-webkit-scrollbar-track,
   .onglets-contenu::-webkit-scrollbar-track,
+  .bouton-info-panneau::-webkit-scrollbar-track,
+  .modale-confirmation::-webkit-scrollbar-track,
+  .modale-c::-webkit-scrollbar-track,
+  #liste-items::-webkit-scrollbar-track,
+  #liste-salaires::-webkit-scrollbar-track,
   .rail-contenu::-webkit-scrollbar-track {
     background:transparent; border-radius:var(--rayon-rond); }
   /* Piste verticale : marge haute/basse = rayon du panneau. */
   textarea::-webkit-scrollbar-track,
-  .selecteur-liste::-webkit-scrollbar-track,
-  .liste-options::-webkit-scrollbar-track,
+  .selecteur-liste-contenu::-webkit-scrollbar-track,
+  .liste-options-contenu::-webkit-scrollbar-track,
   .panneau-emojis-contenu::-webkit-scrollbar-track,
   .liste-repli::-webkit-scrollbar-track,
+  .bouton-info-panneau::-webkit-scrollbar-track,
+  .modale-confirmation::-webkit-scrollbar-track,
+  .modale-c::-webkit-scrollbar-track,
+  #liste-items::-webkit-scrollbar-track,
+  #liste-salaires::-webkit-scrollbar-track,
   .onglets-contenu::-webkit-scrollbar-track {
     margin-block:var(--rayon-m); }
   /* Piste horizontale : marge gauche/droite = rayon du panneau. */
   .tableau-conteneur::-webkit-scrollbar-track,
   .rail-contenu::-webkit-scrollbar-track { margin-inline:var(--rayon-l); }
-  html::-webkit-scrollbar-thumb, textarea::-webkit-scrollbar-thumb,
+  html::-webkit-scrollbar-thumb, body::-webkit-scrollbar-thumb,
+  textarea::-webkit-scrollbar-thumb,
   .tableau-conteneur::-webkit-scrollbar-thumb,
-  .selecteur-liste::-webkit-scrollbar-thumb,
-  .liste-options::-webkit-scrollbar-thumb,
+  .selecteur-liste-contenu::-webkit-scrollbar-thumb,
+  .liste-options-contenu::-webkit-scrollbar-thumb,
   .panneau-emojis-contenu::-webkit-scrollbar-thumb,
   .liste-repli::-webkit-scrollbar-thumb,
   .onglets-contenu::-webkit-scrollbar-thumb,
+  .bouton-info-panneau::-webkit-scrollbar-thumb,
+  .modale-confirmation::-webkit-scrollbar-thumb,
+  .modale-c::-webkit-scrollbar-thumb,
+  #liste-items::-webkit-scrollbar-thumb,
+  #liste-salaires::-webkit-scrollbar-thumb,
   .rail-contenu::-webkit-scrollbar-thumb {
     background:var(--scrollbar-pouce);
     border:2px solid transparent; background-clip:padding-box;
     border-radius:var(--rayon-rond); min-height:2.5rem; min-width:2.5rem; }
   html::-webkit-scrollbar-thumb:hover,
+  body::-webkit-scrollbar-thumb:hover,
   textarea::-webkit-scrollbar-thumb:hover,
   .tableau-conteneur::-webkit-scrollbar-thumb:hover,
-  .selecteur-liste::-webkit-scrollbar-thumb:hover,
-  .liste-options::-webkit-scrollbar-thumb:hover,
+  .selecteur-liste-contenu::-webkit-scrollbar-thumb:hover,
+  .liste-options-contenu::-webkit-scrollbar-thumb:hover,
   .panneau-emojis-contenu::-webkit-scrollbar-thumb:hover,
   .liste-repli::-webkit-scrollbar-thumb:hover,
   .onglets-contenu::-webkit-scrollbar-thumb:hover,
+  .bouton-info-panneau::-webkit-scrollbar-thumb:hover,
+  .modale-confirmation::-webkit-scrollbar-thumb:hover,
+  .modale-c::-webkit-scrollbar-thumb:hover,
+  #liste-items::-webkit-scrollbar-thumb:hover,
+  #liste-salaires::-webkit-scrollbar-thumb:hover,
   .rail-contenu::-webkit-scrollbar-thumb:hover {
     background:var(--scrollbar-pouce-survol);
     background-clip:padding-box; }
-  html::-webkit-scrollbar-corner, textarea::-webkit-scrollbar-corner,
+  html::-webkit-scrollbar-corner, body::-webkit-scrollbar-corner,
+  textarea::-webkit-scrollbar-corner,
   .tableau-conteneur::-webkit-scrollbar-corner,
-  .selecteur-liste::-webkit-scrollbar-corner,
-  .liste-options::-webkit-scrollbar-corner,
+  .selecteur-liste-contenu::-webkit-scrollbar-corner,
+  .liste-options-contenu::-webkit-scrollbar-corner,
   .panneau-emojis-contenu::-webkit-scrollbar-corner,
   .liste-repli::-webkit-scrollbar-corner,
   .onglets-contenu::-webkit-scrollbar-corner,
+  .bouton-info-panneau::-webkit-scrollbar-corner,
+  .modale-confirmation::-webkit-scrollbar-corner,
+  .modale-c::-webkit-scrollbar-corner,
+  #liste-items::-webkit-scrollbar-corner,
+  #liste-salaires::-webkit-scrollbar-corner,
   .rail-contenu::-webkit-scrollbar-corner {
     background:transparent; }
 }
@@ -4856,10 +4999,9 @@ html::-webkit-scrollbar, textarea::-webkit-scrollbar,
   outline-offset:2px; }
 .selecteur-contenu { display:flex; flex-wrap:nowrap;
   gap:var(--espace-2); align-items:center; flex:1; min-width:0;
-  overflow-x:auto; overflow-y:hidden; scrollbar-width:none;
+  overflow-x:auto; overflow-y:hidden;
   scroll-padding-inline:var(--espace-2);
   padding:var(--espace-2); }
-.selecteur-contenu::-webkit-scrollbar { display:none; }
 .selecteur-recherche { flex:1 0 8rem; min-width:8rem; border:0 !important;
   background:transparent !important; padding:var(--espace-1) !important;
   min-height:calc(var(--cible) - var(--espace-2)) !important; }
@@ -4879,12 +5021,20 @@ html::-webkit-scrollbar, textarea::-webkit-scrollbar,
 .pastille-role { width:.8rem; height:.8rem; border-radius:50%; flex:none;
   background:var(--muet); border:1px solid var(--bord-fort); }
 .icone-salon { flex:none; color:var(--vert-clair); font-weight:700; }
+/* Mère opaque, bordure intacte, overflow hidden : seul le
+   contenu fils défile et porte le fondu (jamais la mère, sinon
+   le masque rend le panneau transparent et le texte derrière
+   transparaît). Même règle pour tous les menus/panneaux. */
 .selecteur-liste { position:absolute; z-index:var(--menu-z);
   top:calc(100% + var(--espace-1)); left:0; right:0;
-  max-height:var(--menu-hauteur); overflow-y:auto; margin:0;
-  padding:var(--espace-2); list-style:none; background:var(--panneau);
+  max-height:var(--menu-hauteur); overflow:hidden; margin:0;
+  display:flex; flex-direction:column;
+  background:var(--panneau);
   border:1px solid var(--bord-fort); border-radius:var(--rayon-m);
   box-shadow:var(--ombre); }
+.selecteur-liste-contenu { flex:1; min-height:0; overflow-y:auto;
+  margin:0; padding:var(--espace-2); list-style:none;
+  scroll-padding-block:var(--espace-2); }
 .selecteur-liste[hidden] { display:none; }
 .selecteur-option { display:flex; align-items:center; gap:var(--espace-2);
   height:var(--cible); min-height:var(--cible);
@@ -4926,17 +5076,24 @@ html::-webkit-scrollbar, textarea::-webkit-scrollbar,
   border-radius:3px; overflow:hidden; color:var(--vert-clair);
   box-shadow:inset 0 0 0 1px rgba(255,255,255,.28); }
 .drapeau-langue svg { display:block; width:100%; height:100%; }
+/* Automatique : même cadre 24×16 que les drapeaux, globe rétréci
+   avec une marge propre, jamais collé au cadre. */
+.drapeau-langue-auto { padding:2.5px 5px;
+  background:var(--panneau2); }
 .liste-fleche { flex:none; color:var(--vert-clair);
   transition:transform var(--transition); }
 .liste-bouton[aria-expanded="true"] .liste-fleche {
   transform:rotate(180deg); }
 .liste-options { position:absolute; z-index:var(--menu-z);
   top:calc(100% + var(--espace-1)); left:0; right:0;
-  max-height:var(--menu-hauteur); overflow-y:auto;
-  display:flex; flex-direction:column; gap:var(--espace-1);
-  padding:var(--espace-2);
+  max-height:var(--menu-hauteur); overflow:hidden;
+  display:flex; flex-direction:column;
   background:var(--panneau); border:1px solid var(--bord-fort);
   border-radius:var(--rayon-m); box-shadow:var(--ombre); }
+.liste-options-contenu { flex:1; min-height:0; overflow-y:auto;
+  display:flex; flex-direction:column; gap:var(--espace-1);
+  padding:var(--espace-2);
+  scroll-padding-block:var(--espace-2); }
 .liste-options[hidden] { display:none; }
 .liste-options.vers-haut, .selecteur-liste.vers-haut {
   top:auto; bottom:calc(100% + var(--espace-1)); }
@@ -4998,6 +5155,8 @@ html::-webkit-scrollbar, textarea::-webkit-scrollbar,
   padding:var(--espace-4); background:rgba(0,0,0,.6); }
 .voile-confirmation[hidden] { display:none; }
 .modale-confirmation { width:100%; max-width:28rem;
+  max-height:calc(100dvh - 2 * var(--espace-4));
+  overflow:hidden auto;
   display:flex; flex-direction:column; gap:var(--espace-4);
   padding:var(--espace-5); background:var(--panneau);
   border:1px solid var(--bord-fort); border-radius:var(--rayon-l);
@@ -5016,7 +5175,8 @@ html::-webkit-scrollbar, textarea::-webkit-scrollbar,
   [dir="rtl"] .toast-conteneur { right:auto; left:var(--espace-4); }
 }
 @media (prefers-reduced-motion: reduce) {
-  html, .tableau-conteneur, .selecteur-liste, .liste-options,
+  html, .tableau-conteneur, .selecteur-liste-contenu,
+  .liste-options-contenu,
   .panneau-emojis-contenu, .liste-repli, .onglets-contenu, .rail-contenu,
   #liste-items, #liste-salaires { scroll-behavior:auto; }
   *, *::before, *::after { animation:none !important;
@@ -5223,8 +5383,8 @@ def _page_publique_html(nom_bot, icone, url_invitation, url_admin,
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name=color-scheme content=dark>
-<meta name=theme-color content=#0a100b>
+<meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#0a100b">
 <meta name="panel" content="{t('web.commun.panel_gestion')}">
 <meta name="description" content="{t('web.public.meta_description', nom=nom)}">
 <title>{nom} — {t('web.public.titre')}</title>
@@ -5383,8 +5543,8 @@ def _page_statut_html(nom_bot, icone, etat, url_admin, langue="fr",
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name=color-scheme content=dark>
-<meta name=theme-color content=#0a100b>
+<meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#0a100b">
 <meta name="panel" content="{t('web.commun.panel_gestion')}">
 <meta name="description" content="{t('web.statut.meta_description', nom=nom)}">
 <title>{t('web.commun.statut')} — {nom}</title>
@@ -5537,6 +5697,8 @@ main { padding:var(--espace-4) var(--espace-3) var(--espace-7);
 .voile-c[hidden] { display:none; }
 .voile-c.visible { opacity:1; }
 .modale-c { position:relative; width:100%; max-width:28rem;
+  max-height:calc(100dvh - 2 * var(--espace-4));
+  overflow:hidden auto;
   display:flex; flex-direction:column; gap:var(--espace-3);
   padding:var(--espace-5); background:var(--panneau);
   border:1px solid var(--bord-fort); border-radius:var(--rayon-l);
@@ -5641,8 +5803,8 @@ def _page_html(nom_bot, icone, langue="fr", chemin="/"):
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name=color-scheme content=dark>
-<meta name=theme-color content=#0a100b>
+<meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#0a100b">
 <title>{nom} — Dashboard</title>
 <link rel="preload" as="style" href="{_asset('/static/app.css', _CSS)}">
 <link rel="stylesheet" href="{_asset('/static/app.css', _CSS)}">
@@ -6101,6 +6263,15 @@ fieldset { display:flex; flex-direction:column; gap:var(--espace-3); }
   background:var(--vert-clair); }
 .panneaux { min-width:0; }
 .panneau:not([hidden]) { animation:apparition 240ms ease both; }
+/* Menu ouvert : le panneau passe au-dessus des deux barres
+   collantes (rail z 9, onglets z 8, en-tête z 10). Sans ça,
+   l'animation du panneau crée un contexte d'empilement qui
+   piège le menu (z 45) sous les barres. */
+.panneau:has(.liste-options:not([hidden]),
+  .selecteur-liste:not([hidden])),
+#vue-compte:has(.liste-options:not([hidden]),
+  .selecteur-liste:not([hidden])) {
+  position:relative; z-index:47; }
 .panneau:focus-visible { outline-offset:4px; }
 tbody tr { cursor:pointer; }
 tbody tr:nth-child(even) { background:var(--panneau-voile); }
@@ -6447,7 +6618,7 @@ html, #liste-items, #liste-salaires, .tableau-conteneur {
   overscroll-behavior:auto; }
 .rail-contenu, .onglets-contenu, .selecteur-contenu {
   overscroll-behavior-x:contain; overscroll-behavior-y:auto; }
-.selecteur-liste, .liste-options {
+.selecteur-liste-contenu, .liste-options-contenu {
   overscroll-behavior:contain; }
 """
 
@@ -6706,14 +6877,14 @@ function rendreListe(sel) {
     return normaliserTexte(option.name).includes(q) ||
       normaliserTexte(option.category_name).includes(q);
   }).slice(0, 100);
-  sel.liste.replaceChildren();
+  sel.listeContenu.replaceChildren();
   if (!optionsSelecteur(sel).length) {
-    sel.liste.appendChild(el("li",
+    sel.listeContenu.appendChild(el("li",
       T("Liste indisponible pour le moment, rouvre le serveur.",
         "List unavailable right now, reopen the server."),
       "selecteur-vide"));
   } else if (!sel.visibles.length) {
-    sel.liste.appendChild(el("li",
+    sel.listeContenu.appendChild(el("li",
       sel.type === "role"
         ? T("Aucun rôle ne correspond.", "No role matches.")
         : T("Aucun salon ne correspond.", "No channel matches."),
@@ -6759,7 +6930,7 @@ function rendreListe(sel) {
       sel.actif = index;
       marquerListe(sel);
     });
-    sel.liste.appendChild(li);
+    sel.listeContenu.appendChild(li);
   });
   document.dispatchEvent(new CustomEvent("bouki:menu-ouvert",
     { detail: sel.cible }));
@@ -6859,10 +7030,14 @@ function initSelecteurs() {
     if (etiquette) {
       sel.recherche.setAttribute("aria-labelledby", etiquette.id);
     }
-    sel.liste = el("ul", null, "selecteur-liste");
+    sel.liste = el("div", null, "selecteur-liste");
     sel.liste.id = cible + "-liste";
-    sel.liste.setAttribute("role", "listbox");
-    if (sel.multiple) sel.liste.setAttribute("aria-multiselectable", "true");
+    sel.listeContenu = el("ul", null, "selecteur-liste-contenu");
+    sel.listeContenu.setAttribute("role", "listbox");
+    if (sel.multiple) {
+      sel.listeContenu.setAttribute("aria-multiselectable", "true");
+    }
+    sel.liste.appendChild(sel.listeContenu);
     sel.liste.hidden = true;
     sel.alerte = el("p", null, "selecteur-alerte");
     sel.alerte.setAttribute("role", "alert");
@@ -8873,7 +9048,8 @@ window.BoukiListes = (() => {
     const champ = racine.querySelector("input[type=hidden]");
     const liste = { racine, champ,
       bouton: racine.querySelector(".liste-bouton"),
-      options: racine.querySelector(".liste-options") };
+      options: racine.querySelector(".liste-options"),
+      contenu: racine.querySelector(".liste-options-contenu") };
     listes.set(champ.id, liste);
     maj(liste);
     liste.bouton.addEventListener("click", () => {
@@ -8940,7 +9116,7 @@ window.BoukiListes = (() => {
       const liste = listes.get(id);
       if (!liste) return;
       const actuelle = liste.champ.value;
-      liste.options.replaceChildren();
+      liste.contenu.replaceChildren();
       for (const { valeur, libelle } of nouvelles) {
         const bouton = document.createElement("button");
         bouton.type = "button";
@@ -8955,7 +9131,7 @@ window.BoukiListes = (() => {
         coche.setAttribute("aria-hidden", "true");
         coche.textContent = "✓";
         bouton.append(texte, coche);
-        liste.options.appendChild(bouton);
+        liste.contenu.appendChild(bouton);
       }
       const garde = nouvelles.some((o) => o.valeur === actuelle);
       choisir(liste, garde ? actuelle
@@ -8977,7 +9153,8 @@ window.BoukiListes = (() => {
 window.BoukiFondu = (() => {
   const SELECTEUR = ".liste-repli, .rail-contenu, " +
     ".onglets-contenu, " +
-    ".selecteur-liste, .liste-options, .panneau-emojis-contenu, " +
+    ".selecteur-liste-contenu, .liste-options-contenu, " +
+    ".panneau-emojis-contenu, " +
     ".selecteur-contenu, .tableau-conteneur, " +
     "#liste-items, #liste-salaires";
   const zones = new Set();
@@ -9046,6 +9223,19 @@ window.BoukiFondu = (() => {
         attributeFilter: ["hidden"] });
     window.addEventListener("resize", () => zones.forEach(maj),
       { passive: true });
+    // Barre de défilement mobile discrète : visible seulement
+    // pendant le défilement, retirée 700 ms après le dernier
+    // geste, le CSS fait le fondu de disparition.
+    const minuteurs = new WeakMap();
+    document.addEventListener("scroll", (e) => {
+      const cible = e.target === document
+        ? document.documentElement : e.target;
+      if (!cible || !cible.classList) return;
+      cible.classList.add("en-defilement");
+      clearTimeout(minuteurs.get(cible));
+      minuteurs.set(cible, setTimeout(
+        () => cible.classList.remove("en-defilement"), 700));
+    }, { passive: true, capture: true });
   });
   return { maj, balayer };
 })();
