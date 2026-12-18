@@ -269,11 +269,11 @@ class TestPagesServies(unittest.IsolatedAsyncioTestCase):
         self.assertNotIn("République du Boukistan", texte)
         self.assertNotIn('class="bento"', texte)
         self.assertLess(len(texte.encode()), 14000)
-        # Sections alternées texte/aperçu, panel mis en avant.
+        # Sections fonctionnalités sans placeholder d'aperçu (Bryan
+        # mettra ses images plus tard), panel mis en avant.
         self.assertEqual(texte.count('class="fonction'), 4)
-        self.assertIn('class="fonction inverse"', texte)
-        self.assertEqual(texte.count('apercu-placeholder'), 4)
-        self.assertIn("Aperçu à venir", texte)
+        self.assertNotIn('apercu-placeholder', texte)
+        self.assertNotIn("Aperçu à venir", texte)
         for titre in ("Banque et salaires", "Boutique du serveur",
                       "Jeux et crime", "À ta façon",
                       "Tout se règle depuis le panel"):
@@ -297,7 +297,8 @@ class TestPagesServies(unittest.IsolatedAsyncioTestCase):
         self.assertIn('id="saisie-commande"', texte)
         self.assertIn('type="search"', texte)
         self.assertIn('id="liste-commandes"', texte)
-        self.assertIn('data-categorie="0"', texte)
+        self.assertIn('class="chip"', texte)
+        self.assertIn('id="mc"', texte)
         self.assertNotIn('class="sim-discord"', texte)
         self.assertNotIn('id="recherche-commande"', texte)
         self.assertNotIn("data-filtre", texte)
@@ -318,10 +319,11 @@ class TestPagesServies(unittest.IsolatedAsyncioTestCase):
         self.assertNotIn("perso-", js)
         self.assertIn("textContent", js)
         self.assertNotRegex(js, r"\.innerHTML\s*=")
-        # Seuls appels réseau publics : état de session et
-        # déconnexion auprès de l'hôte admin, rien d'autre.
-        self.assertEqual(js.count("fetch("), 2)
+        # Seuls appels réseau publics : état de session, déconnexion
+        # auprès de l'hôte admin et détails des commandes (modal).
+        self.assertEqual(js.count("fetch("), 3)
         self.assertIn("/api/session", js)
+        self.assertIn("/commandes.json", js)
         reponse = await self.client.get(
             "/static/public.js",
             headers={"Host": "admin-boukibot.example.com"},
