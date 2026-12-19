@@ -117,7 +117,7 @@ VARIABLES_DEFAUT = [
 # exactement sur ces valeurs n'a jamais été réglé, on le migre vers
 # VARIABLES_DEFAUT. Tout réglage manuel casse la signature et n'est
 # jamais écrasé : un serveur historique réglé à la main (Boukistan)
-# garde ses valeurs, à changer via le dashboard (EQUILIBRAGE.md).
+# garde ses valeurs, à changer via /admin module-regler (EQUILIBRAGE.md).
 _ANCIENNES_VARIABLES = {
     # Ancien modèle à zéro (modules inertes).
     "slut": [{"delay": 0, "min_revenue": 0, "max_revenue": 0, "proba": 0,
@@ -1720,6 +1720,58 @@ class pythonboat_database_handler:
 		return "success", "success"
 
 	#
+	# AJUSTER UN SOLDE (delta cash + banque, création de compte)
+	#
+
+	def ajuster_solde(self, user_id, cash_delta=0, bank_delta=0):
+		"""Ajuste cash et banque d'un membre, en delta, comme la
+		modale solde de l'ancien dashboard (/admin solde-ajuster).
+
+		Compte absent : il est créé (même format que
+		find_index_in_db), donc la commande sert aussi à créer un
+		compte. Un delta qui ferait passer un solde sous zéro est
+		plafonné à zéro (jamais de solde négatif, même préexistant) ;
+		le résultat indique « clamped ». L'appelant tient le verrou
+		de la base du serveur (verrou_base), comme les commandes.
+		Retourne {created, clamped, cash, bank, total}.
+		"""
+		for delta in (cash_delta, bank_delta):
+			if isinstance(delta, bool) or not isinstance(delta, int) \
+					or not -10 ** 12 <= delta <= 10 ** 12:
+				raise ValueError(
+					"L'ajustement doit être un nombre entier, "
+					"positif pour ajouter, négatif pour retirer.")
+		json_content = self._load_json()
+		pseudo = anonymisation.pseudonyme(user_id)
+		user = next(
+			(u for u in json_content["userdata"]
+			 if isinstance(u, dict)
+			 and str(u.get("user_id")) in (pseudo, str(user_id))),
+			None)
+		created = user is None
+		if created:
+			index, new_data = self.find_index_in_db(
+				json_content["userdata"], user_id)
+			if new_data != "none":
+				json_content["userdata"] = new_data
+			user = json_content["userdata"][index]
+		else:
+			user["user_id"] = pseudo  # migration douce au passage
+		clamped = False
+		for cle, delta in (("cash", cash_delta), ("bank", bank_delta)):
+			actuel = user.get(cle)
+			actuel = actuel if isinstance(actuel, int) \
+				and not isinstance(actuel, bool) else 0
+			nouveau = actuel + delta
+			if nouveau < 0:
+				nouveau, clamped = 0, True
+			user[cle] = nouveau
+		self.overwrite_json(json_content)
+		return {"created": created, "clamped": clamped,
+				"cash": user["cash"], "bank": user["bank"],
+				"total": user["cash"] + user["bank"]}
+
+	#
 	# EDIT VARIABLES
 	#
 
@@ -1876,6 +1928,97 @@ class pythonboat_database_handler:
 		self.overwrite_json(json_content)
 
 		return "success", "success"
+
+	#
+	# MODIFIER UN ITEM EXISTANT (/admin item-modifier)
+	#
+
+	# Champs modifiables d'un item, mêmes bornes que la création
+	# (assistant guidé et ancien formulaire du dashboard).
+	_ITEM_TEXTES = {"display_name": (1, 200), "description": (0, 1000),
+					"reply_message": (0, 500), "vendeur": (1, 100)}
+	_ITEM_ENTIERS = {"price": (0, 10 ** 12), "duration": (0, 99999)}
+	_ITEM_STOCKS = ("amount_in_stock", "max_amount")
+	_ITEM_ROLES = ("required_roles", "given_roles", "removed_roles",
+				   "excluded_roles")
+
+	def modifier_item(self, item_name, updates):
+		"""Modifie les champs fournis d'un item existant, sans site.
+
+		Seuls les champs présents dans ``updates`` changent ; les
+		inventaires des membres ne bougent pas. Changer la durée
+		recalcule la date d'expiration comme à la création.
+		Retourne ("success", copie de l'item) ou ("error", code) :
+		« item_introuvable », « aucun_changement » ou
+		« valeur_invalide » (l'appelant traduit en grand public).
+		L'appelant tient le verrou de la base du serveur.
+		"""
+		autorises = (set(self._ITEM_TEXTES) | set(self._ITEM_ENTIERS)
+					 | set(self._ITEM_STOCKS) | set(self._ITEM_ROLES)
+					 | {"maximum_balance", "item_img_url"})
+		if not updates or set(updates) - autorises:
+			return "error", ("aucun_changement" if not updates
+							 else "valeur_invalide")
+		for champ, (mini, maxi) in self._ITEM_TEXTES.items():
+			if champ in updates:
+				valeur = updates[champ]
+				if not isinstance(valeur, str) \
+						or not mini <= len(valeur.strip()) <= maxi:
+					return "error", "valeur_invalide"
+				updates[champ] = valeur.strip()
+		for champ, (mini, maxi) in self._ITEM_ENTIERS.items():
+			if champ in updates:
+				valeur = updates[champ]
+				if isinstance(valeur, bool) \
+						or not isinstance(valeur, int) \
+						or not mini <= valeur <= maxi:
+					return "error", "valeur_invalide"
+		for champ in self._ITEM_STOCKS:
+			if champ in updates:
+				valeur = updates[champ]
+				if valeur != "unlimited" and (
+						isinstance(valeur, bool)
+						or not isinstance(valeur, int)
+						or not 0 <= valeur <= 10 ** 9):
+					return "error", "valeur_invalide"
+		for champ in self._ITEM_ROLES:
+			if champ in updates:
+				valeur = updates[champ]
+				if not isinstance(valeur, list) or not valeur \
+						or len(valeur) > 25 or any(
+							not isinstance(r, str)
+							or (r != "none" and not r.isdigit())
+							for r in valeur):
+					return "error", "valeur_invalide"
+		if "maximum_balance" in updates:
+			valeur = updates["maximum_balance"]
+			if valeur != "none" and (
+					isinstance(valeur, bool)
+					or not isinstance(valeur, int)
+					or not 0 <= valeur <= 10 ** 12):
+				return "error", "valeur_invalide"
+		if "item_img_url" in updates:
+			valeur = updates["item_img_url"]
+			if valeur != "EMPTY" and (
+					not isinstance(valeur, str)
+					or not 1 <= len(valeur.strip()) <= 500
+					or not valeur.strip().startswith("https://")):
+				return "error", "valeur_invalide"
+			updates["item_img_url"] = valeur.strip()
+		json_content = self._load_json()
+		item = next(
+			(i for i in json_content["items"]
+			 if isinstance(i, dict) and i.get("name") == item_name),
+			None)
+		if item is None:
+			return "error", "item_introuvable"
+		item.update(updates)
+		if "duration" in updates:
+			item["expiration_date"] = str(
+				datetime.datetime.now()
+				+ timedelta(days=updates["duration"]))
+		self.overwrite_json(json_content)
+		return "success", dict(item)
 
 	#
 	# REMOVE ITEM AKA DELETE ITEM

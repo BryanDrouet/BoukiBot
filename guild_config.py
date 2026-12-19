@@ -10,8 +10,9 @@ historique). Une ancienne valeur « generique » stockée vaut « normal »,
 une ancienne valeur « rp » est préservée. Le footer reste au nom du
 serveur dans les deux modes.
 
-Un administrateur règle tout avec /config serveur et /config modules,
-ou depuis le dashboard web (admin-boukibot.example.com) si activé.
+Un administrateur règle tout dans Discord, sans site :
+/config serveur (dont le nom personnalisé du serveur), /config vider
+(rôle, salon ou emoji remis à vide), /config modules et /config langue.
 """
 import copy
 import json
@@ -48,7 +49,7 @@ MODULES_DEFAUT = {
 
 # Défauts d'un nouveau serveur : monnaie Pièce 🪙
 # (pluriel automatique), rôles/salons/emojis vides — aux gérants de
-# les compléter dans le dashboard, rien n'est pré-rempli avec les
+# les compléter avec /config serveur, rien n'est pré-rempli avec les
 # valeurs du Boukistan.
 DEFAULTS = {
     "mode": "normal",
@@ -87,6 +88,52 @@ _DEFAUTS_HISTORIQUE = {
     "emoji_worked": emoji_worked,
     "emoji_error": emoji_error,
 }
+
+
+# Champs qu'un administrateur peut remettre à vide avec
+# /config vider : rôles, salons, emojis, nom personnalisé du serveur
+# et pluriel de la monnaie (retour au pluriel automatique). La
+# monnaie elle-même (nom/emoji) garde toujours une valeur.
+# clé stockée -> libellé grand public (français, traduit à l'affichage)
+CHAMPS_VIDABLES = {
+    "role_gerant": "rôle gérant",
+    "role_mafieux": "rôle mafieux",
+    "role_banque": "rôle banque",
+    "role_ping_annonces": "rôle pingé aux annonces",
+    "salon_annonces": "salon d'annonces",
+    "salon_logs": "salon de logs",
+    "salon_posts": "salon des posts",
+    "emoji_worked": "emoji de succès",
+    "emoji_error": "emoji d'erreur",
+    "nom_serveur": "nom personnalisé du serveur",
+    "nom_monnaie_pluriel": "pluriel de la monnaie",
+}
+
+
+def valider_nom_serveur(valeur):
+    """(nom nettoyé, erreur|None) : 0 à 100 caractères.
+
+    Vide = pas de nom personnalisé, le bot affiche le vrai nom du
+    serveur Discord.
+    """
+    if not isinstance(valeur, str):
+        return None, "Écris le nom du serveur en texte."
+    valeur = " ".join(valeur.split())
+    if len(valeur) > 100:
+        return None, "Le nom du serveur doit faire 100 caractères maximum."
+    return valeur, None
+
+
+def vider_champ(guild_id, champ):
+    """Remet un champ de config à vide. Retourne la config à jour.
+
+    La valeur vide est persistée telle quelle : elle ne retombe pas
+    sur un ancien réglage ni, pour le serveur historique, sur ses
+    valeurs par défaut.
+    """
+    if champ not in CHAMPS_VIDABLES:
+        raise ValueError("Choisis un champ dans la liste.")
+    return set_config(guild_id, **{champ: ""})
 
 
 def _est_historique(guild_id):
@@ -235,6 +282,11 @@ def set_config(guild_id, **updates):
         if erreur:
             raise ValueError(erreur)
         updates["langue"] = valeur
+    if "nom_serveur" in updates:
+        valeur, erreur = valider_nom_serveur(updates["nom_serveur"])
+        if erreur:
+            raise ValueError(erreur)
+        updates["nom_serveur"] = valeur
     monnaie_updates, erreur = valider_monnaie(
         nom=updates.get("nom_monnaie"), emoji=updates.get("monnaie"),
         pluriel=updates.get("nom_monnaie_pluriel"))

@@ -10,10 +10,11 @@ from discord.ext.commands import AutoShardedBot
 from babel.dates import format_datetime
 from datetime import datetime
 from config import *
-from announces import handle_command
+from announces import handle_command, publier_annonce_libre
 from guild_config import (get_config, set_config, module_actif,
                           pluriel_monnaie, valider_monnaie, valider_mode,
-                          nom_role_canonique)
+                          nom_role_canonique, CHAMPS_VIDABLES,
+                          vider_champ)
 from presence_config import (charger_textes as charger_textes_presence,
                              enregistrer_textes as enregistrer_textes_presence,
                              est_serveur_historique)
@@ -3964,6 +3965,26 @@ async def slash_list_roles(interaction: discord.Interaction,
 
 # --- /annonce (gérants) ----------------------------------------------------
 
+async def _cfg_gerant_ou_refus(interaction):
+    """Config du serveur si l'auteur peut gérer, sinon refus éphémère.
+
+    Même périmètre que l'ancien dashboard : administrateur,
+    « Gérer le serveur » ou rôle gérant configuré (voir
+    apercu.peut_gerer). Retourne None après le refus.
+    """
+    cfg = _contexte_interaction(interaction)
+    if interaction.guild is None or not apercu_demo.peut_gerer(
+            interaction.user, cfg):
+        await interaction.response.send_message(
+            embed=embed_erreur(_t(
+                "Cette commande est réservée aux administrateurs "
+                "et gérants du serveur.",
+                cle="core.apercu.admin_requis")),
+            ephemeral=True)
+        return None
+    return cfg
+
+
 @groupe_annonce.command(name="depart", description="📣 Annoncer le départ temporaire du bot (gérants)")
 async def slash_start(interaction: discord.Interaction):
     await _slash(interaction, "start")
@@ -3982,6 +4003,52 @@ async def slash_maintenance(interaction: discord.Interaction):
 @groupe_annonce.command(name="arret", description="📣 Publier l'annonce d'arrêt temporaire (gérants)")
 async def slash_post(interaction: discord.Interaction):
     await _slash(interaction, "post")
+
+
+@groupe_annonce.command(
+    name="libre",
+    description="📣 Publier une annonce libre, titre et message au choix (gérants)")
+@app_commands.describe(titre="Titre de l'annonce",
+                       message="Message de l'annonce")
+async def slash_annonce_libre(
+        interaction: discord.Interaction,
+        titre: app_commands.Range[str, 1, 256],
+        message: app_commands.Range[str, 1, 4000]):
+    """Annonce titre + message personnalisés, sans site.
+
+    Publiée dans le salon d'annonces configuré, avec le ping du
+    rôle configuré s'il y en a un ; confirmation éphémère.
+    """
+    cfg = await _cfg_gerant_ou_refus(interaction)
+    if cfg is None:
+        return
+    publie, resultat = await publier_annonce_libre(
+        cfg, bot, logger, titre, message)
+    if not publie:
+        textes = {
+            "titre": _t("Le titre doit faire entre 1 et 256 caractères.",
+                        cle="core.annonce_titre_invalide"),
+            "message": _t(
+                "Le message doit faire entre 1 et 4 000 caractères.",
+                cle="core.annonce_message_invalide"),
+            "salon_absent": _t(
+                "Aucun salon d'annonces n'est réglé : choisis-le "
+                "avec `/config serveur`, puis réessaie.",
+                cle="core.annonce_salon_absent"),
+            "envoi_refuse": _t(
+                "Discord a refusé l'envoi : vérifie que je peux "
+                "écrire dans le salon d'annonces.",
+                cle="core.annonce_envoi_refuse"),
+        }
+        await interaction.response.send_message(
+            embed=embed_erreur(textes.get(resultat, textes["envoi_refuse"])),
+            ephemeral=True)
+        return
+    await interaction.response.send_message(
+        "✅ " + _t("Annonce publiée dans {salon}.",
+                   cle="core.annonce_libre_ok",
+                   salon=f"<#{resultat}>"),
+        ephemeral=True)
 
 
 # --- /admin (gérants) ------------------------------------------------------
@@ -4008,6 +4075,50 @@ async def slash_remove_money(interaction: discord.Interaction, membre: discord.M
 @app_commands.describe(role="Rôle concerné", montant="Montant à retirer à chacun")
 async def slash_remove_money_role(interaction: discord.Interaction, role: discord.Role, montant: int):
     await _slash(interaction, "remove-money-role", [f"<@&{role.id}>", montant])
+
+
+@groupe_admin.command(
+    name="solde-ajuster",
+    description="🛡️ Ajuster le cash et la banque d'un membre (gérants)")
+@app_commands.describe(
+    membre=MEMBRE,
+    cash="Ajustement du cash : positif pour ajouter, négatif pour retirer",
+    banque="Ajustement de la banque : positif pour ajouter, négatif pour retirer")
+async def slash_solde_ajuster(
+        interaction: discord.Interaction, membre: discord.Member,
+        cash: app_commands.Range[int, -1000000000000, 1000000000000] = 0,
+        banque: app_commands.Range[int, -1000000000000, 1000000000000] = 0):
+    """Delta cash + banque en une fois, sans site.
+
+    Même comportement que la modale solde de l'ancien dashboard :
+    compte créé s'il n'existe pas encore, solde jamais sous zéro.
+    Réponse éphémère, pseudo Discord global du membre.
+    """
+    cfg = await _cfg_gerant_ou_refus(interaction)
+    if cfg is None:
+        return
+    database.set_current_guild(interaction.guild.id)
+    database.set_current_currency(cfg)
+    async with db_handler.verrou_base():
+        resultat = await asyncio.to_thread(
+            db_handler.ajuster_solde, membre.id, cash, banque)
+    lignes = []
+    if resultat["created"]:
+        lignes.append(_t("Compte créé pour **{membre}**.",
+                         cle="core.solde_compte_cree",
+                         membre=pseudo_discord(membre)))
+    lignes.append(_t(
+        "Solde de **{membre}** : cash {cash}, banque {banque}, "
+        "total {total}.", cle="core.solde_ajuste",
+        membre=pseudo_discord(membre),
+        cash=montant(resultat["cash"]), banque=montant(resultat["bank"]),
+        total=montant(resultat["total"])))
+    if resultat["clamped"]:
+        lignes.append(_t(
+            "Un solde ne peut pas passer sous zéro : il a été "
+            "ramené à zéro.", cle="core.solde_plafonne"))
+    await interaction.response.send_message(
+        "✅ " + "\n".join(lignes), ephemeral=True)
 
 
 @groupe_admin.command(name="module-voir", description="🛡️ Afficher les réglages d'un module d'activité")
@@ -4070,6 +4181,148 @@ async def slash_create_item(interaction: discord.Interaction):
 @app_commands.autocomplete(item=_autocomplete_item)
 async def slash_delete_item(interaction: discord.Interaction, item: str):
     await _slash(interaction, "delete-item", [item])
+
+
+def _roles_item_saisis(texte, guild):
+    """IDs des rôles saisis pour un item, ou None si invalide.
+
+    Mentions de rôles ou IDs séparés par des espaces ; « aucun »
+    (ou « none ») vide la liste. Chaque rôle doit exister sur le
+    serveur, comme dans l'ancien formulaire du dashboard.
+    """
+    import re
+    texte = (texte or "").strip()
+    if texte.lower() in ("aucun", "none"):
+        return ["none"]
+    ids = re.findall(r"<@&(\d{5,20})>|(?<!\d)(\d{5,20})(?!\d)", texte)
+    ids = [mention or brut for mention, brut in ids]
+    if not ids or len(ids) > 25:
+        return None
+    roles_serveur = {str(role.id) for role in guild.roles}
+    if any(identifiant not in roles_serveur for identifiant in ids):
+        return None
+    return ids
+
+
+@groupe_admin.command(
+    name="item-modifier",
+    description="🛡️ Modifier un item existant (gérants)")
+@app_commands.describe(
+    item=ITEM,
+    nom_affichage="Nouveau nom affiché de l'item",
+    prix="Nouveau prix de l'item",
+    description="Nouvelle description de l'item",
+    duree_jours="Nouvelle durée de vente, en jours",
+    stock="Nouveau stock (-1 = illimité)",
+    max_par_membre="Quantité maximum par membre (-1 = illimité)",
+    solde_max="Solde maximum pour acheter (-1 = aucun)",
+    message_achat="Message affiché après l'achat",
+    image_url="Image de l'item (lien https, ou « aucune »)",
+    vendeur="Membre vendeur de l'item",
+    retirer_vendeur="Retirer le vendeur de l'item",
+    roles_requis="Rôles requis : mentions séparées par un espace, ou « aucun »",
+    roles_donnes="Rôles donnés à l'achat : mentions séparées par un espace, ou « aucun »",
+    roles_retires="Rôles retirés à l'achat : mentions séparées par un espace, ou « aucun »",
+    roles_exclus="Rôles exclus : mentions séparées par un espace, ou « aucun »")
+@app_commands.autocomplete(item=_autocomplete_item)
+async def slash_item_modifier(
+        interaction: discord.Interaction, item: str,
+        nom_affichage: app_commands.Range[str, 1, 200] = None,
+        prix: app_commands.Range[int, 0, 1000000000000] = None,
+        description: app_commands.Range[str, 0, 1000] = None,
+        duree_jours: app_commands.Range[int, 0, 99999] = None,
+        stock: app_commands.Range[int, -1, 1000000000] = None,
+        max_par_membre: app_commands.Range[int, -1, 1000000000] = None,
+        solde_max: app_commands.Range[int, -1, 1000000000000] = None,
+        message_achat: app_commands.Range[str, 0, 500] = None,
+        image_url: str = None,
+        vendeur: discord.Member = None,
+        retirer_vendeur: bool = False,
+        roles_requis: str = None,
+        roles_donnes: str = None,
+        roles_retires: str = None,
+        roles_exclus: str = None):
+    """Édite un item existant, sans site : seuls les champs
+    précisés changent, les inventaires des membres ne bougent pas.
+    """
+    cfg = await _cfg_gerant_ou_refus(interaction)
+    if cfg is None:
+        return
+    updates = {}
+    if nom_affichage is not None:
+        updates["display_name"] = nom_affichage
+    if prix is not None:
+        updates["price"] = prix
+    if description is not None:
+        updates["description"] = description
+    if duree_jours is not None:
+        updates["duration"] = duree_jours
+    if stock is not None:
+        updates["amount_in_stock"] = "unlimited" if stock < 0 else stock
+    if max_par_membre is not None:
+        updates["max_amount"] = ("unlimited" if max_par_membre < 0
+                                 else max_par_membre)
+    if solde_max is not None:
+        updates["maximum_balance"] = "none" if solde_max < 0 else solde_max
+    if message_achat is not None:
+        updates["reply_message"] = message_achat
+    if image_url is not None:
+        updates["item_img_url"] = ("EMPTY" if image_url.strip().lower()
+                                   in ("aucune", "none")
+                                   else image_url.strip())
+    if retirer_vendeur:
+        updates["vendeur"] = "none"
+    elif vendeur is not None:
+        updates["vendeur"] = vendeur.mention
+    for champ, texte in (("required_roles", roles_requis),
+                         ("given_roles", roles_donnes),
+                         ("removed_roles", roles_retires),
+                         ("excluded_roles", roles_exclus)):
+        if texte is None:
+            continue
+        roles = _roles_item_saisis(texte, interaction.guild)
+        if roles is None:
+            await interaction.response.send_message(
+                embed=embed_erreur(_t(
+                    "Un des rôles choisis n'existe pas sur ce "
+                    "serveur, vérifie-le puis réessaie.",
+                    cle="core.item_roles_invalides")),
+                ephemeral=True)
+            return
+        updates[champ] = roles
+    if not updates:
+        await interaction.response.send_message(
+            embed=embed_erreur(_t(
+                "Précise au moins un élément à modifier.",
+                cle="core.item_aucun_changement")),
+            ephemeral=True)
+        return
+    database.set_current_guild(interaction.guild.id)
+    database.set_current_currency(cfg)
+    async with db_handler.verrou_base():
+        statut, resultat = await asyncio.to_thread(
+            db_handler.modifier_item, item, updates)
+    if statut == "error":
+        textes = {
+            "item_introuvable": _t(
+                "Cet item n'existe plus dans la boutique. Vérifie "
+                "son nom court avec `/boutique catalogue`.",
+                cle="core.item_introuvable"),
+            "aucun_changement": _t(
+                "Précise au moins un élément à modifier.",
+                cle="core.item_aucun_changement"),
+        }
+        await interaction.response.send_message(
+            embed=embed_erreur(textes.get(resultat, _t(
+                "Une des valeurs n'est pas acceptée, vérifie-la "
+                "puis réessaie.", cle="core.item_valeur_invalide"))),
+            ephemeral=True)
+        return
+    await interaction.response.send_message(
+        "✅ " + _t("Item **{item}** mis à jour.",
+                   cle="core.item_modifie",
+                   item=resultat.get("display_name") or item),
+        ephemeral=True)
 
 
 @groupe_admin.command(name="item-attribuer", description="🛡️ Attribuer un item à un membre, sans l'acheter (gérants)")
@@ -4161,8 +4414,8 @@ async def on_guild_join(guild):
                 "• `/config personnaliser` — le nom, la photo et la "
                 "description du bot sur **votre** serveur uniquement\n\n"
                 "Par défaut : monnaie Pièce 🪙. Rôles, "
-                "salons et emojis sont vides : complète-les dans le "
-                "dashboard ou via `/config serveur` pour débloquer les "
+                "salons et emojis sont vides : complète-les avec "
+                "`/config serveur` pour débloquer les "
                 "commandes réservées."
             ),
             miniature=True)
@@ -4193,6 +4446,7 @@ async def on_guild_remove(guild):
     name="serveur",
     description="⚙️ Monnaie, salons et rôles du bot sur ce serveur (administrateurs)")
 @app_commands.describe(
+    nom_serveur="Nom personnalisé du serveur affiché par le bot",
     nom_monnaie="Nom de la monnaie du serveur (ex. Pièce, Crédit…)",
     emoji_monnaie="Emoji unicode (🪙) ou personnalisé (<:Piece:id>)",
     pluriel_monnaie="Pluriel de la monnaie si différent du nom + s",
@@ -4214,6 +4468,7 @@ async def on_guild_remove(guild):
     app_commands.Choice(name="RP (serveur uniquement)", value="rp"),
 ])
 async def slash_setup(interaction: discord.Interaction,
+                      nom_serveur: app_commands.Range[str, 1, 100] = None,
                       nom_monnaie: str = None,
                       emoji_monnaie: str = None,
                       pluriel_monnaie: str = None,
@@ -4270,7 +4525,10 @@ async def slash_setup(interaction: discord.Interaction,
     try:
         cfg = set_config(
             interaction.guild.id,
-            nom_serveur=interaction.guild.name,
+            # Nom personnalisé seulement s'il est précisé : sans lui,
+            # le réglage actuel est gardé (jamais écrasé par le nom
+            # Discord). /config vider le retire.
+            nom_serveur=nom_serveur,
             salon_annonces=salon_annonces.id if salon_annonces else None,
             salon_logs=salon_logs.id if salon_logs else None,
             salon_posts=salon_posts.id if salon_posts else None,
@@ -4298,6 +4556,10 @@ async def slash_setup(interaction: discord.Interaction,
                     "`/config personnaliser` pour donner au bot le nom et "
                     "la photo de ton serveur.",
         miniature=True)
+    embed.add_field(
+        name=_t("Nom du serveur"),
+        value=cfg.get("nom_serveur") or interaction.guild.name,
+        inline=True)
     embed.add_field(
         name=_t("Langue"),
         value=(f"{LANGUES[cfg['langue']][0]} (`{cfg['langue']}`)"
@@ -4347,6 +4609,39 @@ async def slash_setup(interaction: discord.Interaction,
 
 
 @groupe_config.command(
+    name="vider",
+    description="⚙️ Vider un champ de configuration (administrateurs)")
+@app_commands.describe(champ="Champ à vider")
+@app_commands.choices(champ=[
+    app_commands.Choice(name=libelle, value=cle)
+    for cle, libelle in CHAMPS_VIDABLES.items()])
+async def slash_config_vider(interaction: discord.Interaction,
+                             champ: app_commands.Choice[str]):
+    """Remet un rôle, un salon ou un emoji à vide, sans site.
+
+    La valeur vide est enregistrée : l'ancien réglage ne revient
+    pas. Pour le nom personnalisé du serveur, le bot réaffiche le
+    vrai nom Discord ; pour le pluriel, retour au pluriel automatique.
+    """
+    _contexte_interaction(interaction)
+    if interaction.guild is None or not interaction.user.guild_permissions.administrator:
+        await interaction.response.send_message(
+            f"{emoji_error}  " + _t(
+                "Seul un administrateur du serveur peut configurer le bot.",
+                cle="core.admin_uniquement"),
+            ephemeral=True)
+        return
+    cfg = vider_champ(interaction.guild.id, champ.value)
+    set_contexte_serveur(cfg, interaction.guild.name,
+                         locale=getattr(interaction, "locale", None))
+    await interaction.response.send_message(
+        "✅ " + _t("Le champ **{champ}** est maintenant vide.",
+                   cle="core.config_champ_vide",
+                   champ=_t(CHAMPS_VIDABLES[champ.value])),
+        ephemeral=True)
+
+
+@groupe_config.command(
     name="modules",
     description="⚙️ Activer ou désactiver un module sur ce serveur (administrateurs)")
 @app_commands.describe(
@@ -4369,7 +4664,6 @@ async def slash_config_modules(interaction: discord.Interaction,
             ephemeral=True)
         return
     cfg = set_config(interaction.guild.id,
-                     nom_serveur=interaction.guild.name,
                      modules={module.value: actif})
     set_contexte_serveur(cfg, interaction.guild.name,
                          locale=getattr(interaction, "locale", None))
@@ -4416,7 +4710,6 @@ async def slash_config_langue(
     if langue is not None:
         try:
             cfg = set_config(interaction.guild.id,
-                             nom_serveur=interaction.guild.name,
                              langue=langue.value)
         except ValueError as erreur_config:
             await interaction.response.send_message(
@@ -4513,13 +4806,13 @@ async def slash_config_presence(
         description = ("Rotation personnalisée active (prise en compte "
                        "au prochain changement de statut) :\n" + lignes +
                        "\n\nPlaceholders : `{serveurs}`, `{monnaie}`. "
-                       "Édition complète aussi dans le dashboard, "
-                       "onglet Présence.")
+                       "Ajoute un texte avec `/config presence texte:…`, "
+                       "retire-en un avec `supprimer_numero`, ou reviens "
+                       "au défaut avec `reinitialiser`.")
     else:
         description = ("Rotation par défaut active. Ajoute un texte avec "
                        "`/config presence texte:…` ({serveurs} et "
-                       "{monnaie} acceptés), ou édite la liste complète "
-                       "dans le dashboard, onglet Présence.")
+                       "{monnaie} acceptés).")
     embed = creer_embed(
         "staff", titre="Présence (« joue à ») du bot",
         description=description, miniature=True)
