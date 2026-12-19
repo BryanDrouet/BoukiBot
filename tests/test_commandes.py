@@ -7,6 +7,9 @@ niveau, 50 endpoints. + /statuts (panel statut)
 + /admin apercu (démonstration générique, gérants) = 53 endpoints.
 + /serveur choisir (serveur MP, mode normal/RP) = 20 de premier
 niveau, 54 endpoints.
++ bot sans site (19 décembre 2026) : /annonce libre,
+/admin solde-ajuster, /admin item-modifier, /config vider
+= 58 endpoints.
 L'inventaire ne doit pas bouger sans le vouloir.
 """
 import ast
@@ -22,14 +25,15 @@ DIRECTES = {
 
 GROUPES = {
     'admin': {'apercu', 'argent-ajouter', 'argent-retirer', 'argent-role',
-              'classement', 'item-attribuer', 'item-creer', 'item-retirer',
-              'item-supprimer', 'module-regler', 'module-voir', 'monnaie',
-              'salaire-role-ajouter', 'salaire-role-retirer',
+              'classement', 'item-attribuer', 'item-creer', 'item-modifier',
+              'item-retirer', 'item-supprimer', 'module-regler', 'module-voir', 'monnaie',
+              'salaire-role-ajouter', 'salaire-role-retirer', 'solde-ajuster',
               'salaires-distribuer', 'salaires-reset'},
-    'annonce': {'arret', 'depart', 'maintenance', 'retour'},
+    'annonce': {'arret', 'depart', 'libre', 'maintenance', 'retour'},
     'banque': {'deposer', 'donner', 'retirer', 'solde', 'stats'},
     'boutique': {'acheter', 'catalogue', 'donner', 'inventaire', 'utiliser'},
-    'config': {'langue', 'modules', 'personnaliser', 'presence', 'serveur'},
+    'config': {'langue', 'modules', 'personnaliser', 'presence', 'serveur',
+               'vider'},
     'donnees': {'exporter', 'supprimer'},
     'post': {'modifier', 'publier', 'supprimer'},
     'salaire': {'recolter', 'roles'},
@@ -86,11 +90,11 @@ class TestInventaire(unittest.TestCase):
         _, groupes = commandes_declarees()
         self.assertEqual(groupes, GROUPES)
 
-    def test_20_top_level_54_endpoints(self):
+    def test_20_top_level_58_endpoints(self):
         directes, groupes = commandes_declarees()
         self.assertEqual(len(directes) + len(groupes), 20)
         endpoints = len(directes) + sum(len(v) for v in groupes.values())
-        self.assertEqual(endpoints, 54)
+        self.assertEqual(endpoints, 58)
 
 
 if __name__ == "__main__":

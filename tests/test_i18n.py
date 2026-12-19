@@ -242,9 +242,11 @@ class TestPresentation(BaseCatalogues):
         categorie = p.embed_aide("economie",
                                  cfg={"mode": "rp", "langue": "en"})
         self.assertIn("your balance", categorie.fields[0].value)
-        # L'entrée /config langue est dans l'aide staff.
+        # L'entrée /config langue est dans l'aide staff (découpée en
+        # plusieurs champs si elle dépasse la limite Discord).
         staff = p.embed_aide("staff", cfg={"mode": "rp"})
-        self.assertIn("/config langue", staff.fields[0].value)
+        self.assertIn("/config langue",
+                      "\n".join(champ.value for champ in staff.fields))
 
 
 class TestTranslator(BaseCatalogues):

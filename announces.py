@@ -1,7 +1,10 @@
-"""Annonces staff de BoukiBot : départ, retour, maintenance.
+"""Annonces staff de BoukiBot : départ, retour, maintenance, libre.
 
 Même logique qu'avant (rôle gérant requis, salon d'annonces et ping
 configurés par serveur via /config serveur), présentation harmonisée.
+L'annonce libre (/annonce libre) reprend le titre + message
+personnalisés de l'ancien onglet Annonce du dashboard : tout se fait
+dans Discord, sans site.
 """
 import discord
 
@@ -35,15 +38,28 @@ async def handle_command(command, user, username, user_pfp, staff_request,
 
 
 async def _annoncer(cfg, bot, logger, embed, journal):
-    """Publie l'annonce dans le salon configuré, avec le ping du rôle."""
-    channel = bot.get_channel(cfg["salon_annonces"])
+    """Publie l'annonce dans le salon configuré, avec le ping du rôle.
+
+    Sans rôle pingé configuré, aucun ping n'est envoyé (jamais de
+    mention cassée « <@&> »). Le texte de l'embed ne peut pinger
+    personne : seul le rôle configuré est mentionné, à part.
+    """
+    def _salon(valeur):
+        # ID stocké en int (slash) ou en chaîne (dashboard) : les deux.
+        texte = str(valeur or "").strip()
+        return bot.get_channel(int(texte)) if texte.isdigit() else None
+
+    channel = _salon(cfg.get("salon_annonces"))
     if channel is None:
         logger.info("Salon d'annonces introuvable pour ce serveur (voir /config serveur).")
         return False
-    await channel.send(f"-# <@&{cfg['role_ping_annonces']}>")
-    await channel.send(embed=embed)
+    role_ping = str(cfg.get("role_ping_annonces") or "").strip()
+    if role_ping:
+        await channel.send(f"-# <@&{role_ping}>")
+    await channel.send(embed=embed,
+                       allowed_mentions=discord.AllowedMentions.none())
     logger.info(journal)
-    log = bot.get_channel(cfg["salon_logs"])
+    log = _salon(cfg.get("salon_logs"))
     if log is not None:
         await publier_log(bot, log,
                           [creer_embed("info", titre="📣 Annonce",
@@ -51,6 +67,54 @@ async def _annoncer(cfg, bot, logger, embed, journal):
                           "Annonce", journal,
                           journaliser=logger.info)
     return True
+
+
+# Limites de l'annonce libre : mêmes bornes que l'ancien formulaire
+# du dashboard (titre d'embed Discord : 256 ; message : 4 000).
+TITRE_ANNONCE_MAX = 256
+MESSAGE_ANNONCE_MAX = 4000
+
+
+def valider_annonce_libre(titre, message):
+    """(titre, message, code_erreur|None), textes nettoyés.
+
+    Codes : « titre » ou « message » — l'appelant les traduit en
+    langage grand public dans la langue du serveur.
+    """
+    titre = titre.strip() if isinstance(titre, str) else ""
+    message = message.strip() if isinstance(message, str) else ""
+    if not 1 <= len(titre) <= TITRE_ANNONCE_MAX:
+        return None, None, "titre"
+    if not 1 <= len(message) <= MESSAGE_ANNONCE_MAX:
+        return None, None, "message"
+    return titre, message, None
+
+
+async def publier_annonce_libre(cfg, bot, logger, titre, message):
+    """Publie une annonce libre dans le salon d'annonces du serveur.
+
+    Retourne (True, salon_id) ou (False, code_erreur) avec les codes
+    « titre », « message », « salon_absent », « envoi_refuse ».
+    La permission (gérant/admin) est vérifiée par l'appelant, comme
+    pour l'ancien dashboard.
+    """
+    titre, message, erreur = valider_annonce_libre(titre, message)
+    if erreur:
+        return False, erreur
+    salon_id = str(cfg.get("salon_annonces") or "").strip()
+    if not salon_id:
+        return False, "salon_absent"
+    if salon_id.isdigit():
+        cfg = dict(cfg, salon_annonces=int(salon_id))
+    embed = creer_embed("annonce", titre=titre, description=message)
+    try:
+        publie = await _annoncer(cfg, bot, logger, embed,
+                                 "Annonce libre publiée.")
+    except discord.HTTPException:
+        return False, "envoi_refuse"
+    if not publie:
+        return False, "salon_absent"
+    return True, salon_id
 
 
 async def handle_start(user, username, user_pfp, staff_request, channel,

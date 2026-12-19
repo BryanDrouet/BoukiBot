@@ -11,7 +11,7 @@
 ```bash
 git clone https://github.com/BryanDrouet/BoukiBot.git
 cd BoukiBot
-cp .env.example .env   # renseigne BOT_TOKEN et les secrets
+cp .env.example .env   # renseigne BOT_TOKEN (seul obligatoire)
 docker compose up -d --build
 docker compose logs -f
 ```
@@ -35,8 +35,18 @@ Remplace `CLIENT_ID` par l'ID de ton application :
 https://discord.com/oauth2/authorize?client_id=CLIENT_ID&permissions=309506165824&integration_type=0&scope=bot+applications.commands
 ```
 
-Puis, sur chaque serveur, un administrateur lance `/setup` et règle la
-monnaie, les modules et la langue (`/config langue`).
+Puis, sur chaque serveur, un administrateur lance `/config serveur`
+(nom personnalisé du serveur, monnaie, salons, rôles, emojis, mode),
+`/config modules` et `/config langue`. `/config vider` remet un
+rôle, un salon ou un emoji à vide.
+
+## Gérer sans site
+
+Aucun site n'est requis : ne renseigne pas les variables du
+dashboard, le serveur web ne démarre pas. Toute la gestion se fait
+en slash commands : `/config …`, `/admin …` (dont
+`/admin solde-ajuster` et `/admin item-modifier`) et
+`/annonce libre` (titre + message personnalisés).
 
 ## Site public et dashboard (optionnel)
 

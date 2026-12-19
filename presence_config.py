@@ -3,7 +3,7 @@
 Limite Discord : la présence est globale au compte du bot, pas par
 serveur. Il n'existe donc qu'une seule liste de textes pour tout le
 bot ; seuls les gérants/administrateurs du serveur historique
-(GUILD_ID) peuvent la modifier, via /config presence ou le dashboard.
+(GUILD_ID) peuvent la modifier, via /config presence.
 
 La liste vit dans database/presence.json (volume persistant), donc
 elle survit aux redéploiements sans variable d'environnement. Vide ou

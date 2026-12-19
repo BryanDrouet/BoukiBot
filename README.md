@@ -1,8 +1,8 @@
 # BoukiBot
 
 Bot d'économie Discord multi-serveurs : banque, salaires, boutique,
-blackjack, roulette, crime, classement — en slash commands, avec un
-dashboard web pour les gérants.
+blackjack, roulette, crime, classement — en slash commands,
+100 % gérable sans site (dashboard web optionnel pour les gérants).
 
 > 🌐 **Site officiel : [boukibot.bryan.ovh](https://boukibot.bryan.ovh)** —
 > présentation, commandes et statut du bot.
@@ -24,13 +24,28 @@ dashboard web pour les gérants.
 
 Créé au Boukistan.
 
+## Gérer sans site
+
+Tout se gère depuis Discord, sans site ni dashboard : installation
+avec le seul `BOT_TOKEN`, puis `/config serveur` (nom personnalisé
+du serveur, monnaie, salons, rôles, emojis, mode), `/config vider`
+(remettre un rôle, un salon ou un emoji à vide), `/config modules`,
+`/config langue`, `/config personnaliser`, `/admin` (argent,
+`/admin solde-ajuster` en delta cash + banque avec création de
+compte, `/admin item-modifier` pour éditer un item, salaires,
+modules d'activité) et `/annonce libre` (titre + message
+personnalisés). Sans les variables du dashboard, le serveur web ne
+démarre pas et le bot fonctionne normalement.
+
 ## Démarrage rapide
 
 Voir [docs/installation-auto-hebergement.md](docs/installation-auto-hebergement.md)
 et [docs/variables-environnement.md](docs/variables-environnement.md).
 
 En résumé : crée une application Discord, copie `.env.example` vers
-`.env`, renseigne ton `BOT_TOKEN`, puis `docker compose up -d --build`.
+`.env`, renseigne ton `BOT_TOKEN` (seule variable obligatoire, sans
+site), puis `docker compose up -d --build`. Invite ensuite le bot et
+lance `/config serveur` sur ton serveur.
 
 ## Contribuer
 
