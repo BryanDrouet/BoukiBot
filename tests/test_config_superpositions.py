@@ -82,8 +82,7 @@ class TestPanneauEmojis(unittest.TestCase):
 
 class TestScrollsEtMenus(unittest.TestCase):
     def test_scrolls_non_piegeants(self):
-        self.assertIn("html, #liste-items, #liste-salaires, "
-                      ".tableau-conteneur {\n  "
+        self.assertIn("html, .tableau-contenu, .modale-contenu {\n  "
                       "overscroll-behavior:auto; }", d._CSS)
         self.assertIn("overscroll-behavior-x:contain; "
                       "overscroll-behavior-y:auto;", d._CSS)

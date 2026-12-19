@@ -43,7 +43,7 @@ class TestLatenceInteractive(unittest.TestCase):
         self.assertIn("requestAnimationFrame", js)
         # Scroll fluide uniformisé, coupé en reduced-motion.
         self.assertIn("scroll-behavior:smooth", css)
-        self.assertIn("#liste-items, #liste-salaires { scroll-behavior:auto; }",
+        self.assertIn(".tableau-contenu, .modale-contenu, .selecteur-liste-contenu,",
                       dashboard._CSS_BASE)
 
     def test_page_statut_charge_le_js(self):

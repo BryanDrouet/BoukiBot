@@ -7,11 +7,10 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 import dashboard as d
 
-ZONES = ("textarea", ".tableau-conteneur",
+ZONES = ("textarea", ".tableau-contenu", ".modale-contenu",
          ".selecteur-liste-contenu", ".liste-options-contenu",
          ".panneau-emojis-contenu", ".bouton-info-panneau",
          ".modale-confirmation", ".modale-c",
-         "#liste-items", "#liste-salaires",
          ".liste-repli", ".onglets-contenu", ".rail-contenu")
 
 

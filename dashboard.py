@@ -391,13 +391,55 @@ _TEXTES_WEB = {
     "web.config.module_jeux": ("Jeux", "Games"),
     "web.config.enregistrer": ("Enregistrer la configuration",
                                "Save configuration"),
+    "web.admin.ajouter_solde": ('Ajouter un solde', 'Add a balance'),
+    "web.admin.solde_aide": ("L'argent d'un membre : cash + banque.", "A member's money: cash + bank."),
+    "web.admin.aide_user_id": ('Le membre concerné, ou colle son ID Discord.', 'The member concerned, or paste their Discord ID.'),
+    "web.admin.aide_delta_cash": ('En cash, négatif pour retirer.', 'Cash, negative to remove.'),
+    "web.admin.aide_delta_banque": ('En banque, négatif pour retirer.', 'Bank, negative to remove.'),
+    "web.admin.classement_aide": ('Les 10 plus grosses fortunes du serveur.', "The server's 10 biggest fortunes."),
+    "web.admin.aide_item_nom": ('Le nom court tapé dans les commandes.', 'The short name typed in commands.'),
+    "web.admin.aide_item_affichage": ('Le nom montré aux membres.', 'The name shown to members.'),
+    "web.admin.aide_prix": ('Le prix payé par le membre.', 'The price paid by the member.'),
+    "web.admin.aide_item_description": ('Une phrase montrée dans la boutique.', 'One sentence shown in the shop.'),
+    "web.admin.aide_stock": ('Vide = stock illimité.', 'Empty = unlimited stock.'),
+    "web.admin.aide_quantite_max": ('Vide = pas de limite par membre.', 'Empty = no limit per member.'),
+    "web.admin.aide_roles_requis": ('Le membre doit déjà avoir ces rôles.', 'The member must already have these roles.'),
+    "web.admin.aide_roles_donnes": ("Rôles donnés quand l'item est acheté.", 'Roles given when the item is bought.'),
+    "web.admin.aide_roles_retires": ("Rôles retirés quand l'item est acheté.", 'Roles removed when the item is bought.'),
+    "web.admin.aide_roles_exclus": ('Avec ces rôles, achat impossible.', 'With these roles, buying is impossible.'),
+    "web.admin.aide_salaire_role": ('Les membres avec ce rôle touchent le salaire.', 'Members with this role get the salary.'),
+    "web.admin.aide_salaire_montant": ('Montant versé à chaque période.', 'Amount paid each period.'),
+    "web.admin.aide_annonce_titre": ("Le titre en haut de l'annonce.", 'The title at the top of the announcement.'),
+    "web.admin.aide_annonce_message": ('Le texte envoyé aux membres.', 'The text sent to members.'),
+    "web.admin.aide_mes_donnees_serveur": ('Le serveur de tes données à exporter ou supprimer.', 'The server of your data to export or delete.'),
+    "web.admin.aide_confirmation_saisie": ('Tape SUPPRIMER pour confirmer.', 'Type SUPPRIMER to confirm.'),
+    "web.config.aide_langue": ('La langue des réponses du bot sur ce serveur.', "The bot's reply language on this server."),
+    "web.config.aide_nom_serveur": ('Le nom affiché dans les réponses du bot.', "The name shown in the bot's replies."),
+    "web.config.aide_nom_monnaie": ("Le nom de l'argent de ton serveur.", "The name of your server's money."),
+    "web.config.aide_pluriel_monnaie": ('Vide = nom de la monnaie + s.', 'Empty = currency name + s.'),
+    "web.config.aide_emoji_monnaie": ("L'emoji affiché à côté des montants.", 'The emoji shown next to amounts.'),
+    "web.config.aide_role_gerant": ('Ce rôle peut gérer le bot sur ce serveur.', 'This role can manage the bot on this server.'),
+    "web.config.aide_role_mafieux": ('Le rôle lié aux activités mafieuses.', 'The role tied to mafia activities.'),
+    "web.config.aide_role_banque": ('Le rôle lié à la banque du serveur.', 'The role tied to the server bank.'),
+    "web.config.aide_role_ping": ('Ce rôle est mentionné à chaque annonce.', 'This role is mentioned in every announcement.'),
+    "web.config.aide_salon_annonces": ('Là où le bot publie les annonces.', 'Where the bot posts announcements.'),
+    "web.config.aide_salon_logs": ('Là où le bot écrit son journal.', 'Where the bot writes its log.'),
+    "web.config.aide_salon_posts": ('Là où les membres publient leurs posts.', 'Where members publish their posts.'),
+    "web.config.aide_emoji_succes": ("L'emoji affiché quand ça marche.", 'The emoji shown when it works.'),
+    "web.config.aide_emoji_erreur": ("L'emoji affiché quand ça échoue.", 'The emoji shown when it fails.'),
+    "web.config.modules_aide": ('Active ou coupe chaque partie du bot.', 'Turn each part of the bot on or off.'),
+    "web.config.module_crime_aide": ('Vols entre membres.', 'Robberies between members.'),
+    "web.config.module_posts_aide": ('Posts des membres.', 'Member posts.'),
+    "web.config.module_boutique_aide": ('Items à acheter.', 'Items to buy.'),
+    "web.config.module_salaires_aide": ('Revenu selon le rôle.', 'Income based on role.'),
+    "web.config.module_jeux_aide": ('Blackjack, roulette, jeux.', 'Blackjack, roulette, games.'),
     "web.admin.ajuster_solde": ("Ajuster un solde", "Adjust a balance"),
     "web.admin.user_id": ("ID Discord de l'utilisateur",
                           "User's Discord ID"),
     "web.admin.delta_cash": ('Delta cash (négatif possible)', 'Cash delta (may be negative)'),
     "web.admin.delta_banque": ("Delta banque", "Bank delta"),
     "web.admin.appliquer": ("Appliquer", "Apply"),
-    "web.admin.classement_titre": ("Classement (100 premiers)",
+    "web.admin.classement_titre": ("Classement (10 premiers)",
                                    "Leaderboard (top 100)"),
     "web.admin.classement_caption": ('Clique une ligne pour ajuster.', 'Click a row to adjust.'),
     "web.admin.membre": ("Membre", "Member"),
@@ -4485,10 +4527,10 @@ h1, h2, h3, h4, p, ul, ol, figure { margin:0; }
 [hidden] { display:none !important; }
 html { scroll-behavior:smooth; }
 /* Défilement fluide uniformisé sur les zones défilantes (sauf saisie). */
-.tableau-conteneur, .selecteur-liste-contenu,
+.tableau-contenu, .modale-contenu, .selecteur-liste-contenu,
 .liste-options-contenu, .panneau-emojis-contenu,
 .liste-repli, .onglets-contenu, .rail-contenu,
-.selecteur-contenu, #liste-items, #liste-salaires {
+.selecteur-contenu {
   scroll-behavior:smooth; }
 body { margin:0; color:var(--texte); background:var(--fond);
   font-family:var(--police); line-height:1.55; font-size:1rem;
@@ -4682,10 +4724,16 @@ label.case input:checked { background:var(--vert);
   border-color:var(--vert); }
 label.case input:checked::after { transform:translateX(1.25rem);
   background:var(--sombre); }
-.tableau-conteneur { overflow-x:auto; -webkit-overflow-scrolling:touch;
-  border-radius:var(--rayon-m); padding-bottom:var(--espace-2);
-  scroll-padding-inline:var(--espace-3); }
-.tableau-conteneur table { min-width:520px; }
+/* Tableau uniforme : mère opaque à bordure intacte, seul le
+   contenu fils défile (x et y) et porte le fondu. */
+.tableau { background:var(--panneau); border:1px solid var(--bord);
+  border-radius:var(--rayon-m); overflow:hidden; }
+.tableau-contenu { overflow:auto; -webkit-overflow-scrolling:touch;
+  scroll-padding-inline:var(--espace-3);
+  scroll-padding-block:var(--espace-2); }
+.tableau-contenu table { min-width:520px; }
+.tableau thead th { position:sticky; top:0; z-index:1;
+  background:var(--panneau); }
 table { width:100%; border-collapse:collapse; }
 caption { text-align:left; }
 th, td { text-align:left; padding:var(--espace-2) var(--espace-2);
@@ -4779,24 +4827,22 @@ tbody tr:hover { background:var(--panneau2); }
 *::-webkit-scrollbar, html::-webkit-scrollbar,
 body::-webkit-scrollbar {
   width:0; height:0; display:none; }
-html, textarea, .tableau-conteneur, .selecteur-liste-contenu,
+html, textarea, .tableau-contenu, .modale-contenu, .selecteur-liste-contenu,
 .liste-options-contenu, .panneau-emojis-contenu, .liste-repli,
   .onglets-contenu, .rail-contenu, .bouton-info-panneau,
-.modale-confirmation, .modale-c, .selecteur-contenu,
-#liste-items, #liste-salaires {
+.modale-confirmation, .modale-c, .selecteur-contenu {
   overscroll-behavior:contain; }
 /* Mobile/tactile : barre fine et discrète, invisible au repos,
    visible seulement pendant le défilement (classe posée par le JS
    partagé), disparition rapide en fondu fluide juste après.
    Jamais de barre permanente. */
-html, body, textarea, .tableau-conteneur, .selecteur-liste-contenu,
+html, body, textarea, .tableau-contenu, .modale-contenu, .selecteur-liste-contenu,
 .liste-options-contenu, .panneau-emojis-contenu, .liste-repli,
   .onglets-contenu, .rail-contenu, .bouton-info-panneau,
-.modale-confirmation, .modale-c, .selecteur-contenu,
-#liste-items, #liste-salaires {
+.modale-confirmation, .modale-c, .selecteur-contenu {
   scrollbar-width:thin; scrollbar-color:transparent transparent; }
 html::-webkit-scrollbar, body::-webkit-scrollbar,
-textarea::-webkit-scrollbar, .tableau-conteneur::-webkit-scrollbar,
+textarea::-webkit-scrollbar, .tableau-contenu::-webkit-scrollbar, .modale-contenu::-webkit-scrollbar,
 .selecteur-liste-contenu::-webkit-scrollbar,
 .liste-options-contenu::-webkit-scrollbar,
 .panneau-emojis-contenu::-webkit-scrollbar,
@@ -4804,12 +4850,11 @@ textarea::-webkit-scrollbar, .tableau-conteneur::-webkit-scrollbar,
 .rail-contenu::-webkit-scrollbar,
 .bouton-info-panneau::-webkit-scrollbar,
 .modale-confirmation::-webkit-scrollbar, .modale-c::-webkit-scrollbar,
-.selecteur-contenu::-webkit-scrollbar,
-#liste-items::-webkit-scrollbar, #liste-salaires::-webkit-scrollbar {
+.selecteur-contenu::-webkit-scrollbar::-webkit-scrollbar::-webkit-scrollbar {
   width:3px; height:3px; display:block; background:transparent; }
 html::-webkit-scrollbar-track, body::-webkit-scrollbar-track,
 textarea::-webkit-scrollbar-track,
-.tableau-conteneur::-webkit-scrollbar-track,
+.tableau-contenu::-webkit-scrollbar-track, .modale-contenu::-webkit-scrollbar-track,
 .selecteur-liste-contenu::-webkit-scrollbar-track,
 .liste-options-contenu::-webkit-scrollbar-track,
 .panneau-emojis-contenu::-webkit-scrollbar-track,
@@ -4819,12 +4864,10 @@ textarea::-webkit-scrollbar-track,
 .bouton-info-panneau::-webkit-scrollbar-track,
 .modale-confirmation::-webkit-scrollbar-track,
 .modale-c::-webkit-scrollbar-track,
-.selecteur-contenu::-webkit-scrollbar-track,
-#liste-items::-webkit-scrollbar-track,
-#liste-salaires::-webkit-scrollbar-track { background:transparent; }
+.selecteur-contenu::-webkit-scrollbar-track::-webkit-scrollbar-track::-webkit-scrollbar-track { background:transparent; }
 html::-webkit-scrollbar-thumb, body::-webkit-scrollbar-thumb,
 textarea::-webkit-scrollbar-thumb,
-.tableau-conteneur::-webkit-scrollbar-thumb,
+.tableau-contenu::-webkit-scrollbar-thumb, .modale-contenu::-webkit-scrollbar-thumb,
 .selecteur-liste-contenu::-webkit-scrollbar-thumb,
 .liste-options-contenu::-webkit-scrollbar-thumb,
 .panneau-emojis-contenu::-webkit-scrollbar-thumb,
@@ -4834,26 +4877,23 @@ textarea::-webkit-scrollbar-thumb,
 .bouton-info-panneau::-webkit-scrollbar-thumb,
 .modale-confirmation::-webkit-scrollbar-thumb,
 .modale-c::-webkit-scrollbar-thumb,
-.selecteur-contenu::-webkit-scrollbar-thumb,
-#liste-items::-webkit-scrollbar-thumb,
-#liste-salaires::-webkit-scrollbar-thumb {
+.selecteur-contenu::-webkit-scrollbar-thumb::-webkit-scrollbar-thumb::-webkit-scrollbar-thumb {
   background:transparent; border-radius:var(--rayon-rond);
   transition:background-color 350ms ease; }
 html.en-defilement, body.en-defilement, textarea.en-defilement,
-.tableau-conteneur.en-defilement,
+.tableau-contenu.en-defilement, .modale-contenu.en-defilement,
 .selecteur-liste-contenu.en-defilement,
 .liste-options-contenu.en-defilement,
 .panneau-emojis-contenu.en-defilement, .liste-repli.en-defilement,
 .onglets-contenu.en-defilement, .rail-contenu.en-defilement,
 .bouton-info-panneau.en-defilement,
 .modale-confirmation.en-defilement, .modale-c.en-defilement,
-.selecteur-contenu.en-defilement,
-#liste-items.en-defilement, #liste-salaires.en-defilement {
+.selecteur-contenu.en-defilement {
   scrollbar-color:var(--scrollbar-pouce) transparent; }
 html.en-defilement::-webkit-scrollbar-thumb,
 body.en-defilement::-webkit-scrollbar-thumb,
 textarea.en-defilement::-webkit-scrollbar-thumb,
-.tableau-conteneur.en-defilement::-webkit-scrollbar-thumb,
+.tableau-contenu.en-defilement::-webkit-scrollbar-thumb, .modale-contenu.en-defilement::-webkit-scrollbar-thumb,
 .selecteur-liste-contenu.en-defilement::-webkit-scrollbar-thumb,
 .liste-options-contenu.en-defilement::-webkit-scrollbar-thumb,
 .panneau-emojis-contenu.en-defilement::-webkit-scrollbar-thumb,
@@ -4863,14 +4903,12 @@ textarea.en-defilement::-webkit-scrollbar-thumb,
 .bouton-info-panneau.en-defilement::-webkit-scrollbar-thumb,
 .modale-confirmation.en-defilement::-webkit-scrollbar-thumb,
 .modale-c.en-defilement::-webkit-scrollbar-thumb,
-.selecteur-contenu.en-defilement::-webkit-scrollbar-thumb,
-#liste-items.en-defilement::-webkit-scrollbar-thumb,
-#liste-salaires.en-defilement::-webkit-scrollbar-thumb {
+.selecteur-contenu.en-defilement::-webkit-scrollbar-thumb::-webkit-scrollbar-thumb::-webkit-scrollbar-thumb {
   background:var(--scrollbar-pouce); }
 @media (prefers-reduced-motion:reduce) {
   html::-webkit-scrollbar-thumb, body::-webkit-scrollbar-thumb,
   textarea::-webkit-scrollbar-thumb,
-  .tableau-conteneur::-webkit-scrollbar-thumb,
+  .tableau-contenu::-webkit-scrollbar-thumb, .modale-contenu::-webkit-scrollbar-thumb,
   .selecteur-liste-contenu::-webkit-scrollbar-thumb,
   .liste-options-contenu::-webkit-scrollbar-thumb,
   .panneau-emojis-contenu::-webkit-scrollbar-thumb,
@@ -4880,15 +4918,12 @@ textarea.en-defilement::-webkit-scrollbar-thumb,
   .bouton-info-panneau::-webkit-scrollbar-thumb,
   .modale-confirmation::-webkit-scrollbar-thumb,
   .modale-c::-webkit-scrollbar-thumb,
-  .selecteur-contenu::-webkit-scrollbar-thumb,
-  #liste-items::-webkit-scrollbar-thumb,
-  #liste-salaires::-webkit-scrollbar-thumb { transition:none; } }
+  .selecteur-contenu::-webkit-scrollbar-thumb::-webkit-scrollbar-thumb::-webkit-scrollbar-thumb { transition:none; } }
 @media (hover:hover) and (pointer:fine) and (min-width:721px) {
-  html, body, textarea, .tableau-conteneur, .selecteur-liste-contenu,
+  html, body, textarea, .tableau-contenu, .modale-contenu, .selecteur-liste-contenu,
   .liste-options-contenu, .panneau-emojis-contenu, .liste-repli,
     .onglets-contenu, .rail-contenu, .bouton-info-panneau,
-  .modale-confirmation, .modale-c,
-  #liste-items, #liste-salaires {
+  .modale-confirmation, .modale-c {
     scrollbar-width:thin;
     scrollbar-color:var(--scrollbar-pouce) transparent; }
   /* Gouttière réservée : le contenu ne saute pas quand la barre
@@ -4896,25 +4931,23 @@ textarea.en-defilement::-webkit-scrollbar-thumb,
   textarea, .selecteur-liste-contenu, .liste-options-contenu,
   .panneau-emojis-contenu, .bouton-info-panneau,
   .modale-confirmation, .modale-c,
-  #liste-items, #liste-salaires,
   .liste-repli, .onglets-contenu { scrollbar-gutter:stable; }
   html::-webkit-scrollbar, body::-webkit-scrollbar,
   textarea::-webkit-scrollbar,
-  .tableau-conteneur::-webkit-scrollbar,
+  .tableau-contenu::-webkit-scrollbar, .modale-contenu::-webkit-scrollbar,
   .selecteur-liste-contenu::-webkit-scrollbar,
   .liste-options-contenu::-webkit-scrollbar,
   .panneau-emojis-contenu::-webkit-scrollbar, .liste-repli::-webkit-scrollbar,
   .onglets-contenu::-webkit-scrollbar,
   .bouton-info-panneau::-webkit-scrollbar,
   .modale-confirmation::-webkit-scrollbar,
-  .modale-c::-webkit-scrollbar,
-  #liste-items::-webkit-scrollbar, #liste-salaires::-webkit-scrollbar,
+  .modale-c::-webkit-scrollbar::-webkit-scrollbar::-webkit-scrollbar,
   .rail-contenu::-webkit-scrollbar {
     width:var(--scrollbar-epaisseur);
     height:var(--scrollbar-epaisseur); display:block; }
   html::-webkit-scrollbar-track, body::-webkit-scrollbar-track,
   textarea::-webkit-scrollbar-track,
-  .tableau-conteneur::-webkit-scrollbar-track,
+  .tableau-contenu::-webkit-scrollbar-track, .modale-contenu::-webkit-scrollbar-track,
   .selecteur-liste-contenu::-webkit-scrollbar-track,
   .liste-options-contenu::-webkit-scrollbar-track,
   .panneau-emojis-contenu::-webkit-scrollbar-track,
@@ -4922,9 +4955,7 @@ textarea.en-defilement::-webkit-scrollbar-thumb,
   .onglets-contenu::-webkit-scrollbar-track,
   .bouton-info-panneau::-webkit-scrollbar-track,
   .modale-confirmation::-webkit-scrollbar-track,
-  .modale-c::-webkit-scrollbar-track,
-  #liste-items::-webkit-scrollbar-track,
-  #liste-salaires::-webkit-scrollbar-track,
+  .modale-c::-webkit-scrollbar-track::-webkit-scrollbar-track::-webkit-scrollbar-track,
   .rail-contenu::-webkit-scrollbar-track {
     background:transparent; border-radius:var(--rayon-rond); }
   /* Piste verticale : marge haute/basse = rayon du panneau. */
@@ -4935,17 +4966,15 @@ textarea.en-defilement::-webkit-scrollbar-thumb,
   .liste-repli::-webkit-scrollbar-track,
   .bouton-info-panneau::-webkit-scrollbar-track,
   .modale-confirmation::-webkit-scrollbar-track,
-  .modale-c::-webkit-scrollbar-track,
-  #liste-items::-webkit-scrollbar-track,
-  #liste-salaires::-webkit-scrollbar-track,
+  .modale-c::-webkit-scrollbar-track::-webkit-scrollbar-track::-webkit-scrollbar-track,
   .onglets-contenu::-webkit-scrollbar-track {
     margin-block:var(--rayon-m); }
   /* Piste horizontale : marge gauche/droite = rayon du panneau. */
-  .tableau-conteneur::-webkit-scrollbar-track,
+  .tableau-contenu::-webkit-scrollbar-track, .modale-contenu::-webkit-scrollbar-track,
   .rail-contenu::-webkit-scrollbar-track { margin-inline:var(--rayon-l); }
   html::-webkit-scrollbar-thumb, body::-webkit-scrollbar-thumb,
   textarea::-webkit-scrollbar-thumb,
-  .tableau-conteneur::-webkit-scrollbar-thumb,
+  .tableau-contenu::-webkit-scrollbar-thumb, .modale-contenu::-webkit-scrollbar-thumb,
   .selecteur-liste-contenu::-webkit-scrollbar-thumb,
   .liste-options-contenu::-webkit-scrollbar-thumb,
   .panneau-emojis-contenu::-webkit-scrollbar-thumb,
@@ -4953,9 +4982,7 @@ textarea.en-defilement::-webkit-scrollbar-thumb,
   .onglets-contenu::-webkit-scrollbar-thumb,
   .bouton-info-panneau::-webkit-scrollbar-thumb,
   .modale-confirmation::-webkit-scrollbar-thumb,
-  .modale-c::-webkit-scrollbar-thumb,
-  #liste-items::-webkit-scrollbar-thumb,
-  #liste-salaires::-webkit-scrollbar-thumb,
+  .modale-c::-webkit-scrollbar-thumb::-webkit-scrollbar-thumb::-webkit-scrollbar-thumb,
   .rail-contenu::-webkit-scrollbar-thumb {
     background:var(--scrollbar-pouce);
     border:2px solid transparent; background-clip:padding-box;
@@ -4963,7 +4990,7 @@ textarea.en-defilement::-webkit-scrollbar-thumb,
   html::-webkit-scrollbar-thumb:hover,
   body::-webkit-scrollbar-thumb:hover,
   textarea::-webkit-scrollbar-thumb:hover,
-  .tableau-conteneur::-webkit-scrollbar-thumb:hover,
+  .tableau-contenu::-webkit-scrollbar-thumb:hover, .modale-contenu::-webkit-scrollbar-thumb:hover,
   .selecteur-liste-contenu::-webkit-scrollbar-thumb:hover,
   .liste-options-contenu::-webkit-scrollbar-thumb:hover,
   .panneau-emojis-contenu::-webkit-scrollbar-thumb:hover,
@@ -4971,15 +4998,13 @@ textarea.en-defilement::-webkit-scrollbar-thumb,
   .onglets-contenu::-webkit-scrollbar-thumb:hover,
   .bouton-info-panneau::-webkit-scrollbar-thumb:hover,
   .modale-confirmation::-webkit-scrollbar-thumb:hover,
-  .modale-c::-webkit-scrollbar-thumb:hover,
-  #liste-items::-webkit-scrollbar-thumb:hover,
-  #liste-salaires::-webkit-scrollbar-thumb:hover,
+  .modale-c::-webkit-scrollbar-thumb:hover::-webkit-scrollbar-thumb:hover::-webkit-scrollbar-thumb:hover,
   .rail-contenu::-webkit-scrollbar-thumb:hover {
     background:var(--scrollbar-pouce-survol);
     background-clip:padding-box; }
   html::-webkit-scrollbar-corner, body::-webkit-scrollbar-corner,
   textarea::-webkit-scrollbar-corner,
-  .tableau-conteneur::-webkit-scrollbar-corner,
+  .tableau-contenu::-webkit-scrollbar-corner, .modale-contenu::-webkit-scrollbar-corner,
   .selecteur-liste-contenu::-webkit-scrollbar-corner,
   .liste-options-contenu::-webkit-scrollbar-corner,
   .panneau-emojis-contenu::-webkit-scrollbar-corner,
@@ -4987,9 +5012,7 @@ textarea.en-defilement::-webkit-scrollbar-thumb,
   .onglets-contenu::-webkit-scrollbar-corner,
   .bouton-info-panneau::-webkit-scrollbar-corner,
   .modale-confirmation::-webkit-scrollbar-corner,
-  .modale-c::-webkit-scrollbar-corner,
-  #liste-items::-webkit-scrollbar-corner,
-  #liste-salaires::-webkit-scrollbar-corner,
+  .modale-c::-webkit-scrollbar-corner::-webkit-scrollbar-corner::-webkit-scrollbar-corner,
   .rail-contenu::-webkit-scrollbar-corner {
     background:transparent; }
 }
@@ -5235,10 +5258,9 @@ textarea.en-defilement::-webkit-scrollbar-thumb,
   [dir="rtl"] .toast-conteneur { right:auto; left:var(--espace-4); }
 }
 @media (prefers-reduced-motion: reduce) {
-  html, .tableau-conteneur, .selecteur-liste-contenu,
+  html, .tableau-contenu, .modale-contenu, .selecteur-liste-contenu,
   .liste-options-contenu,
-  .panneau-emojis-contenu, .liste-repli, .onglets-contenu, .rail-contenu,
-  #liste-items, #liste-salaires { scroll-behavior:auto; }
+  .panneau-emojis-contenu, .liste-repli, .onglets-contenu, .rail-contenu { scroll-behavior:auto; }
   *, *::before, *::after { animation:none !important;
     transition:none !important; }
 }
@@ -5992,7 +6014,7 @@ def _page_html(nom_bot, icone, langue="fr", chemin="/", url_accueil=None):
       <p class="muet texte-secondaire" id="aide-mes-donnees">{t('web.admin.mes_donnees_aide')}
          <a href="/confidentialite{suffixe}">{t('web.commun.confidentialite')}</a>.</p>
       <div class="champ-liste">
-        <span class="etiquette-selecteur" id="mes-donnees-serveur-etiquette">{t('web.admin.serveur')}</span>
+        <span class="etiquette-selecteur" id="mes-donnees-serveur-etiquette">{t('web.admin.serveur')}</span><span class="aide-champ">{t('web.admin.aide_mes_donnees_serveur')}</span>
         {_liste_deroulante("mes-donnees-serveur", [], "",
                            "mes-donnees-serveur-etiquette")}
       </div>
@@ -6009,7 +6031,7 @@ def _page_html(nom_bot, icone, langue="fr", chemin="/", url_accueil=None):
            <strong id="confirmation-serveur"></strong>
            {t('web.admin.confirmation_apres')}</p>
         <p>
-          <label for="confirmation-saisie">{t('web.admin.confirmation_saisie')}</label>
+          <label for="confirmation-saisie">{t('web.admin.confirmation_saisie')}<span class="aide-champ">{t('web.admin.aide_confirmation_saisie')}</span></label>
           <input id="confirmation-saisie" autocomplete="off"
                  autocapitalize="characters" spellcheck="false">
         </p>
@@ -6039,39 +6061,41 @@ def _page_html(nom_bot, icone, langue="fr", chemin="/", url_accueil=None):
       <form id="form-config" class="carte">
         <details class="section-repliable" open><summary>{t('web.admin.section_identite')}</summary>
         <div class="grille-champs">
-        <div class="champ-liste"><span class="etiquette-selecteur" id="cfg-langue-etiquette">{t('web.config.langue_serveur')}</span>{_liste_deroulante("cfg-langue", options_langue_serveur, "", "cfg-langue-etiquette", brouillon=True)}</div>
-        <label for="cfg-nom-serveur">{t('web.config.nom_serveur')} <input id="cfg-nom-serveur" maxlength="100"></label>
-        <div class="champ-liste"><span class="etiquette-selecteur" id="cfg-mode-etiquette">{t('web.config.mode')}</span>{_liste_deroulante("cfg-mode", options_mode_serveur, "normal", "cfg-mode-etiquette", brouillon=True)}<p class="muet texte-secondaire" id="cfg-mode-aide">{t('web.config.mode_aide')}</p></div>
+        <div class="champ-liste"><span class="etiquette-selecteur" id="cfg-langue-etiquette">{t('web.config.langue_serveur')}</span><span class="aide-champ">{t('web.config.aide_langue')}</span>{_liste_deroulante("cfg-langue", options_langue_serveur, "", "cfg-langue-etiquette", brouillon=True)}</div>
+        <label for="cfg-nom-serveur">{t('web.config.nom_serveur')}<span class="aide-champ">{t('web.config.aide_nom_serveur')}</span> <input id="cfg-nom-serveur" maxlength="100"></label>
+        <div class="champ-liste"><span class="etiquette-selecteur" id="cfg-mode-etiquette">{t('web.config.mode')}</span><span class="aide-champ" id="cfg-mode-aide">{t('web.config.mode_aide')}</span>{_liste_deroulante("cfg-mode", options_mode_serveur, "normal", "cfg-mode-etiquette", brouillon=True)}</div>
         </div></details>
         <details class="section-repliable" open><summary>{t('web.admin.section_monnaie')}</summary>
         <div class="grille-champs">
-        <label for="cfg-nom-monnaie">{t('web.config.nom_monnaie')} <input id="cfg-nom-monnaie" maxlength="30" placeholder="Pièce"></label>
-        <label for="cfg-pluriel-monnaie">{t('web.config.pluriel_monnaie')}
+        <label for="cfg-nom-monnaie">{t('web.config.nom_monnaie')}<span class="aide-champ">{t('web.config.aide_nom_monnaie')}</span> <input id="cfg-nom-monnaie" maxlength="30" placeholder="Pièce"></label>
+        <label for="cfg-pluriel-monnaie">{t('web.config.pluriel_monnaie')}<span class="aide-champ">{t('web.config.aide_pluriel_monnaie')}</span>
           <input id="cfg-pluriel-monnaie" maxlength="30" placeholder="Pièces"></label>
-        <div class="champ-liste"><span class="etiquette-selecteur" id="cfg-monnaie-etiquette">{brut('web.config.emoji_monnaie')}</span><div class="champ-emoji"><input id="cfg-monnaie" readonly maxlength="100" aria-labelledby="cfg-monnaie-etiquette"><button type="button" class="bouton-emoji" data-emoji-cible="cfg-monnaie" aria-haspopup="dialog" aria-expanded="false" aria-label="Choisir un emoji"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M8 14s1.5 2 4 2 4-2 4-2"/><line x1="9" x2="9.01" y1="9" y2="9"/><line x1="15" x2="15.01" y1="9" y2="9"/></svg></button></div></div>
+        <div class="champ-liste"><span class="etiquette-selecteur" id="cfg-monnaie-etiquette">{brut('web.config.emoji_monnaie')}</span><span class="aide-champ">{t('web.config.aide_emoji_monnaie')}</span><div class="champ-emoji"><input id="cfg-monnaie" readonly maxlength="100" aria-labelledby="cfg-monnaie-etiquette"><button type="button" class="bouton-emoji" data-emoji-cible="cfg-monnaie" aria-haspopup="dialog" aria-expanded="false" aria-label="Choisir un emoji"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M8 14s1.5 2 4 2 4-2 4-2"/><line x1="9" x2="9.01" y1="9" y2="9"/><line x1="15" x2="15.01" y1="9" y2="9"/></svg></button></div></div>
         </div></details>
         <details class="section-repliable"><summary>{t('web.admin.section_roles')}</summary>
         <div class="grille-champs">
 <p id="alerte-hierarchie" class="alerte-hierarchie" role="alert" hidden></p>
-        <div class="champ-selecteur"><span class="etiquette-selecteur" id="cfg-role-gerant-etiquette">{t('web.config.role_gerant')}</span><div class="selecteur" data-selecteur="role" data-cible="cfg-role-gerant" data-valeur="nom"><input type="hidden" id="cfg-role-gerant"></div></div>
-        <div class="champ-selecteur"><span class="etiquette-selecteur" id="cfg-role-mafieux-etiquette">{t('web.config.role_mafieux')}</span><div class="selecteur" data-selecteur="role" data-cible="cfg-role-mafieux" data-valeur="nom"><input type="hidden" id="cfg-role-mafieux"></div></div>
-        <div class="champ-selecteur"><span class="etiquette-selecteur" id="cfg-role-banque-etiquette">{t('web.config.role_banque')}</span><div class="selecteur" data-selecteur="role" data-cible="cfg-role-banque" data-valeur="nom"><input type="hidden" id="cfg-role-banque"></div></div>
+        <div class="champ-selecteur"><span class="etiquette-selecteur" id="cfg-role-gerant-etiquette">{t('web.config.role_gerant')}</span><span class="aide-champ">{t('web.config.aide_role_gerant')}</span><div class="selecteur" data-selecteur="role" data-cible="cfg-role-gerant" data-valeur="nom"><input type="hidden" id="cfg-role-gerant"></div></div>
+        <div class="champ-selecteur"><span class="etiquette-selecteur" id="cfg-role-mafieux-etiquette">{t('web.config.role_mafieux')}</span><span class="aide-champ">{t('web.config.aide_role_mafieux')}</span><div class="selecteur" data-selecteur="role" data-cible="cfg-role-mafieux" data-valeur="nom"><input type="hidden" id="cfg-role-mafieux"></div></div>
+        <div class="champ-selecteur"><span class="etiquette-selecteur" id="cfg-role-banque-etiquette">{t('web.config.role_banque')}</span><span class="aide-champ">{t('web.config.aide_role_banque')}</span><div class="selecteur" data-selecteur="role" data-cible="cfg-role-banque" data-valeur="nom"><input type="hidden" id="cfg-role-banque"></div></div>
         </div></details>
         <details class="section-repliable"><summary>{t('web.admin.section_salons')}</summary>
         <div class="grille-champs">
-<div class="champ-selecteur"><span class="etiquette-selecteur" id="cfg-role-ping-etiquette">{t('web.config.role_ping')}</span><div class="selecteur" data-selecteur="role" data-cible="cfg-role-ping" data-valeur="id"><input type="hidden" id="cfg-role-ping"></div></div>
-        <div class="champ-selecteur"><span class="etiquette-selecteur" id="cfg-salon-annonces-etiquette">{t('web.config.salon_annonces')}</span><div class="selecteur" data-selecteur="salon" data-cible="cfg-salon-annonces" data-valeur="id" data-types="text,news"><input type="hidden" id="cfg-salon-annonces"></div></div>
-        <div class="champ-selecteur"><span class="etiquette-selecteur" id="cfg-salon-logs-etiquette">{t('web.config.salon_logs')}</span><div class="selecteur" data-selecteur="salon" data-cible="cfg-salon-logs" data-valeur="id" data-types="text,news"><input type="hidden" id="cfg-salon-logs"></div></div>
-        <div class="champ-selecteur"><span class="etiquette-selecteur" id="cfg-salon-posts-etiquette">{t('web.config.salon_posts')}</span><div class="selecteur" data-selecteur="salon" data-cible="cfg-salon-posts" data-valeur="id" data-types="text,news,forum"><input type="hidden" id="cfg-salon-posts"></div></div>
-        <div class="champ-liste"><span class="etiquette-selecteur" id="cfg-emoji-succes-etiquette">{t('web.config.emoji_succes')}</span><div class="champ-emoji"><input id="cfg-emoji-succes" readonly maxlength="100" aria-labelledby="cfg-emoji-succes-etiquette"><button type="button" class="bouton-emoji" data-emoji-cible="cfg-emoji-succes" aria-haspopup="dialog" aria-expanded="false" aria-label="Choisir un emoji"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M8 14s1.5 2 4 2 4-2 4-2"/><line x1="9" x2="9.01" y1="9" y2="9"/><line x1="15" x2="15.01" y1="9" y2="9"/></svg></button></div></div>
-        <div class="champ-liste"><span class="etiquette-selecteur" id="cfg-emoji-erreur-etiquette">{t('web.config.emoji_erreur')}</span><div class="champ-emoji"><input id="cfg-emoji-erreur" readonly maxlength="100" aria-labelledby="cfg-emoji-erreur-etiquette"><button type="button" class="bouton-emoji" data-emoji-cible="cfg-emoji-erreur" aria-haspopup="dialog" aria-expanded="false" aria-label="Choisir un emoji"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M8 14s1.5 2 4 2 4-2 4-2"/><line x1="9" x2="9.01" y1="9" y2="9"/><line x1="15" x2="15.01" y1="9" y2="9"/></svg></button></div></div>
+<div class="champ-selecteur"><span class="etiquette-selecteur" id="cfg-role-ping-etiquette">{t('web.config.role_ping')}</span><span class="aide-champ">{t('web.config.aide_role_ping')}</span><div class="selecteur" data-selecteur="role" data-cible="cfg-role-ping" data-valeur="id"><input type="hidden" id="cfg-role-ping"></div></div>
+        <div class="champ-selecteur"><span class="etiquette-selecteur" id="cfg-salon-annonces-etiquette">{t('web.config.salon_annonces')}</span><span class="aide-champ">{t('web.config.aide_salon_annonces')}</span><div class="selecteur" data-selecteur="salon" data-cible="cfg-salon-annonces" data-valeur="id" data-types="text,news"><input type="hidden" id="cfg-salon-annonces"></div></div>
+        <div class="champ-selecteur"><span class="etiquette-selecteur" id="cfg-salon-logs-etiquette">{t('web.config.salon_logs')}</span><span class="aide-champ">{t('web.config.aide_salon_logs')}</span><div class="selecteur" data-selecteur="salon" data-cible="cfg-salon-logs" data-valeur="id" data-types="text,news"><input type="hidden" id="cfg-salon-logs"></div></div>
+        <div class="champ-selecteur"><span class="etiquette-selecteur" id="cfg-salon-posts-etiquette">{t('web.config.salon_posts')}</span><span class="aide-champ">{t('web.config.aide_salon_posts')}</span><div class="selecteur" data-selecteur="salon" data-cible="cfg-salon-posts" data-valeur="id" data-types="text,news,forum"><input type="hidden" id="cfg-salon-posts"></div></div>
+        <div class="champ-liste"><span class="etiquette-selecteur" id="cfg-emoji-succes-etiquette">{t('web.config.emoji_succes')}</span><span class="aide-champ">{t('web.config.aide_emoji_succes')}</span><div class="champ-emoji"><input id="cfg-emoji-succes" readonly maxlength="100" aria-labelledby="cfg-emoji-succes-etiquette"><button type="button" class="bouton-emoji" data-emoji-cible="cfg-emoji-succes" aria-haspopup="dialog" aria-expanded="false" aria-label="Choisir un emoji"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M8 14s1.5 2 4 2 4-2 4-2"/><line x1="9" x2="9.01" y1="9" y2="9"/><line x1="15" x2="15.01" y1="9" y2="9"/></svg></button></div></div>
+        <div class="champ-liste"><span class="etiquette-selecteur" id="cfg-emoji-erreur-etiquette">{t('web.config.emoji_erreur')}</span><span class="aide-champ">{t('web.config.aide_emoji_erreur')}</span><div class="champ-emoji"><input id="cfg-emoji-erreur" readonly maxlength="100" aria-labelledby="cfg-emoji-erreur-etiquette"><button type="button" class="bouton-emoji" data-emoji-cible="cfg-emoji-erreur" aria-haspopup="dialog" aria-expanded="false" aria-label="Choisir un emoji"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M8 14s1.5 2 4 2 4-2 4-2"/><line x1="9" x2="9.01" y1="9" y2="9"/><line x1="15" x2="15.01" y1="9" y2="9"/></svg></button></div></div>
         </div></details>
-        <details class="section-repliable"><summary>{t('web.config.modules_actives')}</summary><div class="liste-cases">
-          <label class="case" for="cfg-mod-crime"><input type="checkbox" id="cfg-mod-crime"> {t('web.config.module_crime')}</label>
-          <label class="case" for="cfg-mod-posts"><input type="checkbox" id="cfg-mod-posts"> {t('web.config.module_posts')}</label>
-          <label class="case" for="cfg-mod-boutique"><input type="checkbox" id="cfg-mod-boutique"> {t('web.config.module_boutique')}</label>
-          <label class="case" for="cfg-mod-salaires"><input type="checkbox" id="cfg-mod-salaires"> {t('web.config.module_salaires')}</label>
-          <label class="case" for="cfg-mod-jeux"><input type="checkbox" id="cfg-mod-jeux"> {t('web.config.module_jeux')}</label>
+        <details class="section-repliable" open><summary>{t('web.config.modules_actives')}</summary>
+        <p class="muet texte-secondaire">{t('web.config.modules_aide')}</p>
+        <div class="liste-modules-config">
+          <label class="case module-carte" for="cfg-mod-crime"><span class="module-texte"><span class="texte-principal">{t('web.config.module_crime')}</span><span class="aide-champ">{t('web.config.module_crime_aide')}</span></span><span class="module-etat" data-etat-module="crime"></span><input type="checkbox" id="cfg-mod-crime"></label>
+          <label class="case module-carte" for="cfg-mod-posts"><span class="module-texte"><span class="texte-principal">{t('web.config.module_posts')}</span><span class="aide-champ">{t('web.config.module_posts_aide')}</span></span><span class="module-etat" data-etat-module="posts"></span><input type="checkbox" id="cfg-mod-posts"></label>
+          <label class="case module-carte" for="cfg-mod-boutique"><span class="module-texte"><span class="texte-principal">{t('web.config.module_boutique')}</span><span class="aide-champ">{t('web.config.module_boutique_aide')}</span></span><span class="module-etat" data-etat-module="boutique"></span><input type="checkbox" id="cfg-mod-boutique"></label>
+          <label class="case module-carte" for="cfg-mod-salaires"><span class="module-texte"><span class="texte-principal">{t('web.config.module_salaires')}</span><span class="aide-champ">{t('web.config.module_salaires_aide')}</span></span><span class="module-etat" data-etat-module="salaires"></span><input type="checkbox" id="cfg-mod-salaires"></label>
+          <label class="case module-carte" for="cfg-mod-jeux"><span class="module-texte"><span class="texte-principal">{t('web.config.module_jeux')}</span><span class="aide-champ">{t('web.config.module_jeux_aide')}</span></span><span class="module-etat" data-etat-module="jeux"></span><input type="checkbox" id="cfg-mod-jeux"></label>
           </div></details>
         <div class="barre-enregistrer" id="barre-enregistrer-config" hidden>
           <span class="etat-modifie" id="config-modifiee" hidden>{_t_html('web.admin.config_modifiee', langue, ('Non enregistré', 'Unsaved'))}</span>
@@ -6088,28 +6112,25 @@ def _page_html(nom_bot, icone, langue="fr", chemin="/", url_accueil=None):
           <p class="muet texte-secondaire">{t('web.admin.accroche_economie')}</p>
         </div>
       </div>
-      <form id="form-ajustement" class="carte grille-champs">
-        <h3 class="texte-principal">{t('web.admin.ajuster_solde')}</h3>
-        <p class="muet texte-secondaire">{_t_html('web.admin.ajuster_aide', langue, ('Clique un membre ou colle son ID.', 'Click a member or paste their ID.'))}</p>
-        <p class="muet texte-secondaire" id="adj-membre-choisi" hidden></p>
-        <label for="adj-user-id">{t('web.admin.user_id')}
-          <input id="adj-user-id" inputmode="numeric" autocomplete="off" pattern="[0-9]{{5,20}}" required></label>
-        <label for="adj-cash">{t('web.admin.delta_cash')}
-          <input id="adj-cash" type="number" step="1" value="0"></label>
-        <label for="adj-bank">{t('web.admin.delta_banque')}
-          <input id="adj-bank" type="number" step="1" value="0"></label>
-        <button class="bouton principal" type="submit">{t('web.admin.appliquer')}</button>
-      </form>
       <div class="carte">
-        <h3 class="texte-principal">{t('web.admin.classement_titre')}</h3>
-        <div class="tableau-conteneur">
-        <table>
-          <caption class="visuellement-cache">{t('web.admin.classement_caption')}</caption>
-          <thead><tr><th scope="col">#</th><th scope="col">{t('web.admin.membre')}</th>
-          <th scope="col">Cash</th><th scope="col">{t('web.admin.banque')}</th>
-          <th scope="col">Total</th><th scope="col">Items</th></tr></thead>
-          <tbody id="table-users"></tbody>
-        </table>
+        <div class="entete-carte">
+          <div>
+            <h3 class="texte-principal">{t('web.admin.classement_titre')}</h3>
+            <p class="muet texte-secondaire">{t('web.admin.classement_aide')}</p>
+          </div>
+          <button type="button" class="bouton principal"
+                  data-ouvrir-modale="voile-solde">{t('web.admin.ajouter_solde')}</button>
+        </div>
+        <div class="tableau">
+         <div class="tableau-contenu">
+          <table>
+            <caption class="visuellement-cache">{t('web.admin.classement_caption')}</caption>
+            <thead><tr><th scope="col">#</th><th scope="col">{t('web.admin.membre')}</th>
+            <th scope="col">Cash</th><th scope="col">{t('web.admin.banque')}</th>
+            <th scope="col">Total</th><th scope="col">Items</th></tr></thead>
+            <tbody id="table-users"></tbody>
+          </table>
+         </div>
         </div>
       </div>
     </div>
@@ -6121,28 +6142,30 @@ def _page_html(nom_bot, icone, langue="fr", chemin="/", url_accueil=None):
           <h3 class="texte-principal">{t('web.admin.onglet_boutique')}</h3>
           <p class="muet texte-secondaire">{t('web.admin.accroche_boutique')}</p>
         </div>
-        <label class="case maitre" for="maitre-boutique"><input type="checkbox" id="maitre-boutique"> {t('web.admin.module_actif')}</label>
+        <label class="case maitre" for="maitre-boutique"><input type="checkbox" id="maitre-boutique"> {t('web.admin.module_actif')} <span class="module-etat" data-etat-module="boutique"></span></label>
       </div>
       <div class="modeles" aria-label="{t('web.admin.modeles')}">
         <span class="muet">{t('web.admin.modeles')} :</span>
         <button type="button" id="modele-item">{t('web.admin.modele_item')}</button>
       </div>
-      <form id="form-item" class="carte grille-champs">
-        <h3 class="texte-principal">{t('web.admin.creer_item')}</h3>
-        <label for="item-name">{t('web.admin.item_nom')} <input id="item-name" maxlength="100" required></label>
-        <label for="item-display">{t('web.admin.item_affichage')} <input id="item-display" maxlength="200"></label>
-        <label for="item-price">{t('web.admin.prix')} <input id="item-price" type="number" min="0" step="1" required></label>
-        <label for="item-description">{t('web.admin.description')} <input id="item-description" maxlength="1000"></label>
-        <label for="item-stock">{t('web.admin.stock')} <input id="item-stock" type="number" min="0" step="1"></label>
-        <label for="item-max">{t('web.admin.quantite_max')}
-          <input id="item-max" type="number" min="0" step="1"></label>
-        <div class="champ-selecteur"><span class="etiquette-selecteur" id="item-roles-requis-etiquette">{t('web.admin.roles_requis')}</span><div class="selecteur" data-selecteur="role" data-cible="item-roles-requis" data-valeur="id" data-multiple="1"><input type="hidden" id="item-roles-requis"></div></div>
-        <div class="champ-selecteur"><span class="etiquette-selecteur" id="item-roles-donnes-etiquette">{t('web.admin.roles_donnes')}</span><div class="selecteur" data-selecteur="role" data-cible="item-roles-donnes" data-valeur="id" data-multiple="1"><input type="hidden" id="item-roles-donnes"></div></div>
-        <div class="champ-selecteur"><span class="etiquette-selecteur" id="item-roles-retires-etiquette">{t('web.admin.roles_retires')}</span><div class="selecteur" data-selecteur="role" data-cible="item-roles-retires" data-valeur="id" data-multiple="1"><input type="hidden" id="item-roles-retires"></div></div>
-        <div class="champ-selecteur"><span class="etiquette-selecteur" id="item-roles-exclus-etiquette">{t('web.admin.roles_exclus')}</span><div class="selecteur" data-selecteur="role" data-cible="item-roles-exclus" data-valeur="id" data-multiple="1"><input type="hidden" id="item-roles-exclus"></div></div>
-        <button class="bouton principal" type="submit">{t('web.admin.creer_item_bouton')}</button>
-      </form>
-      <div class="carte"><h3 class="texte-principal">{t('web.admin.items')}</h3><ul id="liste-items" class="liste"></ul></div>
+      <div class="carte">
+        <div class="entete-carte">
+          <h3 class="texte-principal">{t('web.admin.items')}</h3>
+          <button type="button" class="bouton principal"
+                  data-ouvrir-modale="voile-item">{t('web.admin.creer_item')}</button>
+        </div>
+        <div class="tableau">
+         <div class="tableau-contenu">
+          <table>
+            <thead><tr><th scope="col">{t('web.admin.items')}</th>
+            <th scope="col">{t('web.admin.prix')}</th>
+            <th scope="col">{t('web.admin.stock')}</th>
+            <th scope="col"><span class="visuellement-cache">{t('web.admin.supprimer')}</span></th></tr></thead>
+            <tbody id="liste-items"></tbody>
+          </table>
+         </div>
+        </div>
+      </div>
     </div>
 
     <div id="onglet-salaires" class="panneau" role="tabpanel"
@@ -6152,16 +6175,25 @@ def _page_html(nom_bot, icone, langue="fr", chemin="/", url_accueil=None):
           <h3 class="texte-principal">{t('web.admin.onglet_salaires')}</h3>
           <p class="muet texte-secondaire">{t('web.admin.accroche_salaires')}</p>
         </div>
-        <label class="case maitre" for="maitre-salaires"><input type="checkbox" id="maitre-salaires"> {t('web.admin.module_actif')}</label>
+        <label class="case maitre" for="maitre-salaires"><input type="checkbox" id="maitre-salaires"> {t('web.admin.module_actif')} <span class="module-etat" data-etat-module="salaires"></span></label>
       </div>
-      <form id="form-salaire" class="carte grille-champs">
-        <h3 class="texte-principal">{t('web.admin.ajouter_role_salaire')}</h3>
-<div class="champ-selecteur"><span class="etiquette-selecteur" id="salaire-role-id-etiquette">{t('web.admin.role_id')}</span><div class="selecteur" data-selecteur="role" data-cible="salaire-role-id" data-valeur="id"><input type="hidden" id="salaire-role-id"></div></div>
-        <label for="salaire-montant">{t('web.admin.salaire')} <input id="salaire-montant" type="number" min="1" step="1" placeholder="35" required></label>
-        <button class="bouton principal" type="submit">{t('web.admin.ajouter')}</button>
-      </form>
-      <div class="carte"><h3 class="texte-principal">{t('web.admin.roles_salaire')}</h3>
-        <ul id="liste-salaires" class="liste"></ul></div>
+      <div class="carte">
+        <div class="entete-carte">
+          <h3 class="texte-principal">{t('web.admin.roles_salaire')}</h3>
+          <button type="button" class="bouton principal"
+                  data-ouvrir-modale="voile-salaire">{t('web.admin.ajouter_role_salaire')}</button>
+        </div>
+        <div class="tableau">
+         <div class="tableau-contenu">
+          <table>
+            <thead><tr><th scope="col">{t('web.admin.role_id')}</th>
+            <th scope="col">{t('web.admin.salaire')}</th>
+            <th scope="col"><span class="visuellement-cache">{t('web.admin.supprimer')}</span></th></tr></thead>
+            <tbody id="liste-salaires"></tbody>
+          </table>
+         </div>
+        </div>
+      </div>
     </div>
 
     <div id="onglet-modules" class="panneau" role="tabpanel"
@@ -6195,8 +6227,8 @@ def _page_html(nom_bot, icone, langue="fr", chemin="/", url_accueil=None):
       <form id="form-annonce" class="carte">
         <h3 class="texte-principal">{t('web.admin.publier_annonce')}</h3>
         <p class="muet texte-secondaire" id="aide-annonce">{t('web.admin.annonce_aide')}</p>
-        <label for="annonce-titre">{t('web.admin.titre')} <input id="annonce-titre" maxlength="256" required></label>
-        <label for="annonce-message">{t('web.admin.message')} <textarea id="annonce-message" rows="6"
+        <label for="annonce-titre">{t('web.admin.titre')}<span class="aide-champ">{t('web.admin.aide_annonce_titre')}</span> <input id="annonce-titre" maxlength="256" required></label>
+        <label for="annonce-message">{t('web.admin.message')}<span class="aide-champ">{t('web.admin.aide_annonce_message')}</span> <textarea id="annonce-message" rows="6"
           maxlength="4000" aria-describedby="aide-annonce" required></textarea></label>
         <button class="bouton principal" type="submit">{t('web.admin.publier')}</button>
       </form>
@@ -6220,6 +6252,83 @@ def _page_html(nom_bot, icone, langue="fr", chemin="/", url_accueil=None):
   </div>
   </div>
 </main>
+<div id="voile-solde" class="voile-confirmation voile-modale" hidden>
+  <form id="form-ajustement" class="modale-formulaire" role="dialog" aria-modal="true"
+        aria-labelledby="titre-voile-solde">
+    <div class="modale-entete">
+      <div>
+        <h3 class="texte-principal" id="titre-voile-solde">{t('web.admin.ajouter_solde')}</h3>
+        <p class="muet texte-secondaire">{t('web.admin.solde_aide')}</p>
+      </div>
+      <button type="button" class="modale-fermer" data-fermer-modale
+              aria-label="{t('web.public.fermer')}">✕</button>
+    </div>
+    <div class="modale-contenu grille-champs">
+        <p class="muet texte-secondaire" id="adj-membre-choisi" hidden></p>
+        <label for="adj-user-id">{t('web.admin.user_id')}<span class="aide-champ">{t('web.admin.aide_user_id')}</span>
+          <input id="adj-user-id" inputmode="numeric" autocomplete="off" pattern="[0-9]{{5,20}}" required></label>
+        <label for="adj-cash">{t('web.admin.delta_cash')}<span class="aide-champ">{t('web.admin.aide_delta_cash')}</span>
+          <input id="adj-cash" type="number" step="1" value="0"></label>
+        <label for="adj-bank">{t('web.admin.delta_banque')}<span class="aide-champ">{t('web.admin.aide_delta_banque')}</span>
+          <input id="adj-bank" type="number" step="1" value="0"></label>
+    </div>
+    <p class="actions-ligne modale-actions">
+      <button type="button" data-fermer-modale>{t('web.admin.annuler')}</button>
+      <button class="bouton principal" type="submit">{t('web.admin.appliquer')}</button>
+    </p>
+  </form>
+</div>
+<div id="voile-item" class="voile-confirmation voile-modale" hidden>
+  <form id="form-item" class="modale-formulaire" role="dialog" aria-modal="true"
+        aria-labelledby="titre-voile-item">
+    <div class="modale-entete">
+      <div>
+        <h3 class="texte-principal" id="titre-voile-item">{t('web.admin.creer_item')}</h3>
+        <p class="muet texte-secondaire">{t('web.config.module_boutique_aide')}</p>
+      </div>
+      <button type="button" class="modale-fermer" data-fermer-modale
+              aria-label="{t('web.public.fermer')}">✕</button>
+    </div>
+    <div class="modale-contenu grille-champs">
+        <label for="item-name">{t('web.admin.item_nom')}<span class="aide-champ">{t('web.admin.aide_item_nom')}</span> <input id="item-name" maxlength="100" required></label>
+        <label for="item-display">{t('web.admin.item_affichage')}<span class="aide-champ">{t('web.admin.aide_item_affichage')}</span> <input id="item-display" maxlength="200"></label>
+        <label for="item-price">{t('web.admin.prix')}<span class="aide-champ">{t('web.admin.aide_prix')}</span> <input id="item-price" type="number" min="0" step="1" required></label>
+        <label for="item-description">{t('web.admin.description')}<span class="aide-champ">{t('web.admin.aide_item_description')}</span> <input id="item-description" maxlength="1000"></label>
+        <label for="item-stock">{t('web.admin.stock')}<span class="aide-champ">{t('web.admin.aide_stock')}</span> <input id="item-stock" type="number" min="0" step="1"></label>
+        <label for="item-max">{t('web.admin.quantite_max')}<span class="aide-champ">{t('web.admin.aide_quantite_max')}</span>
+          <input id="item-max" type="number" min="0" step="1"></label>
+        <div class="champ-selecteur"><span class="etiquette-selecteur" id="item-roles-requis-etiquette">{t('web.admin.roles_requis')}</span><span class="aide-champ">{t('web.admin.aide_roles_requis')}</span><div class="selecteur" data-selecteur="role" data-cible="item-roles-requis" data-valeur="id" data-multiple="1"><input type="hidden" id="item-roles-requis"></div></div>
+        <div class="champ-selecteur"><span class="etiquette-selecteur" id="item-roles-donnes-etiquette">{t('web.admin.roles_donnes')}</span><span class="aide-champ">{t('web.admin.aide_roles_donnes')}</span><div class="selecteur" data-selecteur="role" data-cible="item-roles-donnes" data-valeur="id" data-multiple="1"><input type="hidden" id="item-roles-donnes"></div></div>
+        <div class="champ-selecteur"><span class="etiquette-selecteur" id="item-roles-retires-etiquette">{t('web.admin.roles_retires')}</span><span class="aide-champ">{t('web.admin.aide_roles_retires')}</span><div class="selecteur" data-selecteur="role" data-cible="item-roles-retires" data-valeur="id" data-multiple="1"><input type="hidden" id="item-roles-retires"></div></div>
+        <div class="champ-selecteur"><span class="etiquette-selecteur" id="item-roles-exclus-etiquette">{t('web.admin.roles_exclus')}</span><span class="aide-champ">{t('web.admin.aide_roles_exclus')}</span><div class="selecteur" data-selecteur="role" data-cible="item-roles-exclus" data-valeur="id" data-multiple="1"><input type="hidden" id="item-roles-exclus"></div></div>
+    </div>
+    <p class="actions-ligne modale-actions">
+      <button type="button" data-fermer-modale>{t('web.admin.annuler')}</button>
+      <button class="bouton principal" type="submit">{t('web.admin.creer_item_bouton')}</button>
+    </p>
+  </form>
+</div>
+<div id="voile-salaire" class="voile-confirmation voile-modale" hidden>
+  <form id="form-salaire" class="modale-formulaire" role="dialog" aria-modal="true"
+        aria-labelledby="titre-voile-salaire">
+    <div class="modale-entete">
+      <div>
+        <h3 class="texte-principal" id="titre-voile-salaire">{t('web.admin.ajouter_role_salaire')}</h3>
+        <p class="muet texte-secondaire">{t('web.config.module_salaires_aide')}</p>
+      </div>
+      <button type="button" class="modale-fermer" data-fermer-modale
+              aria-label="{t('web.public.fermer')}">✕</button>
+    </div>
+    <div class="modale-contenu grille-champs">
+        <div class="champ-selecteur"><span class="etiquette-selecteur" id="salaire-role-id-etiquette">{t('web.admin.role_id')}</span><span class="aide-champ">{t('web.admin.aide_salaire_role')}</span><div class="selecteur" data-selecteur="role" data-cible="salaire-role-id" data-valeur="id"><input type="hidden" id="salaire-role-id"></div></div>
+        <label for="salaire-montant">{t('web.admin.salaire')}<span class="aide-champ">{t('web.admin.aide_salaire_montant')}</span> <input id="salaire-montant" type="number" min="1" step="1" placeholder="35" required></label>
+    </div>
+    <p class="actions-ligne modale-actions">
+      <button type="button" data-fermer-modale>{t('web.admin.annuler')}</button>
+      <button class="bouton principal" type="submit">{t('web.admin.ajouter')}</button>
+    </p>
+  </form>
+</div>
 <div id="voile-confirmation" class="voile-confirmation" hidden>
   <div class="modale-confirmation" role="alertdialog" aria-modal="true"
        aria-labelledby="confirmation-modale-titre"
@@ -6338,8 +6447,9 @@ tbody tr:nth-child(even) { background:var(--panneau-voile); }
   text-transform:capitalize; }
 .variable { display:flex; gap:var(--espace-3); align-items:center;
   margin:0; flex-wrap:wrap; }
-.variable label { flex:1; min-width:min(200px,100%); margin:0;
-  color:var(--texte); font-weight:600; }
+.variable label { margin:0; color:var(--texte); font-weight:600; }
+.champ-variable { display:flex; flex-direction:column;
+  gap:var(--espace-1); flex:1; min-width:min(200px,100%); }
 .variable input { flex:1; min-width:min(160px,100%); }
 
 /* Coquille façon panel : rail serveurs + zone, identité vert/rouge. */
@@ -6413,7 +6523,8 @@ label.case.maitre { margin:0; }
 .modeles .muet { display:inline-flex; align-items:center;
   min-height:var(--cible); }
 .grille-champs { display:grid; gap:var(--espace-4);
-  grid-template-columns:1fr; }
+  grid-template-columns:minmax(0,1fr); }
+.grille-champs > label { min-width:0; }
 .grille-champs > h3, .grille-champs > button,
 .grille-champs > fieldset { grid-column:1 / -1; }
 .section-champs { display:flex; flex-direction:column;
@@ -6563,10 +6674,8 @@ label.case.maitre { margin:0; }
 }
 /* Classement mobile : on garde l'essentiel sans défilement latéral
    (la colonne Items revient sur écran plus large). */
-#onglet-economie .tableau-conteneur table { min-width:0; }
-#liste-items, #liste-salaires { max-height:22rem; overflow-y:auto;
-  overscroll-behavior:contain; scroll-padding-block:var(--espace-2);
-  padding-right:var(--espace-2); }
+#onglet-economie .tableau-contenu table { min-width:0; }
+.tableau-contenu { max-height:22rem; }
 #onglet-economie th:nth-child(6), #onglet-economie td:nth-child(6) {
   display:none; }
 #table-users tr.selectionne { background:var(--panneau2);
@@ -6672,12 +6781,78 @@ html { scroll-padding-bottom:calc(var(--cible) + var(--espace-6)); }
    la page chaînent vers le défilement principal en bout de course,
    les barres horizontales ne capturent que l'axe horizontal ;
    seuls les menus/panneaux en superposition contiennent. */
-html, #liste-items, #liste-salaires, .tableau-conteneur {
+html, .tableau-contenu, .modale-contenu {
   overscroll-behavior:auto; }
 .rail-contenu, .onglets-contenu, .selecteur-contenu {
   overscroll-behavior-x:contain; overscroll-behavior-y:auto; }
 .selecteur-liste-contenu, .liste-options-contenu {
   overscroll-behavior:contain; }
+
+/* Champs uniformes : label, description d'une ligne, champ. */
+.aide-champ { display:block; color:var(--muet); font-weight:400;
+  font-size:var(--texte-s); line-height:1.35;
+  white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.entete-carte { display:flex; gap:var(--espace-3);
+  align-items:flex-start; justify-content:space-between;
+  flex-wrap:wrap; }
+.entete-carte > div { display:flex; flex-direction:column;
+  gap:var(--espace-1); flex:1 1 14rem; min-width:0; }
+.entete-carte .bouton { flex:none; }
+.tableau-contenu { max-height:22rem; padding:0 var(--espace-3)
+  var(--espace-2); }
+.tableau td .texte-secondaire { display:block; }
+.tableau td:last-child { text-align:right; }
+.tableau td .danger { white-space:nowrap; }
+#onglet-economie .tableau-contenu { max-height:24rem; }
+/* Modales d'ajout/création : mère opaque, contenu fils défilant
+   avec fondu, en-tête et actions toujours visibles. */
+.voile-modale { z-index:50; }
+.modale-formulaire { width:100%; max-width:36rem;
+  max-height:calc(100dvh - 2 * var(--espace-4));
+  display:flex; flex-direction:column; overflow:hidden;
+  background:var(--panneau); border:1px solid var(--bord-fort);
+  border-radius:var(--rayon-l); box-shadow:var(--ombre);
+  animation:apparition 200ms ease both; }
+.modale-entete { flex:none; display:flex; gap:var(--espace-3);
+  align-items:flex-start; justify-content:space-between;
+  padding:var(--espace-4) var(--espace-4) var(--espace-3);
+  border-bottom:1px solid var(--bord); }
+.modale-entete > div { display:flex; flex-direction:column;
+  gap:var(--espace-1); min-width:0; }
+.modale-entete h3 { color:var(--vert-clair);
+  font-size:var(--texte-l); }
+.modale-fermer { flex:none; width:var(--cible);
+  height:var(--cible); min-height:var(--cible); padding:0;
+  border-radius:50%; font-size:1rem; }
+.modale-contenu { flex:1; min-height:0; overflow-y:auto;
+  overscroll-behavior:contain;
+  padding:var(--espace-4) var(--espace-4) var(--espace-6);
+  scroll-padding-block:var(--espace-3); }
+.modale-actions { flex:none; margin:0;
+  padding:var(--espace-3) var(--espace-4) var(--espace-4);
+  border-top:1px solid var(--bord); }
+/* Modules dans la configuration générale : cartes évidentes,
+   état lisible d'un coup d'œil, interrupteur à droite. */
+.liste-modules-config { display:grid; gap:var(--espace-2);
+  grid-template-columns:minmax(0,1fr); }
+label.case.module-carte { margin:0; width:100%; min-width:0;
+  justify-content:space-between; gap:var(--espace-3);
+  padding:var(--espace-3); border:1px solid var(--bord);
+  border-radius:var(--rayon-m); background:var(--panneau2); }
+label.case.module-carte:has(input:checked) {
+  border-color:var(--bord-vert); }
+.module-texte { display:flex; flex-direction:column;
+  gap:var(--espace-1); flex:1; min-width:0; }
+.module-etat { flex:none; font-size:var(--texte-s);
+  font-weight:700; color:var(--muet); }
+label.case.module-carte:has(input:checked) .module-etat {
+  color:var(--vert-clair); }
+@media (min-width:721px) {
+  .liste-modules-config {
+    grid-template-columns:repeat(auto-fit,minmax(min(240px,100%),1fr)); }
+  .modale-contenu { padding-inline:var(--espace-5); }
+  .modale-entete, .modale-actions { padding-inline:var(--espace-5); }
+}
 """
 
 _CSS = _CSS_BASE + _CSS_SPECIFIQUE
@@ -7173,11 +7348,19 @@ function cleBrouillon(module) {
   return "boukibot_brouillon_" + etat.serveurId + "_" +
     (module || etat.moduleActuel);
 }
+const FORMULAIRES_MODALES = { economie: "form-ajustement",
+  boutique: "form-item", salaires: "form-salaire" };
+function zonesBrouillon(module) {
+  const nom = module || etat.moduleActuel;
+  const zones = [$("onglet-" + nom)];
+  if (FORMULAIRES_MODALES[nom]) zones.push($(FORMULAIRES_MODALES[nom]));
+  return zones.filter(Boolean);
+}
 function champsBrouillon(module) {
-  const panneau = $("onglet-" + (module || etat.moduleActuel));
-  if (!panneau) return [];
-  return Array.from(panneau.querySelectorAll(
-    "input[id], textarea[id]")).filter((champ) =>
+  const zones = zonesBrouillon(module);
+  if (!zones.length) return [];
+  return zones.flatMap((zone) => Array.from(zone.querySelectorAll(
+    "input[id], textarea[id]"))).filter((champ) =>
     (champ.type !== "hidden" || champ.dataset.brouillon) &&
     champ.type !== "search" &&
     champ.id !== "confirmation-saisie" &&
@@ -7192,8 +7375,7 @@ function sauverBrouillon() {
   }
   const sels = {};
   for (const sel of selecteurs.values()) {
-    const panneau = $("onglet-" + etat.moduleActuel);
-    if (panneau && panneau.contains(sel.racine)) {
+    if (zonesBrouillon().some((zone) => zone.contains(sel.racine))) {
       sels[sel.cible] = sel.selection.map((o) =>
         sel.multiple ? o.id : valeurOption(sel, o));
     }
@@ -7257,13 +7439,14 @@ function restaurerBrouillon(module) {
   return restaure;
 }
 function brancherBrouillon() {
-  document.querySelectorAll("#vue-dashboard form").forEach((formulaire) => {
+  document.querySelectorAll(
+    "#vue-dashboard form, .modale-formulaire").forEach((formulaire) => {
     formulaire.addEventListener("input", planifierBrouillon);
     formulaire.addEventListener("change", planifierBrouillon);
   });
   // Les chips des sélecteurs ne déclenchent pas d'input : on écoute les
   // clics dans les panneaux (choix/retrait) pour resauver après coup.
-  $("vue-dashboard").addEventListener("click", (e) => {
+  document.addEventListener("click", (e) => {
     if (e.target.closest(".selecteur")) planifierBrouillon();
   });
 }
@@ -7798,10 +7981,13 @@ function remplirConfig(config, nomDiscord) {
       !config.modules || config.modules[nom] !== false;
   }
   majSelecteursDepuisChamps();
+  majEtatsModules();
+  majNavModules();
 }
 
 function activerOnglet(nom, depuisUtilisateur) {
   if (!MODULES.includes(nom)) nom = "configuration";
+  if (ONGLETS_MODULES[nom] && !moduleActif(nom)) nom = "configuration";
   etat.moduleActuel = nom;
   document.querySelectorAll(".onglets button").forEach((b) => {
     const actif = b.dataset.onglet === nom;
@@ -7846,7 +8032,101 @@ function activerOnglet(nom, depuisUtilisateur) {
   if (depuisUtilisateur) restaurerBrouillon(nom);
 }
 
+
+// Modales d'ajout/création : bouton -> modale, fermeture croix,
+// Annuler, clic extérieur ou Échap, focus piégé puis rendu.
+let modaleOuverte = null;
+let declencheurModale = null;
+function ouvrirModale(id, declencheur) {
+  const voile = $(id);
+  if (!voile) return;
+  declencheurModale = declencheur || document.activeElement;
+  modaleOuverte = voile;
+  voile.hidden = false;
+  const contenu = voile.querySelector(".modale-contenu");
+  if (window.BoukiFondu && contenu) window.BoukiFondu.maj(contenu);
+  const premier = voile.querySelector(
+    ".modale-contenu input:not([type=hidden]):not([readonly]), " +
+    ".modale-contenu .selecteur-recherche, .modale-fermer");
+  if (premier) premier.focus();
+}
+function fermerModale(voile) {
+  const cible = voile || modaleOuverte;
+  if (!cible) return;
+  cible.hidden = true;
+  if (modaleOuverte === cible) modaleOuverte = null;
+  if (declencheurModale && declencheurModale.focus)
+    declencheurModale.focus();
+  declencheurModale = null;
+}
+function brancherModales() {
+  document.querySelectorAll("[data-ouvrir-modale]").forEach((bouton) => {
+    bouton.addEventListener("click", () =>
+      ouvrirModale(bouton.dataset.ouvrirModale, bouton));
+  });
+  document.querySelectorAll(".voile-modale").forEach((voile) => {
+    voile.addEventListener("click", (e) => {
+      if (e.target === voile ||
+          e.target.closest("[data-fermer-modale]")) fermerModale(voile);
+    });
+    voile.addEventListener("keydown", (e) => {
+      if (e.key === "Escape") { fermerModale(voile); return; }
+      if (e.key !== "Tab") return;
+      const focusables = Array.from(voile.querySelectorAll(
+        "button, input, textarea, [tabindex]")).filter((n) =>
+        !n.disabled && n.type !== "hidden" && n.offsetParent !== null);
+      if (!focusables.length) return;
+      const premier = focusables[0];
+      const dernier = focusables[focusables.length - 1];
+      if (e.shiftKey && document.activeElement === premier) {
+        e.preventDefault(); dernier.focus();
+      } else if (!e.shiftKey && document.activeElement === dernier) {
+        e.preventDefault(); premier.focus();
+      }
+    });
+  });
+}
+
+// Modules désactivés : absents de la navigation, réactivables
+// depuis la configuration générale. État lu dans etat.config.
+const ONGLETS_MODULES = { boutique: "boutique", salaires: "salaires" };
+function moduleActif(nom) {
+  const modules = (etat.config || {}).modules;
+  return !modules || modules[nom] !== false;
+}
+function majEtatsModules() {
+  document.querySelectorAll("[data-etat-module]").forEach((zone) => {
+    const champ = $("cfg-mod-" + zone.dataset.etatModule);
+    const actif = champ ? champ.checked : true;
+    zone.textContent = actif ? T("Actif", "On") : T("Désactivé", "Off");
+  });
+}
+function majNavModules() {
+  for (const [module, onglet] of Object.entries(ONGLETS_MODULES)) {
+    const bouton = $("onglet-btn-" + onglet);
+    if (bouton) bouton.hidden = !moduleActif(module);
+  }
+  document.querySelectorAll(".onglets .categorie").forEach((cat) => {
+    const boutons = Array.from(
+      cat.querySelectorAll("button[data-onglet]"));
+    cat.hidden = boutons.length > 0 &&
+      boutons.every((b) => b.hidden);
+  });
+  if (etat.moduleActuel && ONGLETS_MODULES[etat.moduleActuel] &&
+      !moduleActif(etat.moduleActuel)) {
+    activerOnglet("configuration", true);
+  }
+}
+
 function base() { return "/api/guilds/" + encodeURIComponent(etat.serveurId); }
+
+function ligneTableau(texte, colonnes) {
+  const ligne = el("tr");
+  const cellule = el("td", texte, "etat-vide");
+  cellule.colSpan = colonnes;
+  ligne.appendChild(cellule);
+  return ligne;
+}
 
 async function chargerUsers() {
   const corps = $("table-users");
@@ -7872,7 +8152,7 @@ async function chargerUsers() {
     ligne.appendChild(cellule);
     corps.appendChild(ligne);
   }
-  donnees.users.forEach((user, index) => {
+  donnees.users.slice(0, 10).forEach((user, index) => {
     const ligne = el("tr");
     ligne.appendChild(el("td", index + 1));
     ligne.appendChild(el("td",
@@ -7897,9 +8177,8 @@ async function chargerUsers() {
         (user.display_name || user.username ||
          T("Ancien membre", "Former member"));
       choisi.hidden = false;
-      $("form-ajustement").scrollIntoView({ behavior: "smooth",
-                                            block: "start" });
-      $("adj-cash").focus({ preventScroll: true });
+      ouvrirModale("voile-solde", ligne);
+      $("adj-cash").focus();
     });
     corps.appendChild(ligne);
   });
@@ -7934,42 +8213,40 @@ function ajouterTexteAvecEmojis(parent, texte) {
 async function chargerItems() {
   const liste = $("liste-items");
   liste.setAttribute("aria-busy", "true");
-  liste.replaceChildren(el("li", T("Chargement des items…",
-                                     "Loading items…"),
-                           "etat-chargement"));
+    liste.replaceChildren(ligneTableau(T("Chargement des items…",
+                                     "Loading items…"), 4));
   let donnees;
   try { donnees = await api(base() + "/items"); }
   catch (e) {
-    liste.replaceChildren(el("li", T("Chargement impossible : ", "Loading failed: ") +
-      e.message, "etat-vide"));
+      liste.replaceChildren(ligneTableau(
+      T("Chargement impossible : ", "Loading failed: ") + e.message, 4));
     throw e;
   } finally { liste.removeAttribute("aria-busy"); }
   liste.replaceChildren();
   if (!donnees.items.length) {
-    liste.appendChild(el("li", T("Aucun item pour le moment. Crée le " +
-      "premier avec le formulaire ci-dessus.",
-      "No item yet. Create the first one with the form above."),
-      "etat-vide"));
+      liste.appendChild(ligneTableau(T("Aucun item pour le moment. Crée le " +
+      "premier avec le bouton ci-dessus.",
+      "No item yet. Create the first one with the button above."), 4));
   }
   for (const item of donnees.items) {
-    const li = el("li");
-    const bloc = el("span", null, "grandit");
+    const ligne = el("tr");
+    const bloc = el("td");
     const titreItem = el("strong", null, "texte-principal");
     ajouterTexteAvecEmojis(titreItem, item.display_name || item.name);
     bloc.appendChild(titreItem);
-    bloc.appendChild(el("span",
-      item.name + " — " + nombre(item.price)
-      + T(" · stock : ", " · stock: ") +
-      (item.amount_in_stock === "unlimited" ? T("illimité", "unlimited")
-                                            : nombre(item.amount_in_stock)),
-      "texte-secondaire"));
+    bloc.appendChild(el("span", item.name, "muet texte-secondaire"));
     if (item.description) {
       const descItem = el("span", null, "muet texte-secondaire");
       descItem.title = item.description;
       ajouterTexteAvecEmojis(descItem, item.description);
       bloc.appendChild(descItem);
     }
-    li.appendChild(bloc);
+    ligne.appendChild(bloc);
+    ligne.appendChild(el("td", nombre(item.price)));
+    ligne.appendChild(el("td",
+      item.amount_in_stock === "unlimited" ? T("illimité", "unlimited")
+                                            : nombre(item.amount_in_stock)));
+    const celluleAction = el("td");
     const supprimer = el("button", T("Supprimer", "Delete"), "danger");
     supprimer.type = "button";
     supprimer.addEventListener("click", async () => {
@@ -7989,36 +8266,39 @@ async function chargerItems() {
       } catch (e) { message(e.message, "erreur"); }
       finally { occuper(supprimer, false); }
     });
-    li.appendChild(supprimer);
-    liste.appendChild(li);
+    celluleAction.appendChild(supprimer);
+    ligne.appendChild(celluleAction);
+    liste.appendChild(ligne);
   }
 }
 
 async function chargerSalaires() {
   const liste = $("liste-salaires");
   liste.setAttribute("aria-busy", "true");
-  liste.replaceChildren(el("li", T("Chargement des salaires…",
-                                     "Loading salaries…"),
-                           "etat-chargement"));
+    liste.replaceChildren(ligneTableau(T("Chargement des salaires…",
+                                     "Loading salaries…"), 3));
   let donnees;
   try { donnees = await api(base() + "/income-roles"); }
   catch (e) {
-    liste.replaceChildren(el("li", T("Chargement impossible : ", "Loading failed: ") +
-      e.message, "etat-vide"));
+      liste.replaceChildren(ligneTableau(
+      T("Chargement impossible : ", "Loading failed: ") + e.message, 3));
     throw e;
   } finally { liste.removeAttribute("aria-busy"); }
   liste.replaceChildren();
   if (!donnees.income_roles.length) {
-    liste.appendChild(el("li", T("Aucun rôle à salaire. Ajoute le " +
-      "premier avec le formulaire ci-dessus.",
-      "No salary role yet. Add the first one with the form above."),
-      "etat-vide"));
+      liste.appendChild(ligneTableau(T("Aucun rôle à salaire. Ajoute le " +
+      "premier avec le bouton ci-dessus.",
+      "No salary role yet. Add the first one with the button above."), 3));
   }
   for (const role of donnees.income_roles) {
-    const li = el("li");
-    li.appendChild(el("span",
-      (role.role_name || T("Rôle introuvable/supprimé (ID ", "Role not found/deleted (ID ") + role.role_id + (role.role_name ? "" : ")")) + " — " +
-      nombre(role.role_income) + T(" par période", " per period"), "grandit"));
+    const ligne = el("tr");
+    ligne.appendChild(el("td",
+      role.role_name || T("Rôle introuvable/supprimé (ID ",
+        "Role not found/deleted (ID ") + role.role_id +
+        (role.role_name ? "" : ")")));
+    ligne.appendChild(el("td", nombre(role.role_income) +
+      T(" par période", " per period")));
+    const celluleAction = el("td");
     const supprimer = el("button", T("Supprimer", "Delete"), "danger");
     supprimer.type = "button";
     supprimer.addEventListener("click", async () => {
@@ -8036,8 +8316,9 @@ async function chargerSalaires() {
       } catch (e) { message(e.message, "erreur"); }
       finally { occuper(supprimer, false); }
     });
-    li.appendChild(supprimer);
-    liste.appendChild(li);
+    celluleAction.appendChild(supprimer);
+    ligne.appendChild(celluleAction);
+    liste.appendChild(ligne);
   }
 }
 
@@ -8072,6 +8353,28 @@ function libelleModule(nom) {
   const paire = LIBELLES_MODULES[nom];
   return paire ? T(paire[0], paire[1]) : nom;
 }
+const AIDES_VARIABLES = {
+  delay: ["Le temps d'attente entre deux utilisations.",
+          "The wait between two uses."],
+  proba: ["Les chances que ça réussisse.",
+          "The chance it succeeds."],
+  min_revenue: ["Le plus petit gain possible.",
+                "The smallest possible gain."],
+  max_revenue: ["Le plus gros gain possible.",
+                "The biggest possible gain."],
+  min_gain_amount_percentage: ["Le plus petit gain, en % du cash visé.",
+                               "The smallest gain, as % of targeted cash."],
+  max_gain_amount_percentage: ["Le plus gros gain, en % du cash visé.",
+                               "The biggest gain, as % of targeted cash."],
+  min_lose_amount_percentage: ["La plus petite perte si ça échoue, en %.",
+                               "The smallest loss on failure, as %."],
+  max_lose_amount_percentage: ["La plus grosse perte si ça échoue, en %.",
+                               "The biggest loss on failure, as %."],
+};
+function aideVariable(variable) {
+  const paire = AIDES_VARIABLES[variable];
+  return paire ? T(paire[0], paire[1]) : "";
+}
 function libelleVariable(variable) {
   const paire = LIBELLES_VARIABLES[variable];
   if (paire) return T(paire[0], paire[1]);
@@ -8100,7 +8403,13 @@ async function chargerModules() {
   }
   for (const module of donnees.modules) {
     const bloc = el("div", null, "module");
-    bloc.appendChild(el("h4", libelleModule(module.name)));
+    const titreModule = el("h4", libelleModule(module.name));
+    const moduleConfig = module.name === "crime" ? "crime" : "jeux";
+    if (!moduleActif(moduleConfig)) {
+      titreModule.appendChild(el("span",
+        " · " + T("Désactivé", "Off"), "module-etat"));
+    }
+    bloc.appendChild(titreModule);
     const variables = Object.keys(module.variables).sort((a, b) => {
       const ia = ORDRE_VARIABLES.indexOf(a);
       const ib = ORDRE_VARIABLES.indexOf(b);
@@ -8121,9 +8430,14 @@ async function chargerModules() {
       champ.value = module.variables[variable];
       champ.id = "var-" + module.name + "-" +
         variable.replace(/[^A-Za-z0-9_-]/g, "-");
+      const blocChamp = el("div", null, "champ-variable");
       const etiquette = el("label", libelleVariable(variable));
       etiquette.htmlFor = champ.id;
-      ligne.appendChild(etiquette);
+      blocChamp.appendChild(etiquette);
+      if (aideVariable(variable))
+        blocChamp.appendChild(el("span", aideVariable(variable),
+                                 "aide-champ"));
+      ligne.appendChild(blocChamp);
       ligne.appendChild(champ);
       const enregistrer = el("button", T("Enregistrer", "Save"));
       enregistrer.type = "button";
@@ -8396,6 +8710,7 @@ function majApercusEmojis() {
 
 function brancherFormulaires() {
   brancherConfirmation();
+  brancherModales();
   brancherEmojis();
   initSelecteurs();
   brancherBrouillon();
@@ -8421,6 +8736,7 @@ function brancherFormulaires() {
     $("item-price").value = "15";
     $("item-description").value = T(
       "Un badge à collectionner.", "A collectible badge.");
+    ouvrirModale("voile-item", $("modele-item"));
     $("item-name").focus();
   });
   $("modele-annonce").addEventListener("click", () => {
@@ -8558,6 +8874,9 @@ function brancherFormulaires() {
     montrer("vue-login");
   });
 
+  for (const nom of ["crime", "posts", "boutique", "salaires", "jeux"]) {
+    $("cfg-mod-" + nom).addEventListener("change", majEtatsModules);
+  }
   for (const evenement of ["input", "change"]) {
     $("form-config").addEventListener(evenement, () => {
       $("config-modifiee").hidden = false;
@@ -8624,6 +8943,7 @@ function brancherFormulaires() {
               (donnees.clamped
                 ? T(" (plafonné à 0)", " (floored at 0)") : "") + ".",
               "succes");
+      fermerModale($("voile-solde"));
       await chargerUsers();
     } catch (e) { message(e.message, "erreur"); }
     finally { occuper(evenement.submitter, false); }
@@ -8654,6 +8974,7 @@ function brancherFormulaires() {
           "item-roles-retires", "item-roles-exclus"]) viderSelecteur(cible);
       effacerBrouillon("boutique");
       message(T("Item créé.", "Item created."), "succes");
+      fermerModale($("voile-item"));
       await chargerItems();
     } catch (e) { message(e.message, "erreur"); }
     finally { occuper(evenement.submitter, false); }
@@ -8679,6 +9000,7 @@ function brancherFormulaires() {
       viderSelecteur("salaire-role-id");
       effacerBrouillon("salaires");
       message(T("Rôle à salaire ajouté.", "Salary role added."), "succes");
+      fermerModale($("voile-salaire"));
       await chargerSalaires();
     } catch (e) { message(e.message, "erreur"); }
     finally { occuper(evenement.submitter, false); }
@@ -9234,8 +9556,7 @@ window.BoukiFondu = (() => {
     ".onglets-contenu, " +
     ".selecteur-liste-contenu, .liste-options-contenu, " +
     ".panneau-emojis-contenu, " +
-    ".selecteur-contenu, .tableau-conteneur, " +
-    "#liste-items, #liste-salaires";
+    ".selecteur-contenu, .tableau-contenu, .modale-contenu";
   const zones = new Set();
   const MARGE = 2;  // tolérance d'arrondi des navigateurs
   const FONDU_MAX = 32;  // 2rem, atteint progressivement

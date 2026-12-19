@@ -11,7 +11,7 @@ ZONES = (".liste-repli", ".rail-contenu", ".onglets-contenu",
          ".selecteur-liste-contenu",
          ".liste-options-contenu", ".panneau-emojis-contenu",
          ".selecteur-contenu",
-         ".tableau-conteneur", "#liste-items", "#liste-salaires")
+         ".tableau-contenu", ".modale-contenu")
 
 
 class TestFonduDebordement(unittest.TestCase):
@@ -49,8 +49,10 @@ class TestFonduDebordement(unittest.TestCase):
         self.assertIn("ResizeObserver", d._JS_LANGUE)
 
     def test_listes_boutique_salaires_plafonnees(self):
-        self.assertIn("#liste-items, #liste-salaires { max-height:22rem; "
-                      "overflow-y:auto;", d._CSS)
+        # Tableaux uniformes plafonnés, mère opaque, fils défilant.
+        self.assertIn(".tableau-contenu { max-height:22rem;", d._CSS)
+        self.assertIn(".tableau { background:var(--panneau);", d._CSS)
+        self.assertNotIn('".tableau,', d._JS_LANGUE)
 
 
 if __name__ == "__main__":
