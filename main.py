@@ -832,7 +832,8 @@ async def executer_commande(command, param, message):
     # pendant l'attente d'une réponse.
     _INTERACTIVES = {"blackjack", "bj", "roulette", "rl",
                      "create-item", "new-item", "item-create",
-                     "delete-item", "remove-item", "remove-user-item"}
+                     "delete-item", "remove-item", "remove-user-item",
+                     "clean-leaderboard", "clean-lb"}
     try:
         nom = command[0] if command else ""
         if message.guild is not None and nom not in _INTERACTIVES:
@@ -2406,17 +2407,44 @@ async def _executer_commande_impl(command, param, message):
             await channel.send(embed=harmoniser(embed))
             return
 
-        security_check = False
-        sec_embed = discord.Embed(title="Attention", description="🚨 Cela supprimera définitivement toutes les instances utilisateur qui ont quitté le serveur !\nVoulez-vous continuer ? [y/N]", color=discord.Color.from_rgb(3, 169, 244))
+        # Aperçu d'abord : nombre exact annoncé, et zéro parti ne
+        # demande aucune confirmation. Preuve du cache complet
+        # incluse, sinon erreur et aucune suppression.
+        try:
+            status, nb_partis = await db_handler.compter_membres_partis(server)
+        except Exception as e:
+            logger.info(e)
+            await send_error(channel)
+            return
+        if status == "error":
+            color = discord_error_rgb_code
+            embed = discord.Embed(description=f"{nb_partis}", color=color)
+            embed.set_author(name=username, icon_url=user_pfp)
+            embed.set_footer(text=f"{nom_bot} | {format_datetime(datetime.now(), format='d MMMM y à HH:mm', locale='fr_FR')}", icon_url=BOT_ICON)
+            await channel.send(embed=harmoniser(embed))
+            return
+        if not nb_partis:
+            color = discord.Color.from_rgb(102, 187, 106)
+            embed = discord.Embed(description=f"{emoji_worked} " + _t("Aucun membre parti à purger : tous les comptes sont ceux de membres présents."), color=color)
+            embed.set_author(name=username, icon_url=user_pfp)
+            embed.set_footer(text=f"{nom_bot} | {format_datetime(datetime.now(), format='d MMMM y à HH:mm', locale='fr_FR')}", icon_url=BOT_ICON)
+            await channel.send(embed=harmoniser(embed))
+            return
+
+        sec_embed = discord.Embed(title="Attention", description="🚨 " + _t("Cela supprimera définitivement les comptes des {nombre} membre(s) parti(s), soldes compris. Seuls les membres qui ont quitté le serveur sont concernés, et c'est irréversible.\nVoulez-vous continuer ? [y/N]", nombre=nb_partis), color=discord.Color.from_rgb(3, 169, 244))
         await channel.send(embed=harmoniser(sec_embed))
 
         security_check_input = await get_user_input(message)
-        if security_check_input.strip().lower() not in ["yes", "y"]:
+        if security_check_input.strip().lower() not in ["yes", "y", "oui", "o"]:
             await channel.send(f"{emoji_error}  " + _t("Commande annulée."))
             return
 
         try:
-            status, clean_lb_return = await db_handler.clean_leaderboard(server)
+            # Verrou seulement pour la suppression elle-même : la
+            # commande est interactive (confirmation), donc hors du
+            # verrou global de executer_commande.
+            async with db_handler.verrou_base():
+                status, clean_lb_return = await db_handler.clean_leaderboard(server)
             if status == "error":
                 color = discord_error_rgb_code
                 embed = discord.Embed(description=f"{clean_lb_return}", color=color)

@@ -8,6 +8,7 @@ from presentation import (harmoniser, creer_embed, montant, nombre, duree,
                           timestamp_dans, pseudo_discord)
 from guild_config import get_config, set_config, pluriel_monnaie, valider_monnaie
 import anonymisation
+import purge_membres
 from variables_modules import normaliser_variables, valider_variable
 from equilibrage import (PLAFONDS_PERTES, PLAFOND_GAIN_ROB,
                          MISE_MIN, MISE_MAX, perte_plafonnee,
@@ -1377,20 +1378,33 @@ class pythonboat_database_handler:
 	# REMOVE GONE USERS / CLEAN LEADERBOARD
 	#
 	
-	async def _membres_complets(self, server):
+	async def _membres_complets(self, server, strict=False):
 		"""True si le cache des membres est complet (chunk si besoin).
 
 		Sans cela, clean-leaderboard supprimerait les comptes de
 		membres simplement absents du cache, et les salaires
-		oublieraient des bénéficiaires.
+		oublieraient des bénéficiaires. En mode strict (purge),
+		member_count doit être connu et atteint (marge départs des
+		gros serveurs seulement, voir purge_membres.cache_complet)
+		et le chunk est borné : sans preuve, aucune suppression.
 		"""
 		try:
 			attendus = getattr(server, "member_count", None)
-			if attendus is not None and len(server.members) >= attendus:
+			if strict:
+				if purge_membres.cache_complet(
+						len(server.members), attendus):
+					return True
+			elif attendus is not None and len(server.members) >= attendus:
 				return True
 			if hasattr(server, "chunk"):
-				await server.chunk()
+				if strict:
+					await asyncio.wait_for(server.chunk(), timeout=15)
+				else:
+					await server.chunk()
 			attendus = getattr(server, "member_count", None)
+			if strict:
+				return purge_membres.cache_complet(
+					len(server.members), attendus)
 			if attendus is None:
 				return True
 			# Marge : arrivées/départs pendant le chunk.
@@ -1399,57 +1413,35 @@ class pythonboat_database_handler:
 			logger.info(f"Chunk membres impossible : {erreur}")
 			return False
 
+	async def compter_membres_partis(self, server):
+		"""Aperçu purge : (statut, nombre de comptes partis).
+
+		Même preuve stricte que clean_leaderboard, sans rien
+		supprimer : sert à annoncer le nombre exact avant
+		confirmation (slash et dashboard partagent la logique).
+		"""
+		if not await self._membres_complets(server, strict=True):
+			return "error", ("La liste des membres du serveur n'a "
+				"pas pu être vérifiée en entier : aucun compte "
+				"n'a été supprimé, réessaie dans un instant.")
+		json_content = self._load_json()
+		cles = purge_membres.cles_membres(server.members)
+		return "success", purge_membres.compter_partis(
+			json_content, cles)
+
 	async def clean_leaderboard(self, server):
-		if not await self._membres_complets(server):
-			return "error", ("Cache des membres incomplet : nettoyage "
-				"annulé pour ne supprimer aucun compte à tort.")
+		if not await self._membres_complets(server, strict=True):
+			return "error", ("La liste des membres du serveur n'a "
+				"pas pu être vérifiée en entier : aucun compte "
+				"n'a été supprimé, réessaie dans un instant.")
 		# load json
 		json_content = self._load_json()
-		
-		json_users = json_content["userdata"]
-		json_income_roles = json_content["income_roles"]
-		amount_removed = 0
-		pops = []
-		
-		# we're gonna remove the user instance and the user params in collect etc.
-		pseudos_membres = {anonymisation.pseudonyme(m.id)
-						  for m in server.members}
-		ids_membres = {str(m.id) for m in server.members}
-		for user_index in range(len(json_users)):
-			stocke = str(json_users[user_index]["user_id"])
-			on_server = stocke in pseudos_membres or stocke in ids_membres
-			
-			if not on_server:
-				# delete from the user section
-				pop_index, b = self.find_index_in_db(json_users, json_users[user_index]["user_id"])
-				pops.append(pop_index)
-				
-				amount_removed += 1
-		
-		# basically minus because we go reverse, else we change the whole
-		# list and then we cant work per index anymore !
-		# logger.info(pops)
-		pops.reverse()
-		# logger.info(pops)
-		
-		for index in range(len(pops)):
-			
-			# delete from user income role section
-			for i in range(len(json_income_roles)):
-				try:
-					json_income_roles[i]["last_single_called"].pop(str(json_users[pops[index]]["user_id"]))
-				except:
-					pass
-			
-			del json_users[pops[index]]
-
+		cles = purge_membres.cles_membres(server.members)
+		amount_removed, _restants = purge_membres.purger(
+			json_content, cles)
 		# overwrite, end
-		json_content["userdata"] = json_users
-		json_content["income_roles"] = json_income_roles
 		self.overwrite_json(json_content)
-
 		return "success", amount_removed
-
 
 	#
 	# LEADERBOARD
