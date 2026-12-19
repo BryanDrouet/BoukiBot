@@ -71,7 +71,7 @@ class TestRefonteInterfaces(unittest.TestCase):
         self.assertNotIn("selecteur-langue", pied)
 
     def test_cartes_douces_mobile_first(self):
-        self.assertIn(".hero { padding:var(--espace-5) var(--espace-4);",
+        self.assertIn(".hero { padding:var(--padding-carte);",
                       d._CSS_PUBLIC)
         self.assertNotIn("#fonctionnalites", d._CSS_PUBLIC)
 
