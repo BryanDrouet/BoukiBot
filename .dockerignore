@@ -1,0 +1,19 @@
+__pycache__
+*.pyc
+.git
+*.log
+cache
+test 2
+*.webp
+*.png
+README.md
+start.bat
+.env.example
+Dockerfile
+.dockerignore
+# Secrets et données : jamais dans l'image
+.env
+database.backup.json
+assets/JOem/
+*.docx
+donnees/
