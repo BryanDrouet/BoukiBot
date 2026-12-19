@@ -12,7 +12,8 @@
   --vert:#35c759; --rouge:#ff6b5e; --texte:#f0f4ee; --muet:#aebfae;
   --sombre:#071008; --bord:#2a3d2c; --bord-fort:#6f9a72;
   --rayon-l:16px; --rayon-rond:999px; --cible:44px; }
-* { box-sizing:border-box; }
+* { box-sizing:border-box;
+  -webkit-tap-highlight-color:transparent; }
 body { margin:0; min-height:100dvh; display:grid; place-items:center;
   padding:1rem; background:var(--fond); color:var(--texte);
   font-family:system-ui,-apple-system,"Segoe UI",Roboto,
@@ -31,8 +32,12 @@ body { margin:0; min-height:100dvh; display:grid; place-items:center;
   font-weight:700; text-decoration:none; }
 .bouton-retour { border:1px solid var(--bord-fort); color:var(--texte); }
 .bouton-accueil { background:var(--vert); color:var(--sombre); }
-.actions-erreur a:focus-visible { outline:3px solid var(--vert);
-  outline-offset:2px; }
+.actions-erreur a { outline:3px solid transparent; outline-offset:2px;
+  transition:outline-color 160ms ease; }
+.actions-erreur a:focus:not(:focus-visible) { outline-color:transparent; }
+.actions-erreur a:focus-visible { outline-color:var(--vert); }
+@media (prefers-reduced-motion: reduce) {
+  .actions-erreur a { transition:none; } }
 @media (min-width:561px) {
   .actions-erreur { flex-direction:row; }
   .actions-erreur a { flex:1; }
