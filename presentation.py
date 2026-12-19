@@ -826,7 +826,7 @@ AIDE = {
         ("/admin salaires-distribuer · salaires-reset", "distribuer les salaires, réinitialisation"),
         ("/admin classement", "rafraîchir le classement"),
         ("/admin apercu <type>", "aperçu de démonstration générique (gérants)"),
-        ("/annonce libre · depart · retour · maintenance · arret", "annonces du bot (gérants)"),
+        ("/annonce libre · liste · modifier · supprimer · dupliquer · copier", "annonces du bot (gérants)"),
         ("/config serveur", "nom du serveur, mode, monnaie, salons, rôles (admins)"),
         ("/config vider <champ>", "vider un rôle, un salon ou un emoji (admins)"),
         ("/config modules", "activer/désactiver les modules"),

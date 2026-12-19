@@ -10,7 +10,9 @@ from discord.ext.commands import AutoShardedBot
 from babel.dates import format_datetime
 from datetime import datetime
 from config import *
-from announces import handle_command, publier_annonce_libre
+from announces import (handle_command, publier_annonce_libre,
+                       lister_annonces, modifier_annonce,
+                       supprimer_annonce, dupliquer_annonce)
 from guild_config import (get_config, set_config, module_actif,
                           pluriel_monnaie, valider_monnaie, valider_mode,
                           nom_role_canonique, CHAMPS_VIDABLES,
@@ -3440,6 +3442,25 @@ async def _autocomplete_item(interaction, current):
             if n and current.lower() in n.lower()][:25]
 
 
+async def _autocomplete_annonce(interaction, current):
+    try:
+        if interaction.guild is None:
+            return []
+        cfg = _contexte_interaction(interaction)
+        annonces, erreur = await lister_annonces(cfg, bot, limite=100)
+        if erreur:
+            return []
+    except Exception:
+        return []
+    choix = []
+    for annonce in annonces:
+        etiquette = annonce["titre"][:100]
+        if current.lower() in etiquette.lower():
+            choix.append(app_commands.Choice(
+                name=etiquette, value=annonce["id"]))
+    return choix[:25]
+
+
 MONTANT = "Montant, ou « all » pour tout miser, déposer ou retirer"
 MEMBRE = "Membre du serveur concerné"
 ITEM = "Nom court de l'item (voir /boutique catalogue)"
@@ -4082,6 +4103,149 @@ async def slash_annonce_libre(
         "✅ " + _t("Annonce publiée dans {salon}.",
                    cle="core.annonce_libre_ok",
                    salon=f"<#{resultat}>"),
+        ephemeral=True)
+
+
+def _texte_erreur_annonce(code):
+    textes = {
+        "titre": _t("Le titre doit faire entre 1 et 256 caractères.",
+                    cle="core.annonce_titre_invalide"),
+        "message": _t("Le message doit faire entre 1 et 4 000 caractères.",
+                      cle="core.annonce_message_invalide"),
+        "salon_absent": _t(
+            "Aucun salon d'annonces n'est réglé : choisis-le avec "
+            "`/config serveur`, puis réessaie.",
+            cle="core.annonce_salon_absent"),
+        "introuvable": _t("Cette annonce n'existe plus dans le salon "
+                          "d'annonces.", cle="core.annonce_introuvable"),
+        "lecture_refusee": _t(
+            "Discord a refusé la lecture des annonces : vérifie que "
+            "je peux lire le salon d'annonces.",
+            cle="core.annonce_lecture_refusee"),
+        "envoi_refuse": _t(
+            "Discord a refusé cette action : vérifie mes droits dans "
+            "le salon d'annonces.", cle="core.annonce_envoi_refuse"),
+    }
+    return textes.get(code, textes["envoi_refuse"])
+
+
+async def _refus_annonce(interaction, code):
+    await interaction.response.send_message(
+        embed=embed_erreur(_texte_erreur_annonce(code)), ephemeral=True)
+
+
+@groupe_annonce.command(
+    name="liste",
+    description="📣 Lister les annonces en cours (gérants)")
+async def slash_annonce_liste(interaction: discord.Interaction):
+    cfg = await _cfg_gerant_ou_refus(interaction)
+    if cfg is None:
+        return
+    annonces, erreur = await lister_annonces(cfg, bot)
+    if erreur:
+        await _refus_annonce(interaction, erreur)
+        return
+    if not annonces:
+        texte = _t("Aucune annonce en cours.",
+                   cle="core.annonce_liste_vide")
+    else:
+        texte = "\n".join(
+            f"• **{a['titre'][:120]}** — `{a['id']}`"
+            for a in annonces[:25])
+    await interaction.response.send_message(
+        embed=creer_embed(
+            "annonce",
+            titre=_t("Annonces en cours", cle="core.annonce_liste_titre"),
+            description=texte),
+        ephemeral=True)
+
+
+@groupe_annonce.command(
+    name="modifier",
+    description="📣 Modifier une annonce en cours (gérants)")
+@app_commands.describe(annonce="Annonce à modifier",
+                       titre="Nouveau titre",
+                       message="Nouveau message")
+@app_commands.autocomplete(annonce=_autocomplete_annonce)
+async def slash_annonce_modifier(
+        interaction: discord.Interaction, annonce: str,
+        titre: app_commands.Range[str, 1, 256],
+        message: app_commands.Range[str, 1, 4000]):
+    cfg = await _cfg_gerant_ou_refus(interaction)
+    if cfg is None:
+        return
+    ok, resultat = await modifier_annonce(
+        cfg, bot, logger, annonce, titre, message)
+    if not ok:
+        await _refus_annonce(interaction, resultat)
+        return
+    await interaction.response.send_message(
+        "✅ " + _t("Annonce modifiée.", cle="core.annonce_modifiee_ok"),
+        ephemeral=True)
+
+
+@groupe_annonce.command(
+    name="supprimer",
+    description="📣 Supprimer une annonce en cours (gérants)")
+@app_commands.describe(annonce="Annonce à supprimer")
+@app_commands.autocomplete(annonce=_autocomplete_annonce)
+async def slash_annonce_supprimer(
+        interaction: discord.Interaction, annonce: str):
+    cfg = await _cfg_gerant_ou_refus(interaction)
+    if cfg is None:
+        return
+    ok, resultat = await supprimer_annonce(cfg, bot, logger, annonce)
+    if not ok:
+        await _refus_annonce(interaction, resultat)
+        return
+    await interaction.response.send_message(
+        "✅ " + _t("Annonce supprimée.",
+                   cle="core.annonce_supprimee_ok"),
+        ephemeral=True)
+
+
+@groupe_annonce.command(
+    name="dupliquer",
+    description="📣 Dupliquer une annonce en cours (gérants)")
+@app_commands.describe(annonce="Annonce à dupliquer")
+@app_commands.autocomplete(annonce=_autocomplete_annonce)
+async def slash_annonce_dupliquer(
+        interaction: discord.Interaction, annonce: str):
+    cfg = await _cfg_gerant_ou_refus(interaction)
+    if cfg is None:
+        return
+    ok, resultat = await dupliquer_annonce(cfg, bot, logger, annonce)
+    if not ok:
+        await _refus_annonce(interaction, resultat)
+        return
+    await interaction.response.send_message(
+        "✅ " + _t("Annonce dupliquée.",
+                   cle="core.annonce_dupliquee_ok"),
+        ephemeral=True)
+
+
+@groupe_annonce.command(
+    name="copier",
+    description="📣 Copier le texte d'une annonce (gérants)")
+@app_commands.describe(annonce="Annonce à copier")
+@app_commands.autocomplete(annonce=_autocomplete_annonce)
+async def slash_annonce_copier(
+        interaction: discord.Interaction, annonce: str):
+    cfg = await _cfg_gerant_ou_refus(interaction)
+    if cfg is None:
+        return
+    annonces, erreur = await lister_annonces(cfg, bot)
+    if erreur:
+        await _refus_annonce(interaction, erreur)
+        return
+    choisie = next((a for a in annonces if a["id"] == str(annonce)),
+                   None)
+    if choisie is None:
+        await _refus_annonce(interaction, "introuvable")
+        return
+    texte = choisie["titre"] + "\n\n" + choisie["message"]
+    await interaction.response.send_message(
+        "```\n" + texte.replace("```", "``​`")[:1900] + "\n```",
         ephemeral=True)
 
 

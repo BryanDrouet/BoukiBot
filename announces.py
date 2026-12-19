@@ -116,6 +116,117 @@ async def publier_annonce_libre(cfg, bot, logger, titre, message):
         return False, "salon_absent"
     return True, salon_id
 
+def _salon_annonces(cfg, bot):
+    salon_id = str(cfg.get("salon_annonces") or "").strip()
+    if not salon_id.isdigit():
+        return None, None
+    return bot.get_channel(int(salon_id)), salon_id
+
+
+def extraire_annonce(message, bot):
+    """Dict d'une annonce publiée par le bot, sinon None.
+
+    Seuls les messages du bot portant un embed titre + description
+    comptent : les pings et messages des membres sont ignorés.
+    """
+    auteur_id = getattr(getattr(message, "author", None), "id", None)
+    bot_id = getattr(getattr(bot, "user", None), "id", None)
+    if bot_id is not None and auteur_id != bot_id:
+        return None
+    embeds = getattr(message, "embeds", None) or []
+    if not embeds:
+        return None
+    embed = embeds[0]
+    titre = str(getattr(embed, "title", "") or "").strip()
+    texte = str(getattr(embed, "description", "") or "").strip()
+    if not titre or not texte:
+        return None
+    date = getattr(message, "created_at", None)
+    return {"id": str(message.id), "titre": titre, "message": texte,
+            "date": date.isoformat() if date else None}
+
+
+async def lister_annonces(cfg, bot, limite=100):
+    """(annonces|None, code_erreur|None), plus récentes d'abord."""
+    channel, _salon_id = _salon_annonces(cfg, bot)
+    if channel is None:
+        return None, "salon_absent"
+    annonces = []
+    try:
+        async for message in channel.history(limit=limite):
+            annonce = extraire_annonce(message, bot)
+            if annonce:
+                annonces.append(annonce)
+    except discord.HTTPException:
+        return None, "lecture_refusee"
+    return annonces, None
+
+
+async def _message_annonce(cfg, bot, message_id):
+    channel, _salon_id = _salon_annonces(cfg, bot)
+    if channel is None:
+        return None, None, "salon_absent"
+    if not str(message_id).isdigit():
+        return None, None, "introuvable"
+    try:
+        message = await channel.fetch_message(int(message_id))
+    except discord.NotFound:
+        return None, None, "introuvable"
+    except discord.HTTPException:
+        return None, None, "lecture_refusee"
+    annonce = extraire_annonce(message, bot)
+    if annonce is None:
+        return None, None, "introuvable"
+    return message, annonce, None
+
+
+async def modifier_annonce(cfg, bot, logger, message_id, titre, texte):
+    titre, texte, erreur = valider_annonce_libre(titre, texte)
+    if erreur:
+        return False, erreur
+    message, _annonce, erreur = await _message_annonce(cfg, bot, message_id)
+    if erreur:
+        return False, erreur
+    embed = creer_embed("annonce", titre=titre, description=texte)
+    try:
+        await message.edit(embed=embed)
+    except discord.HTTPException:
+        return False, "envoi_refuse"
+    logger.info("Annonce modifiée.")
+    return True, str(message.id)
+
+
+async def supprimer_annonce(cfg, bot, logger, message_id):
+    message, _annonce, erreur = await _message_annonce(cfg, bot, message_id)
+    if erreur:
+        return False, erreur
+    try:
+        await message.delete()
+    except discord.HTTPException:
+        return False, "envoi_refuse"
+    logger.info("Annonce supprimée.")
+    return True, str(message.id)
+
+
+async def dupliquer_annonce(cfg, bot, logger, message_id):
+    """Republie l'annonce à l'identique, sans nouveau ping."""
+    channel, salon_id = _salon_annonces(cfg, bot)
+    if channel is None:
+        return False, "salon_absent"
+    _message, annonce, erreur = await _message_annonce(cfg, bot, message_id)
+    if erreur:
+        return False, erreur
+    embed = creer_embed("annonce", titre=annonce["titre"],
+                        description=annonce["message"])
+    try:
+        copie = await channel.send(
+            embed=embed,
+            allowed_mentions=discord.AllowedMentions.none())
+    except discord.HTTPException:
+        return False, "envoi_refuse"
+    logger.info("Annonce dupliquée.")
+    return True, str(getattr(copie, "id", salon_id))
+
 
 async def handle_start(user, username, user_pfp, staff_request, channel,
                        bot, logger, cfg=None):
