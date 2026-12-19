@@ -411,11 +411,17 @@ async def on_ready():
         _dashboard_demarre = True
         try:
             from dashboard import demarrer_dashboard
-            runner = await demarrer_dashboard(bot, db_handler)
-            _dashboard_etat = "actif" if runner else "désactivé"
-        except Exception as erreur:  # le dashboard ne doit jamais tuer le bot
-            _dashboard_etat = "échec au démarrage"
-            logger.info(f"Dashboard non démarré : {erreur}")
+        except ImportError:
+            # Distribution « bot seul » : pas de module dashboard,
+            # le bot fonctionne entièrement en slash commands.
+            _dashboard_etat = "désactivé"
+        else:
+            try:
+                runner = await demarrer_dashboard(bot, db_handler)
+                _dashboard_etat = "actif" if runner else "désactivé"
+            except Exception as erreur:  # le dashboard ne doit jamais tuer le bot
+                _dashboard_etat = "échec au démarrage"
+                logger.info(f"Dashboard non démarré : {erreur}")
 
     channel = bot.get_channel(log_channel)
     # Synchronisation des slash commands : globale uniquement.

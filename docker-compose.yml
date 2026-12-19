@@ -13,18 +13,6 @@ services:
       - PRESENCE_ROTATION=${PRESENCE_ROTATION:-1}
       - PRESENCE_TEXTE=${PRESENCE_TEXTE:-}
       - PRESENCE_INTERVALLE_MINUTES=${PRESENCE_INTERVALLE_MINUTES:-5}
-      - DISCORD_CLIENT_ID=${DISCORD_CLIENT_ID:-}
-      - DISCORD_CLIENT_SECRET=${DISCORD_CLIENT_SECRET:-}
-      - DASHBOARD_BASE_URL=${DASHBOARD_BASE_URL:-}
-      - PUBLIC_BASE_URL=${PUBLIC_BASE_URL:-}
-      - DASHBOARD_PORT=${DASHBOARD_PORT:-8080}
-      - SESSION_SECRET=${SESSION_SECRET:-}
-    # Site public + dashboard : port expose pour le routage Coolify
-    # (boukibot.example.com et admin-boukibot.example.com),
-    # sans publication sur l'hote (conflit lors des redeploiements).
-    # Sans les variables dashboard, rien n'ecoute dessus.
-    expose:
-      - "8080"
     volumes:
       - boukibot-db:/app/donnees
       - boukibot-cache:/app/cache

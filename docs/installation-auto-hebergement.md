@@ -40,22 +40,12 @@ Puis, sur chaque serveur, un administrateur lance `/config serveur`
 `/config modules` et `/config langue`. `/config vider` remet un
 rôle, un salon ou un emoji à vide.
 
-## Gérer sans site
+## Gérer le bot
 
-Aucun site n'est requis : ne renseigne pas les variables du
-dashboard, le serveur web ne démarre pas. Toute la gestion se fait
-en slash commands : `/config …`, `/admin …` (dont
+Ce dépôt contient le bot seul, sans site web : toute la gestion se
+fait en slash commands : `/config …`, `/admin …` (dont
 `/admin solde-ajuster` et `/admin item-modifier`) et
 `/annonce libre` (titre + message personnalisés).
-
-## Site public et dashboard (optionnel)
-
-1. Dans le portail Discord > OAuth2, ajoute le redirect
-   `https://admin.ton-domaine.fr/auth/callback`.
-2. Renseigne `DISCORD_CLIENT_ID`, `DISCORD_CLIENT_SECRET`,
-   `DASHBOARD_BASE_URL`, `PUBLIC_BASE_URL` et `SESSION_SECRET`.
-3. Route tes deux domaines vers le port 8080 du conteneur via ton
-   reverse-proxy (HTTPS obligatoire pour les cookies de session).
 
 ## Mises à jour
 

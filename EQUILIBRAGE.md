@@ -111,7 +111,7 @@ valider par Bryan avant toute application aux données :
 Le code ne change que les défauts des nouveaux serveurs et des
 serveurs encore exactement sur un ancien défaut (migration par
 signature). Un serveur réglé à la main garde ses valeurs : pour
-appliquer le modèle, les gérants saisissent dans le dashboard
+appliquer le modèle, les gérants saisissent via `/admin`
 (onglet économie/modules) les valeurs du tableau « activités »
 ci-dessus, et dans l'onglet salaires les montants de la grille
 pour chaque rôle. Les soldes existants ne sont pas touchés.

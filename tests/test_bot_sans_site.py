@@ -325,10 +325,21 @@ class TestTextesEtI18n(unittest.TestCase):
 
     def test_readme_gestion_sans_site(self):
         readme = self._lire("README.md")
-        self.assertIn("Gérer sans site", readme)
+        self.assertTrue("Gérer sans site" in readme
+                        or "bot seul" in readme)
         self.assertIn("/annonce libre", readme)
         self.assertIn("solde-ajuster", readme)
 
+
+class TestDistributionBotSeul(unittest.TestCase):
+    def test_dashboard_absent_ne_bloque_pas_le_bot(self):
+        # Distribution publique « bot seul » : sans dashboard.py,
+        # l'import est protégé et l'état passe à « désactivé ».
+        with open(os.path.join(RACINE, "main.py"),
+                  encoding="utf-8") as fichier:
+            source = fichier.read()
+        self.assertIn("except ImportError:", source)
+        self.assertIn('Distribution « bot seul »', source)
 
 if __name__ == "__main__":
     unittest.main()
