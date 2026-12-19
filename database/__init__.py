@@ -1553,14 +1553,14 @@ class pythonboat_database_handler:
 
 		# making the formatted output description
 		# number of pages which will be needed :
-		# we have 10 ranks per page
+		# tranches de 50, page suivante = les 50 d'après
 		"""
 		btw before did this (idk why i did this and not just ceil ?)
 		if ".0" in str(page_count): page_count = int(page_count)
 		if not isinstance(page_count, int):
 			page_count += 1
 		"""
-		ranks_per_page = 10
+		ranks_per_page = 50
 		page_count = math.ceil(len(all_bal) / ranks_per_page)
 		# page_count = (len(all_bal) + ranks_per_page - 1)
 
@@ -1594,7 +1594,18 @@ class pythonboat_database_handler:
 
 		# inform user
 		color = self.discord_blue_rgb_code
-		embed = discord.Embed(description=f"\n\n{leaderboard_formatted}", color=color)
+		# 50 lignes peuvent dépasser la limite d'embed Discord (4096)
+		# avec des pseudos longs : on découpe en embeds qui se suivent.
+		morceaux, courant = [], ""
+		for ligne in leaderboard_formatted.split("\n"):
+			if courant and len(courant) + len(ligne) + 1 > 3900:
+				morceaux.append(courant)
+				courant = ligne
+			else:
+				courant = courant + "\n" + ligne if courant else ligne
+		if courant:
+			morceaux.append(courant)
+		embed = discord.Embed(description=f"\n\n{morceaux[0] if morceaux else ''}", color=color)
 		# same pfp as unbelievaboat uses
 		embed.set_author(name=full_name,
 						 icon_url="https://media.discordapp.net/attachments/506838906872922145/506899959816126493/h5D6Ei0.png")
@@ -1608,6 +1619,9 @@ class pythonboat_database_handler:
 			pos_name = ""
 		embed.set_footer(text=f"{nom_bot} | {format_datetime(datetime.datetime.now(), format='d MMMM y à HH:mm', locale='fr_FR')} | Page {page_number}/{page_count}  •  Votre place : {user_lb_position}{pos_name}", icon_url=(BOT_ICON or None))
 		await channel.send(embed=harmoniser(embed))
+		for morceau in morceaux[1:]:
+			suite = discord.Embed(description=morceau, color=color)
+			await channel.send(embed=harmoniser(suite))
 
 		return "success", "success"
 
