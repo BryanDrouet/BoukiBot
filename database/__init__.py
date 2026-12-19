@@ -1553,14 +1553,14 @@ class pythonboat_database_handler:
 
 		# making the formatted output description
 		# number of pages which will be needed :
-		# tranches de 50, page suivante = les 50 d'après
+		# tranches de 25, page suivante = les 25 d'après
 		"""
 		btw before did this (idk why i did this and not just ceil ?)
 		if ".0" in str(page_count): page_count = int(page_count)
 		if not isinstance(page_count, int):
 			page_count += 1
 		"""
-		ranks_per_page = 50
+		ranks_per_page = 25
 		page_count = math.ceil(len(all_bal) / ranks_per_page)
 		# page_count = (len(all_bal) + ranks_per_page - 1)
 
