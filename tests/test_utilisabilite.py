@@ -40,7 +40,7 @@ class TestUtilisabilite(unittest.TestCase):
 
     def test_ajustement_membre_selectionnable(self):
         page = d._page_html("BoukiBot", "")
-        self.assertIn("Clique un membre ou colle son ID.", page)
+        self.assertIn("Le membre concerné, ou colle son ID Discord.", page)
         self.assertIn('id="adj-membre-choisi"', page)
         self.assertIn('ligne.classList.add("selectionne")', d._JS)
         # Classement mobile sans défilement latéral.

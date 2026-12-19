@@ -197,7 +197,7 @@ class TestPagesServies(unittest.IsolatedAsyncioTestCase):
                       d._CSS_PUBLIC)
 
         admin = await self.get("/", "admin-boukibot.example.com")
-        self.assertIn('class="muet texte-secondaire" id="cfg-mode-aide"',
+        self.assertIn('class="aide-champ" id="cfg-mode-aide"',
                       admin)
         self.assertIn("Normal : MP. RP : serveur uniquement.", admin)
         self.assertIn('class="texte-principal"', admin)

@@ -21,14 +21,14 @@ class TestChipsContenues(unittest.TestCase):
         self.assertNotIn("overflow-x:auto", mere)
 
     def test_contenu_fils_defile_et_porte_le_fondu(self):
-        contenu = d._CSS.split(".selecteur-contenu {", 1)[1] \
+        contenu = d._CSS.split(".selecteur-contenu { display:flex;", 1)[1] \
             .split("}", 1)[0]
         self.assertIn("overflow-x:auto", contenu)
         self.assertIn("flex:1", contenu)
         self.assertIn("min-width:0", contenu)
         self.assertIn("gap:var(--espace-2)", contenu)
         # Fondu sur le fils uniquement, jamais sur la mère.
-        self.assertIn('".selecteur-contenu, .tableau-conteneur, "',
+        self.assertIn('".selecteur-contenu, .tableau-contenu, .modale-contenu";',
                       d._JS_LANGUE)
         self.assertNotIn('".selecteur-boite,', d._JS_LANGUE)
 
